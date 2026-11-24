@@ -1,0 +1,32 @@
+# BranchLab
+
+BranchLab is a PostgreSQL research prototype for evaluating and publishing multiple speculative candidates for one data task. Candidates share a base snapshot and use private changes during evaluation. The runtime keeps evaluation evidence and checks the confirmed task contract before publishing a winner.
+
+| Area | Implementation |
+| --- | --- |
+| Branch state and joint evaluation | `branch_workspace.py`, `branch_queries.py`, `relational_batch.py`, `evaluation_batches.py` |
+| Shared execution and plan selection | `shared_computations.py`, `registered_evaluation.py`, `execution_planner.py`, `repair_query.py` |
+| Contracts, revalidation, and publication | `workflow_contracts.py`, `workflow_dependencies.py`, `repair_runtime.py`, `grouped_cleaning_runtime.py` |
+
+The PostgreSQL runtime supports registered operations for grouped NULL imputation and customer repair. Publication checks rely on the scope locks and change tracking installed on the source relations. The grouped cleaning example supplies a confirmed structured contract directly. It requires no model service or external benchmark data.
+
+## Run locally
+
+Run from the repository root with Python 3.12 in WSL or Linux.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+For the example and the database test, set `BRANCHLAB_TASK_DSN` to a disposable PostgreSQL database that allows the current role to create schemas and triggers. The example creates its own tables and leaves its publication receipt in that database.
+
+```bash
+export BRANCHLAB_TASK_DSN='host=127.0.0.1 dbname=branchlab_demo user=branchlab'
+python -m examples.grouped_cleaning
+python -m pytest -q
+```
+
+The example compares two fills, updates an order note in a separate transaction, and publishes the winning fill while preserving the note. Its JSON output includes candidate metrics and the publication receipt.
