@@ -19,3 +19,6 @@ secrets.json
 /vendor/
 *.tar.gz
 *.zip
+/native/*.o
+/native/*.so
+/native/*.bc

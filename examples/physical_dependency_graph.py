@@ -1,0 +1,64 @@
+"""Real PostgreSQL G0: server selection -> logistics -> order (LLM stubs)."""
+import json
+import os
+from uuid import uuid4
+
+import psycopg
+from psycopg import sql
+
+from branchlab.physical_graph import PhysicalGraph
+
+
+def run(db):
+    schema = "g0_demo_" + uuid4().hex
+    db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+    servers, logistics, orders = (f"{schema}.{name}" for name in ("servers", "logistics", "orders"))
+    db.execute(f"CREATE TABLE {servers}(id text PRIMARY KEY, price int, memory int, weight int, brand text)")
+    db.execute(f"CREATE TABLE {logistics}(id text PRIMARY KEY, max_weight int)")
+    db.execute(f"CREATE TABLE {orders}(id int PRIMARY KEY, server_id text, logistics_id text)")
+    db.execute(f"INSERT INTO {servers} VALUES ('A',8000,128,15,'BrandA'),('B',7000,64,20,'BrandB')")
+    db.execute(f"INSERT INTO {logistics} VALUES ('X',30),('Y',10)")
+    graph = PhysicalGraph(db, "order_" + uuid4().hex)
+    for relation in (servers, logistics, orders):
+        graph.register(relation)
+    q1 = graph.read("Q1", servers, predicates=[
+        {"column": "price", "op": "le", "value": 10000},
+        {"column": "memory", "op": "ge", "value": 64},
+    ])
+    l1 = graph.invoke_llm("L1", lambda ctx: {"server": ctx["inputs"][0]["value"][0]["id"]},
+                          "选择符合价格和内存要求的服务器", inputs=[q1])
+    q2 = graph.read("Q2", logistics, controls=[l1])
+
+    def choose_logistics(ctx):
+        server = next(row for row in ctx["inputs"][0]["value"]
+                      if row["id"] == ctx["inputs"][1]["value"]["server"])
+        carrier = next(row for row in ctx["inputs"][2]["value"]
+                       if row["max_weight"] >= server["weight"])
+        return {"logistics": carrier["id"]}
+
+    l2 = graph.invoke_llm("L2", choose_logistics, "选择承重足够的物流", inputs=[q1, l1, q2])
+    q3 = graph.insert("Q3", orders, {"id": 1}, bindings=[
+        {"column": "server_id", "node": l1, "key": "server"},
+        {"column": "logistics_id", "node": l2, "key": "logistics"},
+    ], controls=[l2])
+    graph.seal()
+    snapshot = graph.snapshot()
+    assert graph.record(q3)["result_ref"] == [{"id": 1, "server_id": "A", "logistics_id": "X"}]
+    # Caller can export this history before releasing it. The example leaves
+    # neither source tables nor retained graph records in the database.
+    graph.release()
+    db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+    return snapshot
+
+
+def main():
+    dsn = os.environ.get("BRANCHLAB_G0_DSN")
+    if not dsn:
+        raise SystemExit("Set BRANCHLAB_G0_DSN to a disposable PostgreSQL 16 database with branchlab_g0 installed.")
+    with psycopg.connect(dsn) as db:
+        snapshot = run(db)
+        print(json.dumps(snapshot, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

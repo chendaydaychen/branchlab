@@ -1,5 +1,13 @@
 # BranchLab
 
+Current engineering task: the native PostgreSQL 16 **G0 physical dependency
+graph** for the semantic conflict-handling research line (G0 → C1 → C2 → C3).
+See [native setup and API](native/README.md),
+[implementation and real integration results](docs/BranchLab_01_Implementation_Report.md),
+and [the original task](docs/BranchLab_01_Physical_Dependency_Graph_v1.1.md).
+The C/PGXS extension adds a controlled execution path; the Python prototype
+below and its publication behavior are preserved.
+
 BranchLab is a PostgreSQL research prototype for evaluating and publishing multiple speculative candidates for one data task. Candidates share a base snapshot and use private changes during evaluation. The runtime keeps evaluation evidence and checks the confirmed task contract before publishing a winner.
 
 | Area | Implementation |

@@ -1,0 +1,638 @@
+/*
+ * G0: C event handling and controlled SPI execution. Tables provide durable
+ * maps, adjacency indexes and transaction-safe record ownership. No executor
+ * hook, semantic pruning or concurrency-control protocol is installed.
+ */
+#include "postgres.h"
+#include "fmgr.h"
+#include "executor/spi.h"
+#include "lib/stringinfo.h"
+#include "miscadmin.h"
+#include "utils/builtins.h"
+#include "utils/jsonb.h"
+#include "utils/lsyscache.h"
+#include "catalog/pg_type_d.h"
+
+PG_MODULE_MAGIC;
+PG_FUNCTION_INFO_V1(branchlab_g0_call);
+
+typedef struct CapturedRow
+{
+    char *value;
+    char *version;
+    char *key;
+    bool matches;
+} CapturedRow;
+
+static void
+run(const char *sql, Jsonb *p)
+{
+    Oid types[1] = {JSONBOID};
+    Datum values[1] = {JsonbPGetDatum(p)};
+    int rc = SPI_execute_with_args(sql, 1, types, values, NULL, false, 0);
+    if (rc < 0)
+        elog(ERROR, "BranchLab SPI failure: %d", rc);
+}
+
+/* Source SQL always runs with the login's privileges, even though graph
+ * storage is protected behind a SECURITY DEFINER API. Restore on errors too. */
+static void
+run_source(const char *sql, Jsonb *p)
+{
+    Oid saved;
+    int security;
+    GetUserIdAndSecContext(&saved, &security);
+    PG_TRY();
+    {
+        SetUserIdAndSecContext(GetSessionUserId(), security | SECURITY_LOCAL_USERID_CHANGE);
+        run(sql, p);
+    }
+    PG_FINALLY();
+    {
+        SetUserIdAndSecContext(saved, security);
+    }
+    PG_END_TRY();
+}
+
+static char *
+cell(uint64 row, int col)
+{
+    char *v = SPI_getvalue(SPI_tuptable->vals[row], SPI_tuptable->tupdesc, col);
+    return v ? pstrdup(v) : NULL;
+}
+
+static char *
+scalar(const char *sql, Jsonb *p)
+{
+    char *value;
+    run(sql, p);
+    if (SPI_processed != 1)
+        elog(ERROR, "BranchLab expected one record");
+    value = cell(0, 1);
+    if (!value)
+        elog(ERROR, "required value evaluated to NULL");
+    return value;
+}
+
+static char *
+field(Jsonb *p, const char *key, bool required)
+{
+    JsonbValue k;
+    JsonbValue *v;
+    k.type = jbvString;
+    k.val.string.val = (char *) key;
+    k.val.string.len = strlen(key);
+    v = findJsonbValueFromContainer(&p->root, JB_FOBJECT, &k);
+    if (!v || v->type == jbvNull)
+    {
+        if (required)
+            ereport(ERROR, (errmsg("missing field: %s", key)));
+        return NULL;
+    }
+    if (v->type != jbvString || v->val.string.len == 0)
+        ereport(ERROR, (errmsg("%s must be a nonempty string", key)));
+    return pnstrdup(v->val.string.val, v->val.string.len);
+}
+
+static void
+check_graph(Jsonb *p, bool mutable)
+{
+    char *sealed;
+    field(p, "graph", true);
+    run(psprintf("SELECT sealed FROM branchlab_g0.graphs WHERE id=$1->>'graph' "
+        "AND owner=session_user AND backend=pg_backend_pid() "
+        "AND backend_start=(SELECT backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()) "
+        "AND (%s OR pg_current_xact_id()::text::numeric-start_xid::text::numeric < 1000000000) "
+        "FOR UPDATE", mutable ? "false" : "true"), p);
+    if (SPI_processed != 1)
+        elog(ERROR, "graph missing or belongs to another session");
+    sealed = cell(0, 1);
+    if (mutable && strcmp(sealed, "t") == 0)
+        elog(ERROR, "G0 is sealed");
+}
+
+static char *
+node_json(Jsonb *p)
+{
+    run("SELECT jsonb_build_object('id',id,'kind',kind,'event',event,'record',body) "
+        "FROM branchlab_g0.nodes WHERE graph=$1->>'graph' AND id=($1->>'node')::bigint", p);
+    if (SPI_processed != 1)
+        elog(ERROR, "node does not belong to graph");
+    return cell(0, 1);
+}
+
+/* A delivery ID identifies the complete request, not SQL text. */
+static char *
+existing_event(Jsonb *p, const char *op)
+{
+    char *event = field(p, "event", true);
+    char *same;
+    (void) event;
+    run(psprintf("SELECT id, request = to_jsonb(encode(sha256(convert_to(jsonb_build_object('operation',%s,'payload',$1)::text,'UTF8')),'hex')) "
+                 "FROM branchlab_g0.nodes WHERE graph=$1->>'graph' AND event=$1->>'event'",
+                 quote_literal_cstr(op)), p);
+    if (!SPI_processed)
+        return NULL;
+    same = cell(0, 2);
+    if (strcmp(same, "t") != 0)
+        elog(ERROR, "event ID reused with a different request");
+    return cell(0, 1);
+}
+
+static char *
+new_execution(Jsonb *p, const char *op, const char *kind, const char *body)
+{
+    return scalar(psprintf(
+        "INSERT INTO branchlab_g0.nodes(graph,kind,event,request,body) "
+        "VALUES($1->>'graph',%s,$1->>'event',to_jsonb(encode(sha256(convert_to(jsonb_build_object('operation',%s,'payload',$1)::text,'UTF8')),'hex')),%s::jsonb) RETURNING id",
+        quote_literal_cstr(kind), quote_literal_cstr(op), quote_literal_cstr(body)), p);
+}
+
+static char *
+dataset(Jsonb *p, const char *node)
+{
+    return scalar(psprintf(
+        "SELECT jsonb_build_object('data_nodes',coalesce(jsonb_agg(src ORDER BY src),'[]'::jsonb),"
+        "'logical_reads',jsonb_build_array(%s::bigint)) FROM branchlab_g0.edges "
+        "WHERE graph=$1->>'graph' AND dst=%s AND type='READ'", node, node), p);
+}
+
+static char *
+edge(Jsonb *p, const char *src, const char *dst, const char *type, const char *set)
+{
+    /* Composite FKs additionally guarantee graph membership for both ends. */
+    return scalar(psprintf(
+        "INSERT INTO branchlab_g0.edges(graph,src,dst,type,data_set) "
+        "VALUES($1->>'graph',%s::bigint,%s::bigint,%s,%s::jsonb) "
+        "ON CONFLICT(graph,src,dst,type) DO UPDATE SET data_set=branchlab_g0.edges.data_set "
+        "RETURNING id", src, dst, quote_literal_cstr(type),
+        quote_literal_cstr(set ? set : "{\"data_nodes\":[],\"logical_reads\":[]}")), p);
+}
+
+/* Reject features whose hidden reads/writes this first adapter cannot trace. */
+static char *
+validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oid)
+{
+    char *name;
+    char *valid;
+    char *signature;
+    char *stored;
+    name = scalar("SELECT format('%I.%I',n.nspname,c.relname) FROM pg_class c "
+                  "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.oid=($1->>'relation')::regclass", p);
+    run_source(psprintf("LOCK TABLE ONLY %s IN ACCESS SHARE MODE", name), p);
+    run("SELECT c.oid, format('%I.%I',n.nspname,c.relname),"
+        " c.relkind='r' AND NOT c.relispartition AND NOT c.relhassubclass "
+        " AND NOT c.relrowsecurity AND NOT c.relhasrules "
+        " AND n.nspname NOT IN ('pg_catalog','information_schema','branchlab_g0') "
+        " AND n.nspname !~ '^pg_' "
+        " AND NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=c.oid AND NOT tgisinternal) "
+        " AND NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=c.oid AND contype='f') "
+        " AND NOT EXISTS(SELECT 1 FROM pg_attribute a JOIN pg_type t ON t.oid=a.atttypid "
+        " WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped "
+        " AND (t.typnamespace<>'pg_catalog'::regnamespace OR t.typtype<>'b')) "
+        " AND NOT EXISTS(SELECT 1 FROM pg_index i CROSS JOIN LATERAL unnest(i.indclass) op(oid) "
+        " JOIN pg_opclass o ON o.oid=op.oid WHERE i.indrelid=c.oid "
+        " AND o.opcnamespace<>'pg_catalog'::regnamespace) "
+        " AND has_table_privilege(session_user,c.oid,'SELECT'),"
+        " (SELECT array_agg(a.attname::text ORDER BY k.ord) FROM pg_index i "
+        " CROSS JOIN LATERAL unnest(i.indkey) WITH ORDINALITY k(num,ord) "
+        " JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.num "
+        " WHERE i.indrelid=c.oid AND i.indisprimary AND i.indisvalid AND i.indimmediate "
+        " AND k.ord<=i.indnkeyatts),"
+        " (SELECT jsonb_agg(jsonb_build_array(attnum,attname,atttypid,atttypmod,"
+        " attnotnull,attgenerated,attidentity) ORDER BY attnum) FROM pg_attribute "
+        " WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped) "
+        " FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+        " WHERE c.oid=($1->>'relation')::regclass", p);
+    if (SPI_processed != 1)
+        elog(ERROR, "relation missing");
+    *oid = cell(0, 1);
+    name = cell(0, 2);
+    valid = cell(0, 3);
+    *pk = cell(0, 4);
+    signature = cell(0, 5);
+    if (strcmp(valid, "t") || !*pk)
+        elog(ERROR, "unsupported relation: require plain table, immediate primary key, built-in base types/opclasses, SELECT privilege, no RLS, rules, inheritance, user triggers or foreign keys");
+    /* The lock acquired before catalog validation excludes concurrent DDL. */
+    if (!registering)
+    {
+        run(psprintf("SELECT signature=%s::jsonb AND pk=%s::text[] FROM branchlab_g0.relations "
+                     "WHERE graph=$1->>'graph' AND relid=%s::oid",
+                     quote_literal_cstr(signature), quote_literal_cstr(*pk), *oid), p);
+        if (SPI_processed != 1)
+            elog(ERROR, "relation is not registered in this graph");
+        stored = cell(0, 1);
+        if (strcmp(stored, "t"))
+            elog(ERROR, "registered schema changed; start a new graph");
+    }
+    if (writing)
+    {
+        valid = scalar(psprintf(
+            "SELECT has_table_privilege(session_user,%s::oid,'INSERT') "
+            "AND NOT EXISTS(SELECT 1 FROM pg_attrdef WHERE adrelid=%s::oid) "
+            "AND NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=%s::oid "
+            "AND (attgenerated<>'' OR attidentity<>'')) "
+            "AND NOT EXISTS(SELECT 1 FROM pg_constraint WHERE confrelid=%s::oid AND contype='f') "
+            "AND NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=%s::oid AND contype='c') "
+            "AND NOT EXISTS(SELECT 1 FROM pg_index WHERE indrelid=%s::oid AND (indexprs IS NOT NULL OR indpred IS NOT NULL))",
+            *oid, *oid, *oid, *oid, *oid, *oid), p);
+        if (strcmp(valid, "t"))
+            elog(ERROR, "insert requires INSERT privilege and no defaults, generated columns, foreign keys, CHECK constraints or expression/partial indexes");
+    }
+    if (registering)
+        run(psprintf("INSERT INTO branchlab_g0.relations VALUES($1->>'graph',%s::oid,%s::text[],%s::jsonb) "
+                     "ON CONFLICT DO NOTHING", *oid, quote_literal_cstr(*pk), quote_literal_cstr(signature)), p);
+    return name;
+}
+
+static CapturedRow *
+copy_rows(uint64 *n, char **snapshot)
+{
+    uint64 i;
+    CapturedRow *rows;
+    *n = SPI_processed;
+    if (*n)
+    {
+        *snapshot = cell(0,5);
+        /* The range scan returns one sentinel for an empty relation so the
+         * actual source-statement snapshot is still captured atomically. */
+        if (!cell(0,1))
+            *n = 0;
+    }
+    if (*n > 10000)
+        elog(ERROR, "controlled adapter supports at most 10000 visible rows; no graph recorded");
+    rows = palloc0(sizeof(CapturedRow) * Max(*n, 1));
+    for (i = 0; i < *n; i++)
+    {
+        rows[i].value = cell(i, 1);
+        rows[i].version = cell(i, 2);
+        rows[i].matches = strcmp(cell(i, 3), "t") == 0;
+        rows[i].key = cell(i, 4);
+    }
+    return rows;
+}
+
+static void
+capture_row(Jsonb *p, const char *sqlnode, const char *oid,
+            CapturedRow *r, bool write)
+{
+    char *data_ids;
+    uint64 count, i;
+    char **ids;
+    /* Real row identity = relation OID + explicit PK; version = xmin:ctid.
+     * Every column references that same genuine row-level version. */
+    run(psprintf(
+        "INSERT INTO branchlab_g0.nodes(graph,kind,body) "
+        "SELECT $1->>'graph','Data',jsonb_build_object('table_id',%s::bigint,'row_id',%s::jsonb,"
+        "'column_id',key,'version_ref',%s,'version_granularity','row','value_ref',value,'producer',%s) "
+        "FROM jsonb_each(%s::jsonb) ORDER BY key "
+        "ON CONFLICT DO NOTHING", oid, quote_literal_cstr(r->key),
+        quote_literal_cstr(r->version), write ? sqlnode : "NULL::bigint",
+        quote_literal_cstr(r->value)), p);
+    run(psprintf("SELECT id FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
+                 "AND kind='Data' AND body->>'table_id'=%s AND body->'row_id'=%s::jsonb "
+                 "AND body->>'version_ref'=%s ORDER BY id", quote_literal_cstr(oid),
+                 quote_literal_cstr(r->key), quote_literal_cstr(r->version)), p);
+    count = SPI_processed;
+    ids = palloc(sizeof(char *) * Max(count, 1));
+    for (i = 0; i < count; i++)
+        ids[i] = cell(i, 1);
+    for (i = 0; i < count; i++)
+        edge(p, write ? sqlnode : ids[i], write ? ids[i] : sqlnode,
+             write ? "WRITE" : "READ", NULL);
+    if (!write)
+    {
+        data_ids = scalar(psprintf(
+            "SELECT coalesce(jsonb_agg(DISTINCT body->'producer'),'[]'::jsonb) "
+            "FROM branchlab_g0.nodes WHERE graph=$1->>'graph' AND kind='Data' "
+            "AND body->>'table_id'=%s AND body->'row_id'=%s::jsonb "
+            "AND body->>'version_ref'=%s AND body->>'producer' IS NOT NULL",
+            quote_literal_cstr(oid), quote_literal_cstr(r->key), quote_literal_cstr(r->version)), p);
+        run(psprintf("INSERT INTO branchlab_g0.edges(graph,src,dst,type) "
+                     "SELECT $1->>'graph',value::bigint,%s,'READ_OWN_WRITE' "
+                     "FROM jsonb_array_elements_text(%s::jsonb) ON CONFLICT DO NOTHING",
+                     sqlnode, quote_literal_cstr(data_ids)), p);
+    }
+}
+
+static void
+link_inputs(Jsonb *p, const char *node, bool llm)
+{
+    char **ids, **kinds;
+    uint64 i, count;
+    const char *lists[2] = {"inputs", "controls"};
+    int list;
+    for (list = 0; list < 2; list++)
+    {
+        char *ok = scalar(psprintf("SELECT jsonb_typeof(coalesce($1->%s,'[]'::jsonb))='array'",
+                                   quote_literal_cstr(lists[list])), p);
+        if (strcmp(ok, "t"))
+            elog(ERROR, "inputs and controls must be arrays of execution node IDs");
+        run(psprintf(
+            "SELECT r.value,n.kind FROM jsonb_array_elements_text(coalesce($1->%s,'[]'::jsonb)) r "
+            "LEFT JOIN branchlab_g0.nodes n ON n.graph=$1->>'graph' AND n.id=r.value::bigint",
+            quote_literal_cstr(lists[list])), p);
+        count = SPI_processed;
+        ids = palloc(sizeof(char *) * Max(count, 1));
+        kinds = palloc(sizeof(char *) * Max(count, 1));
+        for (i = 0; i < count; i++)
+        {
+            ids[i] = cell(i, 1);
+            kinds[i] = cell(i, 2);
+        }
+        for (i = 0; i < count; i++)
+        {
+            char *set = NULL;
+            const char *type;
+            if (!kinds[i] || (!strcmp(kinds[i], "Data")) || !strcmp(ids[i], node))
+                elog(ERROR, "input must reference an earlier SQL/LLM node in this graph");
+            if (list == 1 && strcmp(kinds[i], "LLM"))
+                elog(ERROR, "control source must be an LLM node");
+            if (!llm && list == 0 && strcmp(kinds[i], "LLM"))
+                elog(ERROR, "SQL parameters may reference LLM outputs only");
+            type = list == 1 ? "CONTROL" : !strcmp(kinds[i], "SQL") ? "DATA_FLOW" : "OUTPUT";
+            if (!strcmp(type, "DATA_FLOW"))
+                set = dataset(p, ids[i]);
+            edge(p, ids[i], node, type, set);
+        }
+    }
+}
+
+static char *
+resolve_bindings(Jsonb *p, bool insert)
+{
+    char *out;
+    char *target = insert ? "values" : "filter";
+    char *ok = scalar("SELECT jsonb_typeof(coalesce($1->'bindings','[]'::jsonb))='array'", p);
+    if (strcmp(ok,"t"))
+        elog(ERROR,"bindings must be an array");
+    ok = scalar(
+        "SELECT NOT EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce($1->'bindings','[]'::jsonb)) b "
+        "LEFT JOIN branchlab_g0.nodes n ON n.graph=$1->>'graph' AND n.id=(b->>'node')::bigint "
+        "WHERE n.kind IS DISTINCT FROM 'LLM' OR jsonb_typeof(b->'column') IS DISTINCT FROM 'string' "
+        "OR jsonb_typeof(b->'key') IS DISTINCT FROM 'string' OR NOT (n.body->'output_ref' ? (b->>'key'))) "
+        "AND (SELECT count(*)=count(DISTINCT b->>'column') "
+        "FROM jsonb_array_elements(coalesce($1->'bindings','[]'::jsonb)) b)", p);
+    if (strcmp(ok,"t"))
+        elog(ERROR,"invalid binding: require unique column and an existing LLM output field in this graph");
+    out = scalar(psprintf(
+        "SELECT $1 || jsonb_build_object(%s,coalesce($1->%s,'{}'::jsonb) || "
+        "coalesce(jsonb_object_agg(b->>'column',n.body->'output_ref'->(b->>'key')),'{}'::jsonb),"
+        "'inputs',coalesce(jsonb_agg(DISTINCT n.id) FILTER(WHERE n.id IS NOT NULL),'[]'::jsonb)) "
+        "FROM jsonb_array_elements(coalesce($1->'bindings','[]'::jsonb)) b "
+        "JOIN branchlab_g0.nodes n ON n.graph=$1->>'graph' AND n.id=(b->>'node')::bigint",
+        quote_literal_cstr(target), quote_literal_cstr(target)), p);
+    /* Inputs are derived from values actually bound, never just asserted. */
+    if (strcmp(scalar(psprintf(
+        "SELECT NOT ($1 ? 'inputs') OR $1->'inputs'=(%s::jsonb)->'inputs'",
+        quote_literal_cstr(out)),p),"t"))
+        elog(ERROR,"SQL inputs must match the LLM outputs used by bindings");
+    return out;
+}
+
+static char *
+execute_sql(Jsonb *p, bool insert)
+{
+    char *prior;
+    char *name, *pk, *oid, *sql, *node, *body, *result;
+    char *snapshot = NULL;
+    char *write_snapshot = NULL;
+    CapturedRow *rows;
+    uint64 n, i;
+    StringInfoData outputs;
+    p = DatumGetJsonbP(DirectFunctionCall1(jsonb_in,CStringGetDatum(resolve_bindings(p,insert))));
+    prior = existing_event(p, insert ? "insert" : "read");
+    if (prior)
+        return psprintf("{\"node\":%s,\"duplicate\":true}", prior);
+    field(p, "relation", true);
+    name = validate_relation(p, false, insert, &pk, &oid);
+    if (!insert && strcmp(scalar("SELECT jsonb_typeof(coalesce($1->'filter','{}'::jsonb))='object'", p), "t"))
+        elog(ERROR, "filter must be a JSON object (equality containment only)");
+    if (!insert && strcmp(scalar(psprintf(
+        "SELECT NOT EXISTS(SELECT 1 FROM jsonb_object_keys(coalesce($1->'filter','{}'::jsonb)) k "
+        "WHERE NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=%s::oid AND attnum>0 "
+        "AND NOT attisdropped AND attname=k))", oid), p), "t"))
+        elog(ERROR, "unknown filter column");
+    if (!insert && strcmp(scalar("SELECT jsonb_typeof(coalesce($1->'predicates','[]'::jsonb))='array'",p),"t"))
+        elog(ERROR,"predicates must be an array");
+    if (!insert && strcmp(scalar(psprintf(
+        "SELECT NOT EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce($1->'predicates','[]'::jsonb)) b "
+        "WHERE (b->>'op') IS NULL OR (b->>'op') NOT IN ('eq','lt','le','gt','ge') "
+        "OR jsonb_typeof(b->'value') IS DISTINCT FROM 'number' "
+        "OR NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=%s::oid AND attnum>0 "
+        "AND NOT attisdropped AND attname=b->>'column' AND atttypid IN (20,21,23,700,701,1700)))",oid),p),"t"))
+        elog(ERROR,"range predicates require known numeric columns, numeric constants and eq/lt/le/gt/ge");
+    sql = psprintf(
+        "SELECT to_jsonb(t.*),pg_relation_filenode(t.tableoid)::text || ':' || t.xmin::text || ':' || t.ctid::text,%s,"
+        "(SELECT jsonb_object_agg(key_item.value,to_jsonb(t.*)->key_item.value) FROM unnest(%s::text[]) key_item(value)) "
+        "FROM ONLY %s t ORDER BY %s",
+        insert ? "true" :
+        "to_jsonb(t.*) @> coalesce($1->'filter','{}'::jsonb) AND "
+        "(SELECT coalesce(bool_and(coalesce(CASE range_item.value->>'op' "
+        "WHEN 'eq' THEN (to_jsonb(t.*)->(range_item.value->>'column')) = range_item.value->'value' "
+        "WHEN 'le' THEN (to_jsonb(t.*)->(range_item.value->>'column')) <= range_item.value->'value' "
+        "WHEN 'lt' THEN (to_jsonb(t.*)->(range_item.value->>'column')) < range_item.value->'value' "
+        "WHEN 'ge' THEN (to_jsonb(t.*)->(range_item.value->>'column')) >= range_item.value->'value' "
+        "WHEN 'gt' THEN (to_jsonb(t.*)->(range_item.value->>'column')) > range_item.value->'value' END,false) "
+        "AND jsonb_typeof(to_jsonb(t.*)->(range_item.value->>'column'))='number'),true) "
+        "FROM jsonb_array_elements(coalesce($1->'predicates','[]'::jsonb)) range_item(value))",
+        quote_literal_cstr(pk), name,
+        scalar(psprintf("SELECT string_agg(format('%%I',k),',') FROM unnest(%s::text[]) k",
+                        quote_literal_cstr(pk)), p));
+    sql = psprintf("SELECT scanned.*,pg_current_snapshot()::text FROM (%s) "
+                   "AS scanned(value,version,matches,key) RIGHT JOIN (SELECT 1) anchor ON true "
+                   "ORDER BY scanned.key",sql);
+    body = scalar(psprintf(
+        "SELECT jsonb_build_object('statement',%s,'parameters',$1,"
+        "'logical_dependencies',jsonb_build_array(jsonb_build_object('kind','visible_relation_range',"
+        "'table_id',%s::bigint,'filter',coalesce($1->'filter','{}'::jsonb),"
+        "'predicates',coalesce($1->'predicates','[]'::jsonb),'empty_results_retained',true)),"
+        "'coverage','explicit full visible-row scan, not executor physical access set',"
+        "'physical_xid',pg_current_xact_id()::text)",
+        quote_literal_cstr(sql), oid), p);
+    if (insert)
+        body = scalar(psprintf(
+            "SELECT %s::jsonb || jsonb_build_object('logical_dependencies',"
+            "(%s::jsonb->'logical_dependencies') || jsonb_build_array(jsonb_build_object("
+            "'kind','insert_constraint_existence','table_id',%s::bigint,"
+            "'coverage','logical relation scope; executor index probes are not enumerated')))",
+            quote_literal_cstr(body),quote_literal_cstr(body),oid),p);
+    node = new_execution(p, insert ? "insert" : "read", "SQL", body);
+    link_inputs(p, node, false);
+    run_source(sql, p);
+    rows = copy_rows(&n,&snapshot);
+    initStringInfo(&outputs);
+    appendStringInfoChar(&outputs, '[');
+    for (i = 0; i < n; i++)
+    {
+        capture_row(p, node, oid, &rows[i], false);
+        if (rows[i].matches)
+        {
+            if (outputs.len > 1)
+                appendStringInfoChar(&outputs, ',');
+            appendStringInfoString(&outputs, rows[i].value);
+        }
+    }
+    appendStringInfoChar(&outputs, ']');
+    result = outputs.data;
+    if (insert)
+    {
+        char *cols;
+        char *select_cols;
+        if (strcmp(scalar("SELECT jsonb_typeof($1->'values')='object' AND $1->'values'<>'{}'::jsonb", p), "t"))
+            elog(ERROR, "values must be a nonempty JSON object");
+        if (strcmp(scalar(psprintf(
+            "SELECT NOT EXISTS(SELECT 1 FROM jsonb_object_keys($1->'values') k "
+            "WHERE NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=%s::oid "
+            "AND attnum>0 AND NOT attisdropped AND attname=k))", oid), p), "t"))
+            elog(ERROR, "unknown insert column");
+        cols = scalar("SELECT string_agg(format('%I',k),',' ORDER BY k) FROM jsonb_object_keys($1->'values') k", p);
+        select_cols = scalar("SELECT string_agg(format('v.%I',k),',' ORDER BY k) FROM jsonb_object_keys($1->'values') k", p);
+        sql = psprintf(
+            "INSERT INTO %s AS t (%s) SELECT %s FROM jsonb_populate_record(NULL::%s,$1->'values') v "
+            "RETURNING to_jsonb(t.*),pg_relation_filenode(t.tableoid)::text || ':' || t.xmin::text || ':' || t.ctid::text,true,"
+            "(SELECT jsonb_object_agg(key_item.value,to_jsonb(t.*)->key_item.value) FROM unnest(%s::text[]) key_item(value)),pg_current_snapshot()::text",
+            name, cols, select_cols, name, quote_literal_cstr(pk));
+        run_source(sql, p);
+        rows = copy_rows(&n,&write_snapshot);
+        if (n != 1)
+            elog(ERROR, "controlled insert must write exactly one row");
+        capture_row(p, node, oid, rows, true);
+        result = psprintf("[%s]", rows[0].value);
+    }
+    run(psprintf(
+        "UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('statement',%s,"
+        "'result_ref',%s::jsonb,'read_dependencies',%s::jsonb,'snapshot',%s,'write_snapshot',%s,"
+        "'write_set_ref',(SELECT coalesce(jsonb_agg(dst ORDER BY dst),'[]'::jsonb) "
+        "FROM branchlab_g0.edges WHERE graph=$1->>'graph' AND src=%s AND type='WRITE')) "
+        "WHERE graph=$1->>'graph' AND id=%s", quote_literal_cstr(sql), quote_literal_cstr(result),
+        quote_literal_cstr(dataset(p, node)), quote_literal_cstr(snapshot),
+        write_snapshot ? quote_literal_cstr(write_snapshot) : "NULL::text",node, node), p);
+    return psprintf("{\"node\":%s,\"duplicate\":false}", node);
+}
+
+static char *
+execute_llm(Jsonb *p)
+{
+    char *prior = existing_event(p, "llm");
+    char *body;
+    char *node;
+    if (prior)
+        return psprintf("{\"node\":%s,\"duplicate\":true}", prior);
+    if (strcmp(scalar("SELECT $1 ? 'context' AND $1 ? 'output'", p), "t"))
+        elog(ERROR, "LLM event requires context and actual output");
+    body = scalar("SELECT jsonb_build_object('input_context_ref',jsonb_build_object("
+                  "'context',$1->'context','inputs',coalesce($1->'inputs','[]'::jsonb),"
+                  "'controls',coalesce($1->'controls','[]'::jsonb)),"
+                  "'output_ref',$1->'output','provider','client-recorded; no inference about model internals')", p);
+    node = new_execution(p, "llm", "LLM", body);
+    link_inputs(p, node, true);
+    return psprintf("{\"node\":%s,\"duplicate\":false}", node);
+}
+
+Datum
+branchlab_g0_call(PG_FUNCTION_ARGS)
+{
+    char *op = text_to_cstring(PG_GETARG_TEXT_PP(0));
+    Jsonb *p = PG_GETARG_JSONB_P(1);
+    char *out = NULL;
+    Datum result;
+    if (!JB_ROOT_IS_OBJECT(p))
+        elog(ERROR, "payload must be an object");
+    SPI_connect();
+    if (!strcmp(op, "create_graph"))
+    {
+        field(p, "graph", true);
+        run("INSERT INTO branchlab_g0.graphs(id,backend_start) VALUES($1->>'graph',"
+            "(SELECT backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()))", p);
+        out = "{\"created\":true}";
+    }
+    else
+    {
+        bool mutate = !strcmp(op,"register") || !strcmp(op,"read") || !strcmp(op,"insert") ||
+                      !strcmp(op,"llm") || !strcmp(op,"add_edge");
+        check_graph(p, mutate);
+        if (!strcmp(op,"register"))
+        {
+            char *pk, *oid;
+            field(p, "relation", true);
+            validate_relation(p, true, false, &pk, &oid);
+            out = psprintf("{\"registered\":%s}", oid);
+        }
+        else if (!strcmp(op,"read") || !strcmp(op,"insert"))
+            out = execute_sql(p, !strcmp(op,"insert"));
+        else if (!strcmp(op,"llm"))
+            out = execute_llm(p);
+        else if (!strcmp(op,"seal"))
+        {
+            run("UPDATE branchlab_g0.graphs SET sealed=true WHERE id=$1->>'graph'", p);
+            out = "{\"sealed\":true}";
+        }
+        else if (!strcmp(op,"release"))
+        {
+            run("DELETE FROM branchlab_g0.graphs WHERE id=$1->>'graph'", p);
+            out = "{\"released\":true}";
+        }
+        else if (!strcmp(op,"get_node") || !strcmp(op,"get_execution_record"))
+            out = node_json(p);
+        else if (!strcmp(op,"get_event"))
+        {
+            field(p,"event",true);
+            out = scalar("SELECT coalesce((SELECT jsonb_build_object('id',id,'kind',kind,'event',event,'record',body) "
+                "FROM branchlab_g0.nodes WHERE graph=$1->>'graph' AND event=$1->>'event'),'null'::jsonb)",p);
+        }
+        else if (!strcmp(op,"get_edge") || !strcmp(op,"get_edge_data_set") || !strcmp(op,"create_independent_data_set_view"))
+        {
+            run(psprintf("SELECT %s FROM branchlab_g0.edges WHERE graph=$1->>'graph' AND id=($1->>'edge')::bigint",
+                !strcmp(op,"get_edge") ? "to_jsonb(edges)" : "data_set"), p);
+            if (SPI_processed != 1)
+                elog(ERROR, "edge does not belong to graph");
+            out = cell(0,1);
+        }
+        else if (!strcmp(op,"incoming") || !strcmp(op,"outgoing"))
+        {
+            node_json(p);
+            out = scalar(psprintf("SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY id),'[]'::jsonb) "
+                "FROM branchlab_g0.edges e WHERE graph=$1->>'graph' AND %s=($1->>'node')::bigint",
+                !strcmp(op,"incoming") ? "dst" : "src"), p);
+        }
+        else if (!strcmp(op,"find_data"))
+            out = scalar("SELECT coalesce(jsonb_agg(id ORDER BY id),'[]'::jsonb) FROM branchlab_g0.nodes "
+                "WHERE graph=$1->>'graph' AND kind='Data' AND body->>'table_id'=$1->>'table_id' "
+                "AND body->'row_id'=$1->'row_id' AND body->>'column_id'=$1->>'column_id'", p);
+        else if (!strcmp(op,"add_edge"))
+        {
+            char *type = field(p,"type",true);
+            char *src, *dst, *sk, *dk, *set = NULL;
+            run("SELECT s.id,d.id,s.kind,d.kind FROM branchlab_g0.nodes s,branchlab_g0.nodes d "
+                "WHERE s.graph=$1->>'graph' AND d.graph=s.graph "
+                "AND s.id=($1->>'src')::bigint AND d.id=($1->>'dst')::bigint AND s.id<d.id", p);
+            if (SPI_processed != 1)
+                elog(ERROR,"edge endpoints must be earlier source and later consumer in the same graph");
+            src=cell(0,1); dst=cell(0,2); sk=cell(0,3); dk=cell(0,4);
+            if (!strcmp(type,"DATA_FLOW") && !strcmp(sk,"SQL") && !strcmp(dk,"LLM"))
+                set=dataset(p,src);
+            else if (!((!strcmp(type,"OUTPUT") || !strcmp(type,"CONTROL")) &&
+                       !strcmp(sk,"LLM") && ( !strcmp(dk,"SQL") || !strcmp(dk,"LLM"))))
+                elog(ERROR,"unsupported edge type or endpoint kinds; READ/WRITE edges originate in controlled execution only");
+            /* A second edge type between the same endpoints remains distinct. */
+            out=psprintf("{\"edge\":%s}",edge(p,src,dst,type,set));
+        }
+        else if (!strcmp(op,"snapshot"))
+            out=scalar("SELECT jsonb_build_object('transaction_id',g.id,'sealed',g.sealed,"
+                "'nodes',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'kind',kind,'event',event,'record',body) ORDER BY id),'[]'::jsonb) "
+                "FROM branchlab_g0.nodes WHERE graph=g.id),"
+                "'edges',(SELECT coalesce(jsonb_agg(to_jsonb(e)-'graph' ORDER BY id),'[]'::jsonb) "
+                "FROM branchlab_g0.edges e WHERE graph=g.id)) FROM branchlab_g0.graphs g WHERE id=$1->>'graph'",p);
+        else
+            elog(ERROR,"unknown BranchLab operation: %s",op);
+    }
+    /* Copy the varlena out of SPI's transient memory before finishing. */
+    {
+        Datum parsed=DirectFunctionCall1(jsonb_in,CStringGetDatum(out));
+        result=PointerGetDatum(SPI_palloc(VARSIZE(DatumGetPointer(parsed))));
+        memcpy(DatumGetPointer(result),DatumGetPointer(parsed),VARSIZE(DatumGetPointer(parsed)));
+    }
+    SPI_finish();
+    PG_RETURN_DATUM(result);
+}
