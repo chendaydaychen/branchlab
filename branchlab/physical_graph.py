@@ -64,3 +64,29 @@ class PhysicalGraph:
 
     def release(self):
         return self.call("release")
+
+    def init_effective_sets(self):
+        return self.call("init_effective_sets")
+
+    def shared_data_set(self, source_sql_id):
+        return self.call("get_shared_data_set", source_sql_id=source_sql_id)
+
+    def effective_set(self, edge):
+        return self.call("get_effective_set", edge=edge)
+
+    def select(self, universe, selector):
+        return self.call("select_positions", universe=universe, selector=selector)
+
+    def mask_op(self, op, a, b=None, *, node=None):
+        payload = dict(op=op, a=a)
+        if b is not None:
+            payload["b"] = b
+        if node is not None:
+            payload["node"] = node
+        return self.call("mask_op", **payload)
+
+    def remove_from_edge(self, edge, *, mask=None, selector=None):
+        if (mask is None) == (selector is None):
+            raise ValueError("provide exactly one mask or selector")
+        return self.call("remove_from_edge", edge=edge,
+                         **({"mask": mask} if mask is not None else {"selector": selector}))

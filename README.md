@@ -5,6 +5,9 @@ graph** for the semantic conflict-handling research line (G0 → C1 → C2 → C
 See [native setup and API](native/README.md),
 [implementation and real integration results](docs/BranchLab_01_Implementation_Report.md),
 and [the original task](docs/BranchLab_01_Physical_Dependency_Graph_v1.1.md).
+Extension 1.1 also implements task 02's shared data sets, sparse row/column
+indexes and independent edge bitmaps; see the
+[task 02 implementation and measurements](docs/BranchLab_02_Implementation_Report.md).
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

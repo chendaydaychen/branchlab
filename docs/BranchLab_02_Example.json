@@ -1,0 +1,36 @@
+{
+  "l1_columns": [
+    "memory",
+    "price"
+  ],
+  "l1_effective": {
+    "hex": "0c00",
+    "size": 10,
+    "data_nodes": [
+      732,
+      733
+    ],
+    "cardinality": 2,
+    "universe_id": 32,
+    "logical_reads": [
+      729
+    ]
+  },
+  "l2_columns": [
+    "weight"
+  ],
+  "l2_effective": {
+    "hex": "1000",
+    "size": 10,
+    "data_nodes": [
+      734
+    ],
+    "cardinality": 1,
+    "universe_id": 32,
+    "logical_reads": [
+      729
+    ]
+  },
+  "shared_size": 10,
+  "g0_unchanged": true
+}

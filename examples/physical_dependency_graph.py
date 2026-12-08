@@ -9,7 +9,7 @@ from psycopg import sql
 from branchlab.physical_graph import PhysicalGraph
 
 
-def run(db):
+def run(db, *, on_sealed=None):
     schema = "g0_demo_" + uuid4().hex
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
     servers, logistics, orders = (f"{schema}.{name}" for name in ("servers", "logistics", "orders"))
@@ -43,6 +43,8 @@ def run(db):
     ], controls=[l2])
     graph.seal()
     snapshot = graph.snapshot()
+    if on_sealed is not None:
+        on_sealed(graph)
     assert graph.record(q3)["result_ref"] == [{"id": 1, "server_id": "A", "logistics_id": "X"}]
     # Caller can export this history before releasing it. The example leaves
     # neither source tables nor retained graph records in the database.

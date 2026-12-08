@@ -1,6 +1,6 @@
 # BranchLab G0 服务端扩展
 
-任务范围：`G0 → C1 → C2 → C3` 中的 G0。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。
+任务范围：`G0 → C1 → C2 → C3` 中的 G0，以及任务 02 的独立共享集合/位图原语。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。
 
 ## 构建与运行
 
@@ -24,7 +24,7 @@ python3 -m examples.physical_dependency_graph
 python3 -m examples.grouped_cleaning
 ```
 
-扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试；开发期间修改安装 SQL，应在新的可丢弃数据库重新 `CREATE EXTENSION`。本仓库不提供扩展升级脚本。
+扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.1**，包含任务 02；PGXS 从 1.0 安装 SQL 和升级 SQL 生成完整的 1.1 安装文件。保留 1.0 安装脚本，并提供经过集成测试的 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.1'` 升级路径。升级新增派生表及一个边归属校验索引，不改写旧图记录。实验推荐创建独立新数据库，不删除原实验库。
 
 ## 客户端入口
 
@@ -86,3 +86,73 @@ DATA_FLOW 集合为 `{"data_nodes":[...],"logical_reads":[SQLNodeID]}`。保守�
 - 普通角色不可直接改写存储表。C API 的存储操作使用 SECURITY DEFINER，源表 SQL 则显式切回登录角色执行，并在出错时恢复权限。源表访问权限仍需满足。只在显式检查/导出时返回完整上下文和值，不自行写 Prompt 或值到普通日志；数据库管理员自行配置的 SQL 参数日志不由扩展控制。
 
 真实验收结果与环境见 `../docs/BranchLab_01_Implementation_Report.md`，完整示例图见 `../docs/g0_example_snapshot.json`。
+
+## 任务 02：共享集合与独立有效位图（1.1）
+
+在已封存 G0 上调用 `init_effective_sets`。每个有 DATA_FLOW 消费者的 SQL 源拥有一个不可变 universe；其所有边共享按 DataNode ID 数值升序去重的位置映射与稀疏行列索引，每条边仅保存独立的 `bytea` 位图。不同 SQL 调用即使读到相同 DataNode，仍属于不同 universe。
+
+三个新增表为 `shared_sets`、`set_positions`、`edge_effective_sets`。位置为连续的 `0..N-1`；不会把全局节点 ID 直接当偏移，也不会按行列键合并不同版本。行索引为 `(universe_id,table_id,row_id,position)`，列索引为 `(universe_id,table_id,column_id,position)`，节点索引为 `(universe_id,data_node_id)`。不存在每行一张 N 位的稠密位图。
+
+初始化校验 SQL 原始 read_dependencies、同源各边原始集合的集合等价性、Data/SQL 类型及图归属。只读取保存的 G0，不重新扫描源表。初始化幂等；再次执行不会恢复清除的位。无 DATA_FLOW 时成功返回零 universe；空查询建立 N=0 universe，并保留 logical_reads。所有新增表受原有 ACL/会话所有权保护，释放图级联删除，事务和子事务中止原子回滚。
+
+### API
+
+所有调用仍使用 `branchlab_g0.call`，`graph` 必填。返回的 Mask 严格为 `{"universe_id":整数,"hex":"小写十六进制"}`。位 i 对应字节 `i/8` 中的低位 `i%8`；例如 N=9 的全量 Mask 为 `ff01`，不是文字顺序的 `111111111`。N=0 的 hex 为空字符串；最后字节的未用高位必须为 0。
+
+| operation | 输入字段 | 返回/作用 |
+| --- | --- | --- |
+| `init_effective_sets` | 无 | 新建/总 universe 数和边数；只能在封存后调用 |
+| `get_shared_data_set` | `source_sql_id` | universe_id、size、有序完整 data_nodes、logical_reads、hex、cardinality |
+| `get_effective_set` | `edge` | 同上，data_nodes/hex/cardinality 为该边当前有效集合 |
+| `select_positions` | `universe` 或 `edge` 二选一，`selector` | 返回带 universe 的 Mask |
+| `mask_op` | `op,a`；二元操作另有 `b`；contains 另有 `node` | 并/交/差返回 Mask；contains/cardinality/materialize 返回对应具名字段 |
+| `remove_from_edge` | `edge`，`mask` 或 `selector` 二选一 | 仅清除位置，返回 removed_count、remaining_count |
+| `effective_storage` | 无 | 当前图位图净载荷、各派生表当前图记录大小，以及全扩展表 heap/index/含 TOAST 总分配空间 |
+
+结构化 selector 的精确格式：
+
+```json
+{"kind":"all"}
+{"kind":"empty"}
+{"kind":"table","table_id":12345}
+{"kind":"rows","table_id":12345,"row_ids":[{"id":"A"}]}
+{"kind":"columns","table_id":12345,"column_ids":["price","memory"]}
+{"kind":"nodes","data_node_ids":[101,105]}
+{"kind":"positions","positions":[0,7]}
+```
+
+`positions` 是严格校验的低层调试入口；节点 ID、universe ID 和位置必须是整数 JSON number。选择器和 Mask 拒绝未知字段。行键要求完整主键对象，字段和 JSON 值类型与注册元数据相符；不进行 SQL 类型强制转换或访问当前源表。合法未命中行返回空 Mask；未知表、未知列、不完整主键、越界位置、非本 universe 的 DataNode 均报错。行/列/节点列表可以重复；空列表返回空 Mask。JSONB 主键及其索引大小仍受 PostgreSQL B-tree 的键长限制，超限会显式报错并整体回滚，未采用哈希近似匹配。首版 universe 上限 N=1,000,000。
+
+`mask_op.op` 为 `union`、`intersection`、`difference`、`contains`、`cardinality`、`materialize`。二元运算即使长度相同也禁止跨 universe。位运算、计数和物化选择在 C 内完成；行/列/节点匹配使用一次批量 SPI 查询定位 positions，不逐位发查询。物化按 position 扫描一次映射，返回数值有序 DataNode IDs。logical_reads 不参与位操作，始终独立保留。
+
+```python
+g.seal()
+g.init_effective_sets()
+u = g.shared_data_set(q1)["universe_id"]
+rows = g.select(u, {"kind":"rows", "table_id":oid, "row_ids":[{"id":"B"}]})
+cols = g.select(u, {"kind":"columns", "table_id":oid, "column_ids":["weight","brand"]})
+g.remove_from_edge(edge1, mask=g.mask_op("union", rows, cols))
+```
+
+只保留 A 行的指定列时，先计算 `keep = rows(A) intersection columns(...)`，再删除 `all difference keep`。多表操作须先明确表作用域：`id != A` 使用 `table_mask difference rows(A)`，不对整个 universe 无条件取反。纯集合运算可产生全量 Mask，但持久操作始终是 `old AND NOT selector`，不能恢复已删除位。清空物理位不删除边或逻辑范围，也不修改 READ/OUTPUT/CONTROL/WRITE/READ_OWN_WRITE 和 G0 快照。旧版 get_edge_data_set/create_independent_data_set_view 仍返回原始 JSONB 值副本。
+
+当前受控 read 每个 SQL 仅扫描一个表的单个 MVCC snapshot，所以生产入口不会在同一 universe 内产生同一行的多个可见版本，也不会产生多表 universe；位置表本身不对行列键做唯一约束，保留未来多版本、多表映射能力。当前测试使用真实的不同 SQL/版本验证来源和跨域限制，未虚构多版本生产 G0。所有语义选择仅为测试演示，不构成剪枝正确性证明、不生成 ERS、不参与原有提交协议。
+
+### 验证与性能测量
+
+```bash
+export BRANCHLAB_G0_DSN='host=/path/to/socket port=55432 dbname=sets_test user=test_user'
+# 仅用于刻意损坏存储、检查级联和新建升级测试库；生产调用仍使用普通角色。
+export BRANCHLAB_G0_ADMIN_DSN='host=/path/to/socket port=55432 dbname=sets_test user=admin'
+export BRANCHLAB_TASK_DSN="$BRANCHLAB_G0_DSN"
+python3 -m pytest -q
+python3 -m examples.effective_data_sets
+
+# 单独的新建 benchmark 数据库，只有本次 benchmark 的图。
+python3 -m benchmarks.effective_data_sets --sizes 1000 10000 100000 \
+  --edges 1 10 30 --repetitions 5 --compact-storage --output /tmp/sets_benchmark.json
+```
+
+benchmark 使用真正的服务端 JSONB 逐边复制/过滤对照，Python 不执行核心集合运算。初始化和剪除样本分别在事务中回滚，以确保每次样本起点一致；BEGIN/ROLLBACK 不计时。测量含 SPI、Unix socket 往返、编码解码；G0 建图和模型调用排除。仅建图阶段设置 `enable_seqscan=off` 偏向现有元数据索引，所有原语计时前 RESET，不改变读取语义或被测原语的执行计划配置。每项先 warm-up 一次，输出全部样本、median 与 nearest-rank p95；少量样本的 p95 仅供初步参考。行列定位的返回编码不同（hex 对 ID 数组），物化返回相同 JSON。
+
+`--compact-storage` 只允许专用单图实验库，在计时结束后由管理员执行未计时的 VACUUM FULL，排除回滚样本和之前负载的死元组。空间包含 tuple、索引、TOAST 与固定页开销；当前图记录大小与关系级分配大小分开报告。原始 G0 JSONB 保留，因此本阶段会增加 G0+派生层空间；位图理论净载荷不能视为整库实测收益。完整结果、限制及提交基线见 `../docs/BranchLab_02_Implementation_Report.md`。

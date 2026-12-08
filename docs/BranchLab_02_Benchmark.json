@@ -1,0 +1,2214 @@
+{
+  "method": "C/SPI bytea vs benchmark-only server JSONB per-edge copies",
+  "cases": [
+    {
+      "N": 1000,
+      "K": 1,
+      "source_rows": 100,
+      "g0_build_excluded_ms": 148.5967849998815,
+      "timing": {
+        "bitmap_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 21.090845,
+          "p95_ms": 23.171649,
+          "samples_ms": [
+            21.549908,
+            23.171649,
+            21.090845,
+            20.98681,
+            20.23117
+          ]
+        },
+        "jsonb_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1.138607,
+          "p95_ms": 1.210652,
+          "samples_ms": [
+            1.111172,
+            1.200012,
+            1.038993,
+            1.210652,
+            1.138607
+          ]
+        },
+        "bitmap_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.970031,
+          "p95_ms": 3.047716,
+          "samples_ms": [
+            2.887686,
+            2.985256,
+            2.970031,
+            2.938254,
+            3.047716
+          ]
+        },
+        "jsonb_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 3.037649,
+          "p95_ms": 3.489412,
+          "samples_ms": [
+            3.037649,
+            3.101074,
+            2.827569,
+            3.489412,
+            2.778785
+          ]
+        },
+        "bitmap_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.662027,
+          "p95_ms": 2.769259,
+          "samples_ms": [
+            2.769259,
+            2.748984,
+            2.616157,
+            2.662027,
+            2.646154
+          ]
+        },
+        "jsonb_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.466653,
+          "p95_ms": 2.6501,
+          "samples_ms": [
+            2.466653,
+            2.423967,
+            2.457732,
+            2.536888,
+            2.6501
+          ]
+        },
+        "bitmap_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 0.774803,
+          "p95_ms": 0.857655,
+          "samples_ms": [
+            0.845114,
+            0.755753,
+            0.727834,
+            0.774803,
+            0.857655
+          ]
+        },
+        "jsonb_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1.412528,
+          "p95_ms": 1.443874,
+          "samples_ms": [
+            1.421858,
+            1.324331,
+            1.412528,
+            1.402696,
+            1.443874
+          ]
+        },
+        "bitmap_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.758818,
+          "p95_ms": 2.811349,
+          "samples_ms": [
+            2.758818,
+            2.636728,
+            2.811349,
+            2.702938,
+            2.772307
+          ]
+        },
+        "jsonb_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.069531,
+          "p95_ms": 2.163874,
+          "samples_ms": [
+            2.124115,
+            2.007615,
+            2.042645,
+            2.069531,
+            2.163874
+          ]
+        }
+      },
+      "storage_compacted": true,
+      "theoretical_id_payload_bytes": 8000,
+      "theoretical_shared_id_plus_masks_bytes": 8125,
+      "storage_before": {
+        "graph_rows_bytes": {
+          "positions": 0,
+          "shared_sets": 0,
+          "effective_sets": 0
+        },
+        "mask_payload_bytes": 0,
+        "allocated_relations": {
+          "edges": {
+            "heap": 163840,
+            "total": 647168,
+            "indexes": 434176
+          },
+          "nodes": {
+            "heap": 294912,
+            "total": 753664,
+            "indexes": 409600
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 0,
+            "total": 32768,
+            "indexes": 24576
+          },
+          "set_positions": {
+            "heap": 0,
+            "total": 49152,
+            "indexes": 40960
+          },
+          "edge_effective_sets": {
+            "heap": 0,
+            "total": 24576,
+            "indexes": 16384
+          }
+        }
+      },
+      "storage_after": {
+        "graph_rows_bytes": {
+          "positions": 119997,
+          "shared_sets": 98,
+          "effective_sets": 206
+        },
+        "mask_payload_bytes": 125,
+        "allocated_relations": {
+          "edges": {
+            "heap": 163840,
+            "total": 622592,
+            "indexes": 434176
+          },
+          "nodes": {
+            "heap": 294912,
+            "total": 729088,
+            "indexes": 409600
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 131072,
+            "total": 475136,
+            "indexes": 335872
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "allocated_mapping_and_indexes": {
+        "heap": 131072,
+        "total": 475136,
+        "indexes": 335872
+      },
+      "allocated_derived_total": 589824,
+      "allocated_g0_plus_derived_total": 2007040,
+      "allocated_jsonb_copies": {
+        "heap": 8192,
+        "total": 49152,
+        "indexes": 16384
+      },
+      "release_excluded_ms": 46.437537
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "source_rows": 100,
+      "g0_build_excluded_ms": 195.75405099999443,
+      "timing": {
+        "bitmap_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 22.958076,
+          "p95_ms": 23.583468,
+          "samples_ms": [
+            22.798538,
+            23.583468,
+            22.958076,
+            23.337366,
+            22.75478
+          ]
+        },
+        "jsonb_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 7.697344,
+          "p95_ms": 7.814185,
+          "samples_ms": [
+            7.370498,
+            7.814185,
+            7.697344,
+            7.713819,
+            7.485306
+          ]
+        },
+        "bitmap_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 3.152965,
+          "p95_ms": 3.82061,
+          "samples_ms": [
+            3.82061,
+            3.152965,
+            3.20839,
+            3.013345,
+            2.945677
+          ]
+        },
+        "jsonb_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.82402,
+          "p95_ms": 3.058732,
+          "samples_ms": [
+            2.850583,
+            3.058732,
+            2.811277,
+            2.643714,
+            2.82402
+          ]
+        },
+        "bitmap_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.714595,
+          "p95_ms": 3.251824,
+          "samples_ms": [
+            3.251824,
+            2.714595,
+            2.609233,
+            2.723427,
+            2.703814
+          ]
+        },
+        "jsonb_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.40501,
+          "p95_ms": 2.565102,
+          "samples_ms": [
+            2.565102,
+            2.518876,
+            2.400013,
+            2.40501,
+            2.389251
+          ]
+        },
+        "bitmap_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 0.857186,
+          "p95_ms": 0.916306,
+          "samples_ms": [
+            0.857186,
+            0.87158,
+            0.916306,
+            0.755707,
+            0.765042
+          ]
+        },
+        "jsonb_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1.312442,
+          "p95_ms": 1.4528,
+          "samples_ms": [
+            1.27461,
+            1.399678,
+            1.312442,
+            1.4528,
+            1.291885
+          ]
+        },
+        "bitmap_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.730632,
+          "p95_ms": 2.823909,
+          "samples_ms": [
+            2.664865,
+            2.730632,
+            2.823909,
+            2.748461,
+            2.71561
+          ]
+        },
+        "jsonb_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.140269,
+          "p95_ms": 2.201871,
+          "samples_ms": [
+            2.154597,
+            2.140269,
+            2.201871,
+            2.096519,
+            2.061153
+          ]
+        }
+      },
+      "storage_compacted": true,
+      "theoretical_id_payload_bytes": 80000,
+      "theoretical_shared_id_plus_masks_bytes": 9250,
+      "storage_before": {
+        "graph_rows_bytes": {
+          "positions": 0,
+          "shared_sets": 0,
+          "effective_sets": 0
+        },
+        "mask_payload_bytes": 0,
+        "allocated_relations": {
+          "edges": {
+            "heap": 319488,
+            "total": 1449984,
+            "indexes": 1015808
+          },
+          "nodes": {
+            "heap": 598016,
+            "total": 1671168,
+            "indexes": 991232
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 131072,
+            "total": 475136,
+            "indexes": 335872
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "storage_after": {
+        "graph_rows_bytes": {
+          "positions": 119997,
+          "shared_sets": 98,
+          "effective_sets": 2060
+        },
+        "mask_payload_bytes": 1250,
+        "allocated_relations": {
+          "edges": {
+            "heap": 163840,
+            "total": 655360,
+            "indexes": 434176
+          },
+          "nodes": {
+            "heap": 303104,
+            "total": 737280,
+            "indexes": 409600
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 131072,
+            "total": 475136,
+            "indexes": 335872
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "allocated_mapping_and_indexes": {
+        "heap": 131072,
+        "total": 475136,
+        "indexes": 335872
+      },
+      "allocated_derived_total": 589824,
+      "allocated_g0_plus_derived_total": 2048000,
+      "allocated_jsonb_copies": {
+        "heap": 8192,
+        "total": 81920,
+        "indexes": 16384
+      },
+      "release_excluded_ms": 45.706139
+    },
+    {
+      "N": 1000,
+      "K": 30,
+      "source_rows": 100,
+      "g0_build_excluded_ms": 275.37200100005066,
+      "timing": {
+        "bitmap_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 27.623901,
+          "p95_ms": 28.328765,
+          "samples_ms": [
+            27.44935,
+            27.556701,
+            27.780983,
+            27.623901,
+            28.328765
+          ]
+        },
+        "jsonb_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 24.220413,
+          "p95_ms": 24.725463,
+          "samples_ms": [
+            24.033997,
+            24.725463,
+            24.220413,
+            23.904078,
+            24.315636
+          ]
+        },
+        "bitmap_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 3.022223,
+          "p95_ms": 3.237625,
+          "samples_ms": [
+            3.133394,
+            2.939452,
+            2.927731,
+            3.022223,
+            3.237625
+          ]
+        },
+        "jsonb_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.585923,
+          "p95_ms": 2.764286,
+          "samples_ms": [
+            2.764286,
+            2.585923,
+            2.558031,
+            2.582349,
+            2.752764
+          ]
+        },
+        "bitmap_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.663682,
+          "p95_ms": 2.696615,
+          "samples_ms": [
+            2.696615,
+            2.663682,
+            2.684433,
+            2.593231,
+            2.498218
+          ]
+        },
+        "jsonb_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.660278,
+          "p95_ms": 2.810469,
+          "samples_ms": [
+            2.446066,
+            2.660278,
+            2.604363,
+            2.810469,
+            2.728997
+          ]
+        },
+        "bitmap_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 0.857583,
+          "p95_ms": 0.878415,
+          "samples_ms": [
+            0.867883,
+            0.857583,
+            0.804905,
+            0.802213,
+            0.878415
+          ]
+        },
+        "jsonb_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1.440463,
+          "p95_ms": 1.477662,
+          "samples_ms": [
+            1.477662,
+            1.411842,
+            1.445479,
+            1.440463,
+            1.414905
+          ]
+        },
+        "bitmap_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2.7447,
+          "p95_ms": 2.856579,
+          "samples_ms": [
+            2.720199,
+            2.856579,
+            2.7447,
+            2.745442,
+            2.700785
+          ]
+        },
+        "jsonb_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1.990457,
+          "p95_ms": 2.058485,
+          "samples_ms": [
+            2.003003,
+            1.989305,
+            1.89249,
+            1.990457,
+            2.058485
+          ]
+        }
+      },
+      "storage_compacted": true,
+      "theoretical_id_payload_bytes": 240000,
+      "theoretical_shared_id_plus_masks_bytes": 11750,
+      "storage_before": {
+        "graph_rows_bytes": {
+          "positions": 0,
+          "shared_sets": 0,
+          "effective_sets": 0
+        },
+        "mask_payload_bytes": 0,
+        "allocated_relations": {
+          "edges": {
+            "heap": 327680,
+            "total": 1589248,
+            "indexes": 1032192
+          },
+          "nodes": {
+            "heap": 606208,
+            "total": 1695744,
+            "indexes": 1007616
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 131072,
+            "total": 475136,
+            "indexes": 335872
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "storage_after": {
+        "graph_rows_bytes": {
+          "positions": 119997,
+          "shared_sets": 98,
+          "effective_sets": 6180
+        },
+        "mask_payload_bytes": 3750,
+        "allocated_relations": {
+          "edges": {
+            "heap": 163840,
+            "total": 737280,
+            "indexes": 434176
+          },
+          "nodes": {
+            "heap": 311296,
+            "total": 761856,
+            "indexes": 425984
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 131072,
+            "total": 475136,
+            "indexes": 335872
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "allocated_mapping_and_indexes": {
+        "heap": 131072,
+        "total": 475136,
+        "indexes": 335872
+      },
+      "allocated_derived_total": 589824,
+      "allocated_g0_plus_derived_total": 2154496,
+      "allocated_jsonb_copies": {
+        "heap": 8192,
+        "total": 163840,
+        "indexes": 16384
+      },
+      "release_excluded_ms": 49.881985
+    },
+    {
+      "N": 10000,
+      "K": 1,
+      "source_rows": 1000,
+      "g0_build_excluded_ms": 3096.5176820000124,
+      "timing": {
+        "bitmap_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 190.783386,
+          "p95_ms": 229.549699,
+          "samples_ms": [
+            229.549699,
+            189.490677,
+            187.000549,
+            221.728879,
+            190.783386
+          ]
+        },
+        "jsonb_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 6.754559,
+          "p95_ms": 7.305975,
+          "samples_ms": [
+            6.865115,
+            6.604769,
+            7.305975,
+            6.754559,
+            6.697565
+          ]
+        },
+        "bitmap_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 7.258967,
+          "p95_ms": 7.665628,
+          "samples_ms": [
+            6.76384,
+            6.920264,
+            7.665628,
+            7.258967,
+            7.533193
+          ]
+        },
+        "jsonb_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 7.234359,
+          "p95_ms": 8.084323,
+          "samples_ms": [
+            7.234359,
+            6.785306,
+            7.564901,
+            6.946294,
+            8.084323
+          ]
+        },
+        "bitmap_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 4.424975,
+          "p95_ms": 4.677509,
+          "samples_ms": [
+            4.677509,
+            4.336909,
+            4.382821,
+            4.424975,
+            4.571184
+          ]
+        },
+        "jsonb_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 7.250492,
+          "p95_ms": 7.511366,
+          "samples_ms": [
+            7.433443,
+            7.511366,
+            7.052911,
+            7.250492,
+            7.234681
+          ]
+        },
+        "bitmap_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1.050645,
+          "p95_ms": 1.15148,
+          "samples_ms": [
+            1.125945,
+            1.15148,
+            1.050645,
+            0.946475,
+            1.028116
+          ]
+        },
+        "jsonb_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 9.539955,
+          "p95_ms": 9.790764,
+          "samples_ms": [
+            9.539955,
+            9.241992,
+            9.431831,
+            9.786424,
+            9.790764
+          ]
+        },
+        "bitmap_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 6.663978,
+          "p95_ms": 6.796796,
+          "samples_ms": [
+            6.796796,
+            6.663978,
+            6.666443,
+            6.645556,
+            6.379782
+          ]
+        },
+        "jsonb_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 3.196336,
+          "p95_ms": 3.569533,
+          "samples_ms": [
+            3.569533,
+            3.234327,
+            3.196336,
+            2.979476,
+            2.990283
+          ]
+        }
+      },
+      "storage_compacted": true,
+      "theoretical_id_payload_bytes": 80000,
+      "theoretical_shared_id_plus_masks_bytes": 81250,
+      "storage_before": {
+        "graph_rows_bytes": {
+          "positions": 0,
+          "shared_sets": 0,
+          "effective_sets": 0
+        },
+        "mask_payload_bytes": 0,
+        "allocated_relations": {
+          "edges": {
+            "heap": 1581056,
+            "total": 5529600,
+            "indexes": 3710976
+          },
+          "nodes": {
+            "heap": 2932736,
+            "total": 6701056,
+            "indexes": 3637248
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 0,
+            "total": 360448,
+            "indexes": 335872
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "storage_after": {
+        "graph_rows_bytes": {
+          "positions": 1199997,
+          "shared_sets": 98,
+          "effective_sets": 1334
+        },
+        "mask_payload_bytes": 1250,
+        "allocated_relations": {
+          "edges": {
+            "heap": 1581056,
+            "total": 5054464,
+            "indexes": 3416064
+          },
+          "nodes": {
+            "heap": 2932736,
+            "total": 6365184,
+            "indexes": 3366912
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 1261568,
+            "total": 3743744,
+            "indexes": 2473984
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "allocated_mapping_and_indexes": {
+        "heap": 1261568,
+        "total": 3743744,
+        "indexes": 2473984
+      },
+      "allocated_derived_total": 3858432,
+      "allocated_g0_plus_derived_total": 15343616,
+      "allocated_jsonb_copies": {
+        "heap": 8192,
+        "total": 81920,
+        "indexes": 16384
+      },
+      "release_excluded_ms": 417.202555
+    },
+    {
+      "N": 10000,
+      "K": 10,
+      "source_rows": 1000,
+      "g0_build_excluded_ms": 3376.814829000068,
+      "timing": {
+        "bitmap_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 200.323792,
+          "p95_ms": 230.601969,
+          "samples_ms": [
+            230.601969,
+            197.511669,
+            230.15429,
+            198.042037,
+            200.323792
+          ]
+        },
+        "jsonb_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 27.26189,
+          "p95_ms": 30.997475,
+          "samples_ms": [
+            30.997475,
+            27.610597,
+            27.020697,
+            27.26189,
+            26.984709
+          ]
+        },
+        "bitmap_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 7.077912,
+          "p95_ms": 7.305839,
+          "samples_ms": [
+            7.077912,
+            6.821716,
+            7.109281,
+            7.305839,
+            7.059779
+          ]
+        },
+        "jsonb_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 7.291474,
+          "p95_ms": 7.957085,
+          "samples_ms": [
+            7.957085,
+            7.559635,
+            6.848793,
+            6.596882,
+            7.291474
+          ]
+        },
+        "bitmap_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 4.849271,
+          "p95_ms": 5.508495,
+          "samples_ms": [
+            5.376497,
+            5.508495,
+            4.849271,
+            4.540731,
+            4.512252
+          ]
+        },
+        "jsonb_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 6.965803,
+          "p95_ms": 11.691931,
+          "samples_ms": [
+            11.691931,
+            6.421691,
+            6.392177,
+            6.965803,
+            8.361795
+          ]
+        },
+        "bitmap_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1.052092,
+          "p95_ms": 1.104486,
+          "samples_ms": [
+            1.104486,
+            1.052092,
+            1.057625,
+            0.973316,
+            1.014167
+          ]
+        },
+        "jsonb_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 6.87028,
+          "p95_ms": 7.159859,
+          "samples_ms": [
+            7.159859,
+            6.828599,
+            6.842953,
+            6.87028,
+            6.898645
+          ]
+        },
+        "bitmap_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 6.501193,
+          "p95_ms": 6.635456,
+          "samples_ms": [
+            6.635456,
+            6.501193,
+            6.377794,
+            6.531476,
+            6.422223
+          ]
+        },
+        "jsonb_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 3.310471,
+          "p95_ms": 3.428073,
+          "samples_ms": [
+            3.389535,
+            3.307317,
+            3.310471,
+            3.231918,
+            3.428073
+          ]
+        }
+      },
+      "storage_compacted": true,
+      "theoretical_id_payload_bytes": 800000,
+      "theoretical_shared_id_plus_masks_bytes": 92500,
+      "storage_before": {
+        "graph_rows_bytes": {
+          "positions": 0,
+          "shared_sets": 0,
+          "effective_sets": 0
+        },
+        "mask_payload_bytes": 0,
+        "allocated_relations": {
+          "edges": {
+            "heap": 3153920,
+            "total": 12910592,
+            "indexes": 9281536
+          },
+          "nodes": {
+            "heap": 5865472,
+            "total": 15138816,
+            "indexes": 9109504
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 1261568,
+            "total": 3743744,
+            "indexes": 2473984
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "storage_after": {
+        "graph_rows_bytes": {
+          "positions": 1199997,
+          "shared_sets": 100,
+          "effective_sets": 13340
+        },
+        "mask_payload_bytes": 12500,
+        "allocated_relations": {
+          "edges": {
+            "heap": 1581056,
+            "total": 5390336,
+            "indexes": 3424256
+          },
+          "nodes": {
+            "heap": 2932736,
+            "total": 6373376,
+            "indexes": 3375104
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 1261568,
+            "total": 3743744,
+            "indexes": 2473984
+          },
+          "edge_effective_sets": {
+            "heap": 16384,
+            "total": 57344,
+            "indexes": 32768
+          }
+        }
+      },
+      "allocated_mapping_and_indexes": {
+        "heap": 1261568,
+        "total": 3743744,
+        "indexes": 2473984
+      },
+      "allocated_derived_total": 3866624,
+      "allocated_g0_plus_derived_total": 15695872,
+      "allocated_jsonb_copies": {
+        "heap": 8192,
+        "total": 409600,
+        "indexes": 16384
+      },
+      "release_excluded_ms": 422.272514
+    },
+    {
+      "N": 10000,
+      "K": 30,
+      "source_rows": 1000,
+      "g0_build_excluded_ms": 3559.590888999992,
+      "timing": {
+        "bitmap_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 238.002768,
+          "p95_ms": 243.060135,
+          "samples_ms": [
+            238.002768,
+            228.715168,
+            238.205313,
+            234.043571,
+            243.060135
+          ]
+        },
+        "jsonb_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 80.444823,
+          "p95_ms": 81.067621,
+          "samples_ms": [
+            80.362243,
+            81.067621,
+            80.911404,
+            80.444823,
+            79.308244
+          ]
+        },
+        "bitmap_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 7.547452,
+          "p95_ms": 8.002357,
+          "samples_ms": [
+            7.751589,
+            8.002357,
+            7.332847,
+            7.088543,
+            7.547452
+          ]
+        },
+        "jsonb_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 7.867,
+          "p95_ms": 9.658894,
+          "samples_ms": [
+            7.943695,
+            7.571723,
+            7.838239,
+            7.867,
+            9.658894
+          ]
+        },
+        "bitmap_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 4.655976,
+          "p95_ms": 5.99432,
+          "samples_ms": [
+            5.99432,
+            4.655976,
+            4.503534,
+            4.707653,
+            4.394913
+          ]
+        },
+        "jsonb_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 6.171144,
+          "p95_ms": 6.456131,
+          "samples_ms": [
+            6.456131,
+            6.171144,
+            6.235151,
+            6.062368,
+            5.922533
+          ]
+        },
+        "bitmap_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1.041729,
+          "p95_ms": 1.135571,
+          "samples_ms": [
+            1.135571,
+            1.041729,
+            1.084573,
+            1.011591,
+            1.014395
+          ]
+        },
+        "jsonb_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 6.928961,
+          "p95_ms": 7.076212,
+          "samples_ms": [
+            7.001618,
+            6.883996,
+            6.784786,
+            7.076212,
+            6.928961
+          ]
+        },
+        "bitmap_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 6.921267,
+          "p95_ms": 7.555113,
+          "samples_ms": [
+            6.539884,
+            6.228989,
+            6.921267,
+            7.555113,
+            7.314657
+          ]
+        },
+        "jsonb_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 3.281301,
+          "p95_ms": 3.593063,
+          "samples_ms": [
+            3.593063,
+            3.281301,
+            3.285683,
+            3.207526,
+            3.020231
+          ]
+        }
+      },
+      "storage_compacted": true,
+      "theoretical_id_payload_bytes": 2400000,
+      "theoretical_shared_id_plus_masks_bytes": 117500,
+      "storage_before": {
+        "graph_rows_bytes": {
+          "positions": 0,
+          "shared_sets": 0,
+          "effective_sets": 0
+        },
+        "mask_payload_bytes": 0,
+        "allocated_relations": {
+          "edges": {
+            "heap": 3162112,
+            "total": 11468800,
+            "indexes": 6750208
+          },
+          "nodes": {
+            "heap": 5873664,
+            "total": 12632064,
+            "indexes": 6594560
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 1261568,
+            "total": 3743744,
+            "indexes": 2473984
+          },
+          "edge_effective_sets": {
+            "heap": 16384,
+            "total": 57344,
+            "indexes": 32768
+          }
+        }
+      },
+      "storage_after": {
+        "graph_rows_bytes": {
+          "positions": 1199997,
+          "shared_sets": 100,
+          "effective_sets": 40020
+        },
+        "mask_payload_bytes": 37500,
+        "allocated_relations": {
+          "edges": {
+            "heap": 1581056,
+            "total": 6144000,
+            "indexes": 3424256
+          },
+          "nodes": {
+            "heap": 2940928,
+            "total": 6389760,
+            "indexes": 3383296
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 1261568,
+            "total": 3743744,
+            "indexes": 2473984
+          },
+          "edge_effective_sets": {
+            "heap": 40960,
+            "total": 81920,
+            "indexes": 32768
+          }
+        }
+      },
+      "allocated_mapping_and_indexes": {
+        "heap": 1261568,
+        "total": 3743744,
+        "indexes": 2473984
+      },
+      "allocated_derived_total": 3891200,
+      "allocated_g0_plus_derived_total": 16490496,
+      "allocated_jsonb_copies": {
+        "heap": 8192,
+        "total": 1105920,
+        "indexes": 16384
+      },
+      "release_excluded_ms": 460.259313
+    },
+    {
+      "N": 100000,
+      "K": 1,
+      "source_rows": 10000,
+      "g0_build_excluded_ms": 229913.26452099998,
+      "timing": {
+        "bitmap_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2046.739707,
+          "p95_ms": 2166.453663,
+          "samples_ms": [
+            2058.593678,
+            2029.661954,
+            1999.11201,
+            2166.453663,
+            2046.739707
+          ]
+        },
+        "jsonb_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 37.376786,
+          "p95_ms": 41.66799,
+          "samples_ms": [
+            41.66799,
+            36.937912,
+            39.743319,
+            36.813865,
+            37.376786
+          ]
+        },
+        "bitmap_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 36.711365,
+          "p95_ms": 39.163687,
+          "samples_ms": [
+            36.305054,
+            36.333062,
+            36.72742,
+            39.163687,
+            36.711365
+          ]
+        },
+        "jsonb_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 56.264714,
+          "p95_ms": 65.846301,
+          "samples_ms": [
+            56.459016,
+            56.264714,
+            54.29341,
+            52.642578,
+            65.846301
+          ]
+        },
+        "bitmap_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 22.14048,
+          "p95_ms": 22.516084,
+          "samples_ms": [
+            22.200518,
+            22.516084,
+            21.940712,
+            22.115089,
+            22.14048
+          ]
+        },
+        "jsonb_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 58.554037,
+          "p95_ms": 59.783431,
+          "samples_ms": [
+            59.780367,
+            58.380076,
+            58.174686,
+            58.554037,
+            59.783431
+          ]
+        },
+        "bitmap_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 3.867235,
+          "p95_ms": 4.333104,
+          "samples_ms": [
+            4.333104,
+            4.219373,
+            3.867235,
+            3.743588,
+            3.78937
+          ]
+        },
+        "jsonb_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 71.114229,
+          "p95_ms": 73.552178,
+          "samples_ms": [
+            71.114229,
+            70.948146,
+            71.588899,
+            70.586118,
+            73.552178
+          ]
+        },
+        "bitmap_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 45.537414,
+          "p95_ms": 48.482363,
+          "samples_ms": [
+            48.482363,
+            45.537414,
+            45.619038,
+            45.392975,
+            43.773427
+          ]
+        },
+        "jsonb_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 14.104969,
+          "p95_ms": 15.98937,
+          "samples_ms": [
+            15.480554,
+            15.98937,
+            13.893527,
+            14.104969,
+            13.852552
+          ]
+        }
+      },
+      "storage_compacted": true,
+      "theoretical_id_payload_bytes": 800000,
+      "theoretical_shared_id_plus_masks_bytes": 812500,
+      "storage_before": {
+        "graph_rows_bytes": {
+          "positions": 0,
+          "shared_sets": 0,
+          "effective_sets": 0
+        },
+        "mask_payload_bytes": 0,
+        "allocated_relations": {
+          "edges": {
+            "heap": 15761408,
+            "total": 77897728,
+            "indexes": 61693952
+          },
+          "nodes": {
+            "heap": 29270016,
+            "total": 90349568,
+            "indexes": 60555264
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 0,
+            "total": 2498560,
+            "indexes": 2473984
+          },
+          "edge_effective_sets": {
+            "heap": 40960,
+            "total": 81920,
+            "indexes": 32768
+          }
+        }
+      },
+      "storage_after": {
+        "graph_rows_bytes": {
+          "positions": 11999997,
+          "shared_sets": 100,
+          "effective_sets": 233
+        },
+        "mask_payload_bytes": 12500,
+        "allocated_relations": {
+          "edges": {
+            "heap": 15761408,
+            "total": 49373184,
+            "indexes": 33243136
+          },
+          "nodes": {
+            "heap": 29261824,
+            "total": 62562304,
+            "indexes": 32833536
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 12607488,
+            "total": 36675584,
+            "indexes": 24059904
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "allocated_mapping_and_indexes": {
+        "heap": 12607488,
+        "total": 36675584,
+        "indexes": 24059904
+      },
+      "allocated_derived_total": 36790272,
+      "allocated_g0_plus_derived_total": 148791296,
+      "allocated_jsonb_copies": {
+        "heap": 8192,
+        "total": 393216,
+        "indexes": 16384
+      },
+      "release_excluded_ms": 4087.502653
+    },
+    {
+      "N": 100000,
+      "K": 10,
+      "source_rows": 10000,
+      "g0_build_excluded_ms": 187717.00076799994,
+      "timing": {
+        "bitmap_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2190.35287,
+          "p95_ms": 2249.795908,
+          "samples_ms": [
+            2190.35287,
+            2174.735121,
+            2161.226313,
+            2249.795908,
+            2203.743378
+          ]
+        },
+        "jsonb_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 266.672748,
+          "p95_ms": 269.549084,
+          "samples_ms": [
+            269.549084,
+            266.672748,
+            263.74741,
+            264.188279,
+            267.360582
+          ]
+        },
+        "bitmap_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 36.77484,
+          "p95_ms": 39.147258,
+          "samples_ms": [
+            36.700725,
+            36.489473,
+            36.77484,
+            37.198398,
+            39.147258
+          ]
+        },
+        "jsonb_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 54.81579,
+          "p95_ms": 63.497318,
+          "samples_ms": [
+            54.709675,
+            54.606733,
+            58.693361,
+            54.81579,
+            63.497318
+          ]
+        },
+        "bitmap_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 22.783598,
+          "p95_ms": 24.547816,
+          "samples_ms": [
+            22.823057,
+            22.728692,
+            21.800737,
+            22.783598,
+            24.547816
+          ]
+        },
+        "jsonb_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 61.708364,
+          "p95_ms": 63.091623,
+          "samples_ms": [
+            59.107164,
+            60.302755,
+            62.584783,
+            61.708364,
+            63.091623
+          ]
+        },
+        "bitmap_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 4.567753,
+          "p95_ms": 4.930454,
+          "samples_ms": [
+            4.930454,
+            4.567753,
+            4.318968,
+            4.243218,
+            4.639046
+          ]
+        },
+        "jsonb_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 74.34589,
+          "p95_ms": 79.114547,
+          "samples_ms": [
+            79.114547,
+            75.747041,
+            73.958518,
+            74.34589,
+            73.454804
+          ]
+        },
+        "bitmap_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 45.979999,
+          "p95_ms": 48.664979,
+          "samples_ms": [
+            48.028935,
+            45.979999,
+            44.909621,
+            45.64693,
+            48.664979
+          ]
+        },
+        "jsonb_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 14.021721,
+          "p95_ms": 15.273127,
+          "samples_ms": [
+            15.273127,
+            14.379458,
+            14.021721,
+            13.751202,
+            13.219914
+          ]
+        }
+      },
+      "storage_compacted": true,
+      "theoretical_id_payload_bytes": 8000000,
+      "theoretical_shared_id_plus_masks_bytes": 925000,
+      "storage_before": {
+        "graph_rows_bytes": {
+          "positions": 0,
+          "shared_sets": 0,
+          "effective_sets": 0
+        },
+        "mask_payload_bytes": 0,
+        "allocated_relations": {
+          "edges": {
+            "heap": 22560768,
+            "total": 117661696,
+            "indexes": 91504640
+          },
+          "nodes": {
+            "heap": 41615360,
+            "total": 132456448,
+            "indexes": 90308608
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 0,
+            "total": 24084480,
+            "indexes": 24059904
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "storage_after": {
+        "graph_rows_bytes": {
+          "positions": 11999997,
+          "shared_sets": 100,
+          "effective_sets": 2330
+        },
+        "mask_payload_bytes": 125000,
+        "allocated_relations": {
+          "edges": {
+            "heap": 15761408,
+            "total": 52543488,
+            "indexes": 33243136
+          },
+          "nodes": {
+            "heap": 29261824,
+            "total": 62562304,
+            "indexes": 32833536
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 12607488,
+            "total": 36675584,
+            "indexes": 24059904
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "allocated_mapping_and_indexes": {
+        "heap": 12607488,
+        "total": 36675584,
+        "indexes": 24059904
+      },
+      "allocated_derived_total": 36790272,
+      "allocated_g0_plus_derived_total": 151961600,
+      "allocated_jsonb_copies": {
+        "heap": 8192,
+        "total": 3563520,
+        "indexes": 16384
+      },
+      "release_excluded_ms": 4158.812486
+    },
+    {
+      "N": 100000,
+      "K": 30,
+      "source_rows": 10000,
+      "g0_build_excluded_ms": 188297.47359399995,
+      "timing": {
+        "bitmap_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2527.592874,
+          "p95_ms": 2613.105495,
+          "samples_ms": [
+            2613.105495,
+            2518.295452,
+            2548.779355,
+            2504.546341,
+            2527.592874
+          ]
+        },
+        "jsonb_init": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 772.684364,
+          "p95_ms": 784.869582,
+          "samples_ms": [
+            776.057214,
+            784.869582,
+            772.684364,
+            772.491438,
+            771.963194
+          ]
+        },
+        "bitmap_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 36.852749,
+          "p95_ms": 38.977572,
+          "samples_ms": [
+            38.977572,
+            37.320176,
+            36.852749,
+            36.696706,
+            36.835154
+          ]
+        },
+        "jsonb_rows": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 56.291247,
+          "p95_ms": 64.958994,
+          "samples_ms": [
+            56.291247,
+            57.928729,
+            55.516036,
+            55.280604,
+            64.958994
+          ]
+        },
+        "bitmap_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 21.960157,
+          "p95_ms": 22.746204,
+          "samples_ms": [
+            21.600797,
+            21.960157,
+            22.707509,
+            21.540502,
+            22.746204
+          ]
+        },
+        "jsonb_columns": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 57.295672,
+          "p95_ms": 60.187244,
+          "samples_ms": [
+            57.283551,
+            57.295672,
+            60.187244,
+            57.268323,
+            59.205343
+          ]
+        },
+        "bitmap_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 4.491518,
+          "p95_ms": 4.628135,
+          "samples_ms": [
+            4.628135,
+            4.492459,
+            4.378388,
+            4.285759,
+            4.491518
+          ]
+        },
+        "jsonb_prune": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 73.616912,
+          "p95_ms": 79.04447,
+          "samples_ms": [
+            73.616912,
+            76.016174,
+            73.344457,
+            71.90387,
+            79.04447
+          ]
+        },
+        "bitmap_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 46.719745,
+          "p95_ms": 50.58425,
+          "samples_ms": [
+            50.58425,
+            46.415864,
+            45.366662,
+            46.719745,
+            47.676051
+          ]
+        },
+        "jsonb_materialize": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 14.452227,
+          "p95_ms": 15.865845,
+          "samples_ms": [
+            15.865845,
+            14.408365,
+            14.07238,
+            14.452227,
+            14.654526
+          ]
+        }
+      },
+      "storage_compacted": true,
+      "theoretical_id_payload_bytes": 24000000,
+      "theoretical_shared_id_plus_masks_bytes": 1175000,
+      "storage_before": {
+        "graph_rows_bytes": {
+          "positions": 0,
+          "shared_sets": 0,
+          "effective_sets": 0
+        },
+        "mask_payload_bytes": 0,
+        "allocated_relations": {
+          "edges": {
+            "heap": 17440768,
+            "total": 119611392,
+            "indexes": 91504640
+          },
+          "nodes": {
+            "heap": 31342592,
+            "total": 122413056,
+            "indexes": 90546176
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 0,
+            "total": 24084480,
+            "indexes": 24059904
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "storage_after": {
+        "graph_rows_bytes": {
+          "positions": 11999997,
+          "shared_sets": 100,
+          "effective_sets": 6990
+        },
+        "mask_payload_bytes": 375000,
+        "allocated_relations": {
+          "edges": {
+            "heap": 15761408,
+            "total": 59580416,
+            "indexes": 33243136
+          },
+          "nodes": {
+            "heap": 29270016,
+            "total": 62578688,
+            "indexes": 32841728
+          },
+          "graphs": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "relations": {
+            "heap": 8192,
+            "total": 32768,
+            "indexes": 16384
+          },
+          "shared_sets": {
+            "heap": 8192,
+            "total": 65536,
+            "indexes": 49152
+          },
+          "set_positions": {
+            "heap": 12607488,
+            "total": 36675584,
+            "indexes": 24059904
+          },
+          "edge_effective_sets": {
+            "heap": 8192,
+            "total": 49152,
+            "indexes": 32768
+          }
+        }
+      },
+      "allocated_mapping_and_indexes": {
+        "heap": 12607488,
+        "total": 36675584,
+        "indexes": 24059904
+      },
+      "allocated_derived_total": 36790272,
+      "allocated_g0_plus_derived_total": 159014912,
+      "allocated_jsonb_copies": {
+        "heap": 8192,
+        "total": 10600448,
+        "indexes": 16384
+      },
+      "release_excluded_ms": 4303.560993
+    }
+  ],
+  "notes": [
+    "Timed client is a non-superuser; baseline SQL is SECURITY DEFINER with graph/session check.",
+    "All times include SPI, ownership checking, client serialization, Unix socket round-trip and JSON decoding.",
+    "BEGIN/ROLLBACK outside timed region; init/prune rolled back after every sample so each sample starts identically.",
+    "One warmup per primitive; source/G0 construction and external models excluded.",
+    "Only G0 setup uses enable_seqscan=off to avoid legacy empty-table metadata estimates; RESET before all measured operations.",
+    "Row/column responses differ: bitmap hex vs ordered ID list. Materialize returns equal JSON bodies.",
+    "Relation totals include TOAST, indexes, free pages and prior-case/dead tuples; graph_rows_bytes is scoped live tuple payload.",
+    "With --compact-storage, untimed VACUUM FULL removes dead tuples after timing and requires only the current graph in a dedicated DB.",
+    "Physical space is allocated at relation level. The compacted single-graph DB provides per-case totals with normal fixed page/index overhead.",
+    "p95 uses nearest-rank; five samples are preliminary, not a stable tail-latency estimate."
+  ],
+  "server_version": "PostgreSQL 16.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit"
+}
