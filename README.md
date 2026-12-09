@@ -11,6 +11,9 @@ indexes and independent edge bitmaps; see the
 Task 03 adds an injectable model-rule adapter and a native C compiler for
 atomic, table-scoped pruning of independent edge bitmaps; see the
 [task 03 report](docs/BranchLab_03_Implementation_Report.md).
+Extension 1.2 adds task 04's frozen G1 projection, effective read set and
+mask-aware historical-data first-hop routing; see the
+[task 04 report](docs/BranchLab_04_Implementation_Report.md).
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

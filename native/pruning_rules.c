@@ -11,6 +11,7 @@
 #include "catalog/pg_type_d.h"
 #include "effective_sets.h"
 #include "pruning_rules.h"
+#include "core_graph.h"
 
 #define MAX_RULES 256
 #define MAX_RULE_ROWS 1024
@@ -274,6 +275,7 @@ bl_pruning_call(const char *op,Jsonb *p)
     StringInfoData output;
     if (strcmp(one("SELECT sealed FROM branchlab_g0.graphs WHERE id=$1->>'graph'",p),"t"))
         elog(ERROR,"pruning requires sealed G0");
+    if (apply) bl_core_require_mutable(p);
     if (!strcmp(op,"get_pruning_context")) return context(p);
     keys(p,",graph,plan,");
     plan=object(get(p,"plan",true));

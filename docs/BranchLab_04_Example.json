@@ -1,0 +1,634 @@
+{
+  "pruning": {
+    "plan": {
+      "version": 1,
+      "rules": [
+        {
+          "source_sql_id": 1,
+          "target_llm_id": 12,
+          "table_id": 26119,
+          "remove_rows": {
+            "mode": "except",
+            "row_ids": [
+              {
+                "id": "A"
+              }
+            ]
+          },
+          "remove_columns": [
+            "id",
+            "weight",
+            "brand"
+          ]
+        },
+        {
+          "source_sql_id": 1,
+          "target_llm_id": 18,
+          "table_id": 26119,
+          "remove_rows": {
+            "mode": "except",
+            "row_ids": [
+              {
+                "id": "A"
+              }
+            ]
+          },
+          "remove_columns": [
+            "id",
+            "price",
+            "memory",
+            "brand"
+          ]
+        }
+      ]
+    },
+    "compiled": {
+      "edges": [
+        {
+          "edge_id": 11,
+          "universe_id": 1,
+          "removal_mask": {
+            "hex": "f303",
+            "universe_id": 1
+          },
+          "removal_count": 8,
+          "source_sql_id": 1,
+          "target_llm_id": 12
+        },
+        {
+          "edge_id": 17,
+          "universe_id": 1,
+          "removal_mask": {
+            "hex": "ef03",
+            "universe_id": 1
+          },
+          "removal_count": 9,
+          "source_sql_id": 1,
+          "target_llm_id": 18
+        }
+      ],
+      "summary": {
+        "planned_removal_count": 17
+      },
+      "edge_count": 2,
+      "rule_count": 2
+    },
+    "applied": {
+      "edges": [
+        {
+          "edge_id": 11,
+          "universe_id": 1,
+          "removed_count": 8,
+          "source_sql_id": 1,
+          "target_llm_id": 12,
+          "remaining_count": 2
+        },
+        {
+          "edge_id": 17,
+          "universe_id": 1,
+          "removed_count": 9,
+          "source_sql_id": 1,
+          "target_llm_id": 18,
+          "remaining_count": 1
+        }
+      ],
+      "summary": {
+        "removed_count": 17,
+        "remaining_count": 3,
+        "changed_edge_count": 2
+      },
+      "edge_count": 2,
+      "rule_count": 2
+    }
+  },
+  "status": {
+    "built": true,
+    "graph": "order_00d7d4ab4a074753a416605efd26a3cf",
+    "stats": {
+      "write_edge_count": 3,
+      "logical_sql_count": 3,
+      "internal_sql_count": 2,
+      "data_flow_edge_count": 3,
+      "ers_physical_node_count": 7,
+      "required_read_sql_count": 1,
+      "logical_dependency_count": 4,
+      "original_read_edge_count": 14,
+      "required_read_edge_count": 0,
+      "distinct_write_node_count": 3,
+      "self_produced_read_node_count": 0,
+      "original_distinct_read_node_count": 14,
+      "effective_data_flow_data_reference_count": 7
+    },
+    "frozen": true,
+    "internal_sql_ids": [
+      1,
+      13
+    ]
+  },
+  "g1": {
+    "graph": "order_00d7d4ab4a074753a416605efd26a3cf",
+    "nodes": {
+      "data_ids": [
+        4,
+        5,
+        6,
+        14,
+        15,
+        16,
+        17,
+        20,
+        21,
+        22
+      ],
+      "sql_llm_ids": [
+        1,
+        12,
+        13,
+        18,
+        19
+      ]
+    },
+    "stats": {
+      "write_edge_count": 3,
+      "logical_sql_count": 3,
+      "internal_sql_count": 2,
+      "data_flow_edge_count": 3,
+      "ers_physical_node_count": 7,
+      "required_read_sql_count": 1,
+      "logical_dependency_count": 4,
+      "original_read_edge_count": 14,
+      "required_read_edge_count": 0,
+      "distinct_write_node_count": 3,
+      "self_produced_read_node_count": 0,
+      "original_distinct_read_node_count": 14,
+      "effective_data_flow_data_reference_count": 7
+    },
+    "frozen": true,
+    "writes": [
+      {
+        "edge_id": 23,
+        "data_node_id": 20,
+        "source_sql_id": 19
+      },
+      {
+        "edge_id": 24,
+        "data_node_id": 21,
+        "source_sql_id": 19
+      },
+      {
+        "edge_id": 25,
+        "data_node_id": 22,
+        "source_sql_id": 19
+      }
+    ],
+    "projection": "G1-effective-first-hop-v1",
+    "routing_api": "get_affected_routes (first hops only; via_sql is context, not automatic SQL invalidation)",
+    "logical_reads": [
+      {
+        "sql_node_id": 1,
+        "dependencies": [
+          {
+            "kind": "visible_relation_range",
+            "filter": {},
+            "table_id": 26119,
+            "predicates": [
+              {
+                "op": "le",
+                "value": 10000,
+                "column": "price"
+              },
+              {
+                "op": "ge",
+                "value": 64,
+                "column": "memory"
+              }
+            ],
+            "empty_results_retained": true
+          }
+        ],
+        "data_flow_consumers": [
+          {
+            "edge_id": 11,
+            "target_id": 12,
+            "via_sql_id": 1
+          },
+          {
+            "edge_id": 17,
+            "target_id": 18,
+            "via_sql_id": 1
+          }
+        ]
+      },
+      {
+        "sql_node_id": 13,
+        "dependencies": [
+          {
+            "kind": "visible_relation_range",
+            "filter": {},
+            "table_id": 26126,
+            "predicates": [],
+            "empty_results_retained": true
+          }
+        ],
+        "data_flow_consumers": [
+          {
+            "edge_id": 19,
+            "target_id": 18,
+            "via_sql_id": 13
+          }
+        ]
+      },
+      {
+        "sql_node_id": 19,
+        "dependencies": [
+          {
+            "kind": "visible_relation_range",
+            "filter": {},
+            "table_id": 26133,
+            "predicates": [],
+            "empty_results_retained": true
+          },
+          {
+            "kind": "insert_constraint_existence",
+            "coverage": "logical relation scope; executor index probes are not enumerated",
+            "table_id": 26133
+          }
+        ],
+        "data_flow_consumers": []
+      }
+    ],
+    "required_read": [
+      {
+        "type": "REQUIRED_READ",
+        "sql_node_id": 19,
+        "read_edge_count": 0,
+        "original_read_record_ref": 19
+      }
+    ],
+    "execution_edges": [
+      {
+        "dst": 13,
+        "src": 12,
+        "type": "CONTROL",
+        "edge_id": 12
+      },
+      {
+        "dst": 18,
+        "src": 12,
+        "type": "OUTPUT",
+        "edge_id": 18
+      },
+      {
+        "dst": 19,
+        "src": 12,
+        "type": "OUTPUT",
+        "edge_id": 20
+      },
+      {
+        "dst": 19,
+        "src": 18,
+        "type": "OUTPUT",
+        "edge_id": 21
+      },
+      {
+        "dst": 19,
+        "src": 18,
+        "type": "CONTROL",
+        "edge_id": 22
+      }
+    ],
+    "internal_sql_ids": [
+      1,
+      13
+    ],
+    "masked_data_flow": [
+      {
+        "hex": "0c00",
+        "size": 10,
+        "type": "MASKED_DATA_FLOW",
+        "edge_id": 11,
+        "target_id": 12,
+        "via_sql_id": 1,
+        "universe_id": 1,
+        "logical_reads": [
+          1
+        ]
+      },
+      {
+        "hex": "1000",
+        "size": 10,
+        "type": "MASKED_DATA_FLOW",
+        "edge_id": 17,
+        "target_id": 18,
+        "via_sql_id": 1,
+        "universe_id": 1,
+        "logical_reads": [
+          1
+        ]
+      },
+      {
+        "hex": "0f",
+        "size": 4,
+        "type": "MASKED_DATA_FLOW",
+        "edge_id": 19,
+        "target_id": 18,
+        "via_sql_id": 13,
+        "universe_id": 2,
+        "logical_reads": [
+          13
+        ]
+      }
+    ]
+  },
+  "ers": {
+    "stats": {
+      "write_edge_count": 3,
+      "logical_sql_count": 3,
+      "internal_sql_count": 2,
+      "data_flow_edge_count": 3,
+      "ers_physical_node_count": 7,
+      "required_read_sql_count": 1,
+      "logical_dependency_count": 4,
+      "original_read_edge_count": 14,
+      "required_read_edge_count": 0,
+      "distinct_write_node_count": 3,
+      "self_produced_read_node_count": 0,
+      "original_distinct_read_node_count": 14,
+      "effective_data_flow_data_reference_count": 7
+    },
+    "writes": [
+      {
+        "edge_id": 23,
+        "data_node_id": 20,
+        "source_sql_id": 19
+      },
+      {
+        "edge_id": 24,
+        "data_node_id": 21,
+        "source_sql_id": 19
+      },
+      {
+        "edge_id": 25,
+        "data_node_id": 22,
+        "source_sql_id": 19
+      }
+    ],
+    "write_nodes": [
+      20,
+      21,
+      22
+    ],
+    "logical_reads": [
+      {
+        "sql_node_id": 1,
+        "dependencies": [
+          {
+            "kind": "visible_relation_range",
+            "filter": {},
+            "table_id": 26119,
+            "predicates": [
+              {
+                "op": "le",
+                "value": 10000,
+                "column": "price"
+              },
+              {
+                "op": "ge",
+                "value": 64,
+                "column": "memory"
+              }
+            ],
+            "empty_results_retained": true
+          }
+        ],
+        "data_flow_consumers": [
+          {
+            "edge_id": 11,
+            "target_id": 12,
+            "via_sql_id": 1
+          },
+          {
+            "edge_id": 17,
+            "target_id": 18,
+            "via_sql_id": 1
+          }
+        ]
+      },
+      {
+        "sql_node_id": 13,
+        "dependencies": [
+          {
+            "kind": "visible_relation_range",
+            "filter": {},
+            "table_id": 26126,
+            "predicates": [],
+            "empty_results_retained": true
+          }
+        ],
+        "data_flow_consumers": [
+          {
+            "edge_id": 19,
+            "target_id": 18,
+            "via_sql_id": 13
+          }
+        ]
+      },
+      {
+        "sql_node_id": 19,
+        "dependencies": [
+          {
+            "kind": "visible_relation_range",
+            "filter": {},
+            "table_id": 26133,
+            "predicates": [],
+            "empty_results_retained": true
+          },
+          {
+            "kind": "insert_constraint_existence",
+            "coverage": "logical relation scope; executor index probes are not enumerated",
+            "table_id": 26133
+          }
+        ],
+        "data_flow_consumers": []
+      }
+    ],
+    "physical_data_nodes": [
+      4,
+      5,
+      6,
+      14,
+      15,
+      16,
+      17
+    ],
+    "self_produced_reads": []
+  },
+  "routes": {
+    "A.price": [
+      {
+        "edge_id": 11,
+        "target_id": 12,
+        "route_type": "MASKED_DATA_FLOW",
+        "via_sql_id": 1,
+        "data_node_id": 5,
+        "producer_sql_id": null
+      }
+    ],
+    "A.memory": [
+      {
+        "edge_id": 11,
+        "target_id": 12,
+        "route_type": "MASKED_DATA_FLOW",
+        "via_sql_id": 1,
+        "data_node_id": 4,
+        "producer_sql_id": null
+      }
+    ],
+    "A.weight": [
+      {
+        "edge_id": 17,
+        "target_id": 18,
+        "route_type": "MASKED_DATA_FLOW",
+        "via_sql_id": 1,
+        "data_node_id": 6,
+        "producer_sql_id": null
+      }
+    ],
+    "A.brand": [],
+    "B.price": [],
+    "X.max_weight": [
+      {
+        "edge_id": 19,
+        "target_id": 18,
+        "route_type": "MASKED_DATA_FLOW",
+        "via_sql_id": 13,
+        "data_node_id": 15,
+        "producer_sql_id": null
+      }
+    ]
+  },
+  "events": {
+    "Q1": 1,
+    "L1": 12,
+    "Q2": 13,
+    "L2": 18,
+    "Q3": 19
+  },
+  "data_labels": {
+    "A.brand": 2,
+    "A.id": 3,
+    "A.memory": 4,
+    "A.price": 5,
+    "A.weight": 6,
+    "B.brand": 7,
+    "B.id": 8,
+    "B.memory": 9,
+    "B.price": 10,
+    "B.weight": 11,
+    "X.id": 14,
+    "X.max_weight": 15,
+    "Y.id": 16,
+    "Y.max_weight": 17,
+    "1.id": 20,
+    "1.logistics_id": 21,
+    "1.server_id": 22
+  },
+  "logical_routes": [
+    {
+      "routes": [
+        {
+          "edge_id": null,
+          "target_id": 1,
+          "route_type": "LOGICAL_READ_SQL",
+          "via_sql_id": 1
+        },
+        {
+          "edge_id": 11,
+          "target_id": 12,
+          "route_type": "LOGICAL_DATA_FLOW",
+          "via_sql_id": 1
+        },
+        {
+          "edge_id": 17,
+          "target_id": 18,
+          "route_type": "LOGICAL_DATA_FLOW",
+          "via_sql_id": 1
+        }
+      ],
+      "sql_node_id": 1,
+      "dependencies": [
+        {
+          "kind": "visible_relation_range",
+          "filter": {},
+          "table_id": 26119,
+          "predicates": [
+            {
+              "op": "le",
+              "value": 10000,
+              "column": "price"
+            },
+            {
+              "op": "ge",
+              "value": 64,
+              "column": "memory"
+            }
+          ],
+          "empty_results_retained": true
+        }
+      ]
+    },
+    {
+      "routes": [
+        {
+          "edge_id": null,
+          "target_id": 13,
+          "route_type": "LOGICAL_READ_SQL",
+          "via_sql_id": 13
+        },
+        {
+          "edge_id": 19,
+          "target_id": 18,
+          "route_type": "LOGICAL_DATA_FLOW",
+          "via_sql_id": 13
+        }
+      ],
+      "sql_node_id": 13,
+      "dependencies": [
+        {
+          "kind": "visible_relation_range",
+          "filter": {},
+          "table_id": 26126,
+          "predicates": [],
+          "empty_results_retained": true
+        }
+      ]
+    },
+    {
+      "routes": [
+        {
+          "edge_id": null,
+          "target_id": 19,
+          "route_type": "LOGICAL_READ_SQL",
+          "via_sql_id": 19
+        }
+      ],
+      "sql_node_id": 19,
+      "dependencies": [
+        {
+          "kind": "visible_relation_range",
+          "filter": {},
+          "table_id": 26133,
+          "predicates": [],
+          "empty_results_retained": true
+        },
+        {
+          "kind": "insert_constraint_existence",
+          "coverage": "logical relation scope; executor index probes are not enumerated",
+          "table_id": 26133
+        }
+      ]
+    }
+  ],
+  "g0_unchanged": true,
+  "masks_unchanged_by_build": true
+}

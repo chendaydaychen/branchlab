@@ -9,6 +9,7 @@
 #include "utils/numeric.h"
 #include "catalog/pg_type_d.h"
 #include "effective_sets.h"
+#include "core_graph.h"
 
 #define MAX_UNIVERSE_SIZE 1000000
 
@@ -353,6 +354,49 @@ describe(Jsonb *p,Mask m)
                     m.u.id,m.u.size,cardinality(m),encode(m),materialize(p,m),m.u.logical);
 }
 
+BlBitmap
+bl_bitmap_decode(int size,const char *hex)
+{
+    Universe u;
+    Mask m;
+    BlBitmap out;
+    u.id=0; u.size=size; u.logical=NULL;
+    m=decode(u,hex);
+    out.size=size; out.bits=m.bits;
+    return out;
+}
+
+bool
+bl_bitmap_contains(BlBitmap bitmap,int position)
+{
+    Mask m;
+    m.u.id=0; m.u.size=bitmap.size; m.u.logical=NULL;
+    m.bits=bitmap.bits;
+    return has_bit(m,position);
+}
+
+char *
+bl_sets_union_materialize(Jsonb *p,int64 universe_id,int64 *references)
+{
+    Universe u=load_universe(p,universe_id);
+    Mask merged=new_mask(u,false);
+    char **hex;
+    uint64 n,i;
+    query(psprintf("SELECT encode(mask,'hex') FROM branchlab_g0.edge_effective_sets "
+                   "WHERE graph=$1->>'graph' AND universe_id=" INT64_FORMAT " ORDER BY edge_id",universe_id),p);
+    n=SPI_processed;
+    hex=palloc(sizeof(char *)*Max(n,1));
+    for (i=0;i<n;i++) hex[i]=value_at(i,1);
+    *references=0;
+    for (i=0;i<n;i++)
+    {
+        Mask m=decode(u,hex[i]);
+        *references+=cardinality(m);
+        merged=binary(merged,m,"union");
+    }
+    return materialize(p,merged);
+}
+
 static char *
 initialize(Jsonb *p)
 {
@@ -534,6 +578,8 @@ bl_sets_call(const char *op,Jsonb *p)
     Mask m;
     if (strcmp(one("SELECT sealed FROM branchlab_g0.graphs WHERE id=$1->>'graph'",p),"t"))
         elog(ERROR,"effective sets require sealed G0");
+    if (!strcmp(op,"init_effective_sets") || !strcmp(op,"remove_from_edge"))
+        bl_core_require_mutable(p);
     if (!strcmp(op,"init_effective_sets")) return initialize(p);
     if (!strcmp(op,"get_shared_data_set"))
     {

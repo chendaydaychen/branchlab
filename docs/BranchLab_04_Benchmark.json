@@ -1,0 +1,2634 @@
+{
+  "cases": [
+    {
+      "N": 100,
+      "K": 2,
+      "sql_count": 2,
+      "declared_sql_count": 2,
+      "declared_coverage": 1.0,
+      "requested_retention": 0.25,
+      "common_retained_rows": 5,
+      "source_rows": 20,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 57.908496,
+        "samples_ms": [
+          57.908496
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 5.551679,
+        "p95_ms": 5.650601,
+        "samples_ms": [
+          5.650601,
+          5.628242,
+          5.479142,
+          5.378001,
+          5.551679
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.001173,
+        "p95_ms": 4.542544,
+        "samples_ms": [
+          3.944134,
+          4.001173,
+          3.9003,
+          4.542544,
+          4.031829
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 7.286386,
+        "p95_ms": 8.335515,
+        "samples_ms": [
+          7.269526,
+          7.167351,
+          8.335515,
+          7.286386,
+          7.938757
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.261769,
+            "p95_ms": 3.379848,
+            "samples_ms": [
+              3.343561,
+              3.379848,
+              3.173917,
+              3.130712,
+              3.261769
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 1,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 2
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.609577,
+            "p95_ms": 3.90237,
+            "samples_ms": [
+              3.90237,
+              3.672521,
+              3.609577,
+              3.385127,
+              3.391027
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 0,
+          "masked_route_count": 0,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 2
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.274259,
+            "p95_ms": 3.388111,
+            "samples_ms": [
+              3.274259,
+              3.281876,
+              3.240908,
+              3.236238,
+              3.388111
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 2,
+          "masked_route_count": 2,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 2
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 5.180276,
+            "p95_ms": 5.455138,
+            "samples_ms": [
+              5.455138,
+              5.174017,
+              4.868246,
+              5.180276,
+              5.340509
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 11,
+          "masked_route_count": 11,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 64,
+          "uncut_DATA_FLOW_reference_candidates": 64
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 2,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 2,
+        "ers_physical_node_count": 30,
+        "required_read_sql_count": 0,
+        "logical_dependency_count": 2,
+        "original_read_edge_count": 200,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 100,
+        "effective_data_flow_data_reference_count": 35
+      },
+      "core_row_bytes": 1540,
+      "physical_array_column_bytes": 264,
+      "core_relation_before": {
+        "heap": 32768,
+        "total": 81920,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 40960,
+        "total": 90112,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 8192,
+      "mapping_rows_payload": {
+        "positions": 23997,
+        "shared_sets": 199,
+        "effective_sets": 185
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 40960,
+          "total": 614400,
+          "indexes": 540672
+        },
+        "nodes": {
+          "heap": 40960,
+          "total": 401408,
+          "indexes": 327680
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 40960,
+          "total": 90112,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 81920,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 180224,
+          "total": 655360,
+          "indexes": 442368
+        },
+        "edge_effective_sets": {
+          "heap": 8192,
+          "total": 65536,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 100,
+      "K": 10,
+      "sql_count": 2,
+      "declared_sql_count": 2,
+      "declared_coverage": 1.0,
+      "requested_retention": 0.25,
+      "common_retained_rows": 5,
+      "source_rows": 20,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 75.217528,
+        "samples_ms": [
+          75.217528
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 5.659965,
+        "p95_ms": 5.905661,
+        "samples_ms": [
+          5.443339,
+          5.817078,
+          5.659965,
+          5.905661,
+          5.621501
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 19.13925,
+        "p95_ms": 19.285997,
+        "samples_ms": [
+          18.536385,
+          19.285997,
+          19.167018,
+          19.13925,
+          18.757933
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 7.386378,
+        "p95_ms": 7.494224,
+        "samples_ms": [
+          7.386161,
+          7.159118,
+          7.458811,
+          7.386378,
+          7.494224
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.365534,
+            "p95_ms": 3.684237,
+            "samples_ms": [
+              3.389665,
+              3.240251,
+              3.365534,
+              3.684237,
+              3.34669
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 1,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.487783,
+            "p95_ms": 3.537897,
+            "samples_ms": [
+              3.432569,
+              3.487783,
+              3.537897,
+              3.469905,
+              3.490668
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 0,
+          "masked_route_count": 0,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.43712,
+            "p95_ms": 3.5043,
+            "samples_ms": [
+              3.43712,
+              3.394717,
+              3.339267,
+              3.487593,
+              3.5043
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 10,
+          "masked_route_count": 10,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 7.871214,
+            "p95_ms": 11.628736,
+            "samples_ms": [
+              7.871214,
+              7.941472,
+              7.379664,
+              11.628736,
+              7.82881
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 83,
+          "masked_route_count": 83,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 64,
+          "uncut_DATA_FLOW_reference_candidates": 320
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 2,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 10,
+        "ers_physical_node_count": 30,
+        "required_read_sql_count": 0,
+        "logical_dependency_count": 2,
+        "original_read_edge_count": 200,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 100,
+        "effective_data_flow_data_reference_count": 235
+      },
+      "core_row_bytes": 1296,
+      "physical_array_column_bytes": 264,
+      "core_relation_before": {
+        "heap": 40960,
+        "total": 90112,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 40960,
+        "total": 90112,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 0,
+      "mapping_rows_payload": {
+        "positions": 23997,
+        "shared_sets": 199,
+        "effective_sets": 937
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 81920,
+          "total": 778240,
+          "indexes": 663552
+        },
+        "nodes": {
+          "heap": 65536,
+          "total": 483328,
+          "indexes": 385024
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 40960,
+          "total": 90112,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 81920,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 360448,
+          "total": 1097728,
+          "indexes": 704512
+        },
+        "edge_effective_sets": {
+          "heap": 8192,
+          "total": 65536,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 100,
+      "K": 30,
+      "sql_count": 2,
+      "declared_sql_count": 2,
+      "declared_coverage": 1.0,
+      "requested_retention": 0.25,
+      "common_retained_rows": 5,
+      "source_rows": 20,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 136.429667,
+        "samples_ms": [
+          136.429667
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 7.235824,
+        "p95_ms": 7.312431,
+        "samples_ms": [
+          7.035077,
+          7.231261,
+          7.235824,
+          7.249235,
+          7.312431
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 56.082058,
+        "p95_ms": 61.967555,
+        "samples_ms": [
+          61.967555,
+          59.293826,
+          56.082058,
+          55.175764,
+          55.226167
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 8.999927,
+        "p95_ms": 9.360024,
+        "samples_ms": [
+          8.904691,
+          9.360024,
+          8.999927,
+          9.062003,
+          8.900724
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.468684,
+            "p95_ms": 3.721671,
+            "samples_ms": [
+              3.721671,
+              3.635976,
+              3.468684,
+              3.438847,
+              3.415255
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 1,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 30
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.59269,
+            "p95_ms": 3.690144,
+            "samples_ms": [
+              3.586141,
+              3.489586,
+              3.685816,
+              3.59269,
+              3.690144
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 0,
+          "masked_route_count": 0,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 30
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.659986,
+            "p95_ms": 3.877005,
+            "samples_ms": [
+              3.638152,
+              3.813761,
+              3.611488,
+              3.877005,
+              3.659986
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 30,
+          "masked_route_count": 30,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 30
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 12.462107,
+            "p95_ms": 12.664643,
+            "samples_ms": [
+              12.586541,
+              12.462107,
+              12.284886,
+              12.664643,
+              12.343063
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 263,
+          "masked_route_count": 263,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 64,
+          "uncut_DATA_FLOW_reference_candidates": 960
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 2,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 30,
+        "ers_physical_node_count": 30,
+        "required_read_sql_count": 0,
+        "logical_dependency_count": 2,
+        "original_read_edge_count": 200,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 100,
+        "effective_data_flow_data_reference_count": 735
+      },
+      "core_row_bytes": 1452,
+      "physical_array_column_bytes": 264,
+      "core_relation_before": {
+        "heap": 40960,
+        "total": 90112,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 49152,
+        "total": 98304,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 8192,
+      "mapping_rows_payload": {
+        "positions": 23997,
+        "shared_sets": 199,
+        "effective_sets": 2817
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 163840,
+          "total": 974848,
+          "indexes": 778240
+        },
+        "nodes": {
+          "heap": 114688,
+          "total": 581632,
+          "indexes": 434176
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 49152,
+          "total": 98304,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 81920,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 532480,
+          "total": 1548288,
+          "indexes": 983040
+        },
+        "edge_effective_sets": {
+          "heap": 24576,
+          "total": 90112,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "K": 2,
+      "sql_count": 2,
+      "declared_sql_count": 2,
+      "declared_coverage": 1.0,
+      "requested_retention": 0.25,
+      "common_retained_rows": 50,
+      "source_rows": 200,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 438.518605,
+        "samples_ms": [
+          438.518605
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 36.865386,
+        "p95_ms": 38.446705,
+        "samples_ms": [
+          36.323502,
+          36.485878,
+          38.446705,
+          36.865386,
+          37.436743
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 14.605163,
+        "p95_ms": 14.769699,
+        "samples_ms": [
+          14.545412,
+          14.582993,
+          14.769699,
+          14.641701,
+          14.605163
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 69.6424,
+        "p95_ms": 71.930641,
+        "samples_ms": [
+          20.314614,
+          20.310883,
+          71.930641,
+          69.992525,
+          69.6424
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.665492,
+            "p95_ms": 3.766767,
+            "samples_ms": [
+              3.582749,
+              3.715225,
+              3.766767,
+              3.56865,
+              3.665492
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 1,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 2
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.910559,
+            "p95_ms": 4.660543,
+            "samples_ms": [
+              3.587611,
+              3.647566,
+              4.660543,
+              4.041858,
+              3.910559
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 0,
+          "masked_route_count": 0,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 2
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.065126,
+            "p95_ms": 4.31911,
+            "samples_ms": [
+              4.31911,
+              4.065126,
+              3.931248,
+              4.105245,
+              3.660588
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 2,
+          "masked_route_count": 2,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 2
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.707745,
+            "p95_ms": 5.396711,
+            "samples_ms": [
+              4.419988,
+              4.464836,
+              5.396711,
+              4.711447,
+              4.707745
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 10,
+          "masked_route_count": 10,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 64,
+          "uncut_DATA_FLOW_reference_candidates": 64
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 2,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 2,
+        "ers_physical_node_count": 255,
+        "required_read_sql_count": 0,
+        "logical_dependency_count": 2,
+        "original_read_edge_count": 2000,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 1000,
+        "effective_data_flow_data_reference_count": 260
+      },
+      "core_row_bytes": 1820,
+      "physical_array_column_bytes": 854,
+      "core_relation_before": {
+        "heap": 49152,
+        "total": 98304,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 65536,
+        "total": 114688,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 16384,
+      "mapping_rows_payload": {
+        "positions": 239997,
+        "shared_sets": 199,
+        "effective_sets": 412
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 319488,
+          "total": 1703936,
+          "indexes": 1327104
+        },
+        "nodes": {
+          "heap": 303104,
+          "total": 1064960,
+          "indexes": 679936
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 65536,
+          "total": 114688,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 81920,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 2293760,
+          "total": 6152192,
+          "indexes": 3817472
+        },
+        "edge_effective_sets": {
+          "heap": 24576,
+          "total": 98304,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "sql_count": 2,
+      "declared_sql_count": 2,
+      "declared_coverage": 1.0,
+      "requested_retention": 0.25,
+      "common_retained_rows": 50,
+      "source_rows": 200,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 345.665052,
+        "samples_ms": [
+          345.665052
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 38.619064,
+        "p95_ms": 42.527493,
+        "samples_ms": [
+          38.619064,
+          37.951255,
+          42.527493,
+          39.410829,
+          38.260615
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 111.957495,
+        "p95_ms": 115.001573,
+        "samples_ms": [
+          108.029405,
+          108.323093,
+          113.050831,
+          111.957495,
+          115.001573
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 38.737386,
+        "p95_ms": 39.280297,
+        "samples_ms": [
+          38.737386,
+          38.866688,
+          38.55882,
+          39.280297,
+          36.023738
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 11.982734,
+            "p95_ms": 12.301592,
+            "samples_ms": [
+              11.833425,
+              11.716659,
+              11.982734,
+              12.301592,
+              12.217915
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 1,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 12.65817,
+            "p95_ms": 14.212143,
+            "samples_ms": [
+              14.212143,
+              13.126424,
+              12.65817,
+              11.716095,
+              12.331076
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 0,
+          "masked_route_count": 0,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 12.889368,
+            "p95_ms": 13.212465,
+            "samples_ms": [
+              12.889368,
+              12.753573,
+              13.128285,
+              13.212465,
+              12.338178
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 10,
+          "masked_route_count": 10,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 67.791956,
+            "p95_ms": 69.315251,
+            "samples_ms": [
+              69.315251,
+              67.791956,
+              67.950243,
+              67.156265,
+              67.667258
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 82,
+          "masked_route_count": 82,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 64,
+          "uncut_DATA_FLOW_reference_candidates": 320
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 2,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 10,
+        "ers_physical_node_count": 255,
+        "required_read_sql_count": 0,
+        "logical_dependency_count": 2,
+        "original_read_edge_count": 2000,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 1000,
+        "effective_data_flow_data_reference_count": 2260
+      },
+      "core_row_bytes": 1892,
+      "physical_array_column_bytes": 854,
+      "core_relation_before": {
+        "heap": 65536,
+        "total": 114688,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 73728,
+        "total": 122880,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 8192,
+      "mapping_rows_payload": {
+        "positions": 239997,
+        "shared_sets": 199,
+        "effective_sets": 2060
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 638976,
+          "total": 3104768,
+          "indexes": 2342912
+        },
+        "nodes": {
+          "heap": 589824,
+          "total": 1884160,
+          "indexes": 1196032
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 73728,
+          "total": 122880,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 81920,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 2293760,
+          "total": 8839168,
+          "indexes": 6504448
+        },
+        "edge_effective_sets": {
+          "heap": 24576,
+          "total": 98304,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "K": 30,
+      "sql_count": 2,
+      "declared_sql_count": 2,
+      "declared_coverage": 1.0,
+      "requested_retention": 0.25,
+      "common_retained_rows": 50,
+      "source_rows": 200,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 413.057262,
+        "samples_ms": [
+          413.057262
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 42.185433,
+        "p95_ms": 42.972705,
+        "samples_ms": [
+          41.582025,
+          42.185433,
+          42.972705,
+          42.767305,
+          41.903512
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 315.220341,
+        "p95_ms": 328.33017,
+        "samples_ms": [
+          326.049617,
+          328.33017,
+          314.234601,
+          315.220341,
+          312.045611
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 56.843275,
+        "p95_ms": 58.458793,
+        "samples_ms": [
+          58.458793,
+          56.830769,
+          56.492912,
+          57.404342,
+          56.843275
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 138.750048,
+            "p95_ms": 140.468675,
+            "samples_ms": [
+              136.148512,
+              138.750048,
+              140.468675,
+              139.596378,
+              136.423236
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 1,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 30
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 137.856549,
+            "p95_ms": 138.927581,
+            "samples_ms": [
+              135.526334,
+              137.856549,
+              138.575479,
+              134.730978,
+              138.927581
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 0,
+          "masked_route_count": 0,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 30
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 136.092832,
+            "p95_ms": 140.306872,
+            "samples_ms": [
+              135.839,
+              136.092832,
+              135.97098,
+              140.306872,
+              137.18066
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 30,
+          "masked_route_count": 30,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 30
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 305.372039,
+            "p95_ms": 311.426752,
+            "samples_ms": [
+              304.699549,
+              305.372039,
+              311.426752,
+              304.223984,
+              311.137359
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 262,
+          "masked_route_count": 262,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 64,
+          "uncut_DATA_FLOW_reference_candidates": 960
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 2,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 30,
+        "ers_physical_node_count": 255,
+        "required_read_sql_count": 0,
+        "logical_dependency_count": 2,
+        "original_read_edge_count": 2000,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 1000,
+        "effective_data_flow_data_reference_count": 7260
+      },
+      "core_row_bytes": 1809,
+      "physical_array_column_bytes": 854,
+      "core_relation_before": {
+        "heap": 73728,
+        "total": 122880,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 81920,
+        "total": 131072,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 8192,
+      "mapping_rows_payload": {
+        "positions": 239997,
+        "shared_sets": 199,
+        "effective_sets": 6180
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 958464,
+          "total": 4546560,
+          "indexes": 3342336
+        },
+        "nodes": {
+          "heap": 892928,
+          "total": 2711552,
+          "indexes": 1703936
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 81920,
+          "total": 131072,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 81920,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 3784704,
+          "total": 13115392,
+          "indexes": 9289728
+        },
+        "edge_effective_sets": {
+          "heap": 73728,
+          "total": 147456,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 10000,
+      "K": 2,
+      "sql_count": 2,
+      "declared_sql_count": 2,
+      "declared_coverage": 1.0,
+      "requested_retention": 0.25,
+      "common_retained_rows": 500,
+      "source_rows": 2000,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 2922.329423,
+        "samples_ms": [
+          2922.329423
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 364.401088,
+        "p95_ms": 370.290347,
+        "samples_ms": [
+          359.712078,
+          367.763128,
+          359.331294,
+          370.290347,
+          364.401088
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 913.335938,
+        "p95_ms": 938.458107,
+        "samples_ms": [
+          938.458107,
+          909.964536,
+          911.397834,
+          913.335938,
+          918.793645
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 219.537964,
+        "p95_ms": 221.443368,
+        "samples_ms": [
+          221.443368,
+          219.537964,
+          221.168963,
+          217.822879,
+          218.334936
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 131.654098,
+            "p95_ms": 135.568932,
+            "samples_ms": [
+              130.940026,
+              135.568932,
+              132.130234,
+              131.328398,
+              131.654098
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 1,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 2
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 132.430681,
+            "p95_ms": 133.336032,
+            "samples_ms": [
+              131.954686,
+              131.53827,
+              132.634528,
+              132.430681,
+              133.336032
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 0,
+          "masked_route_count": 0,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 2
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 133.619379,
+            "p95_ms": 137.3268,
+            "samples_ms": [
+              133.061263,
+              130.808453,
+              134.933661,
+              133.619379,
+              137.3268
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 2,
+          "masked_route_count": 2,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 2
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 257.309433,
+            "p95_ms": 262.649244,
+            "samples_ms": [
+              262.649244,
+              257.309433,
+              248.05512,
+              250.792784,
+              257.575453
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 10,
+          "masked_route_count": 10,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 64,
+          "uncut_DATA_FLOW_reference_candidates": 64
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 2,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 2,
+        "ers_physical_node_count": 2505,
+        "required_read_sql_count": 0,
+        "logical_dependency_count": 2,
+        "original_read_edge_count": 20000,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 10000,
+        "effective_data_flow_data_reference_count": 2510
+      },
+      "core_row_bytes": 9464,
+      "physical_array_column_bytes": 8163,
+      "core_relation_before": {
+        "heap": 81920,
+        "total": 131072,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 81920,
+        "total": 229376,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 98304,
+      "mapping_rows_payload": {
+        "positions": 2399997,
+        "shared_sets": 201,
+        "effective_sets": 2668
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 4104192,
+          "total": 17842176,
+          "indexes": 13418496
+        },
+        "nodes": {
+          "heap": 3817472,
+          "total": 11034624,
+          "indexes": 6987776
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 81920,
+          "total": 229376,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 81920,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 21430272,
+          "total": 60899328,
+          "indexes": 39428096
+        },
+        "edge_effective_sets": {
+          "heap": 90112,
+          "total": 163840,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 10000,
+      "K": 10,
+      "sql_count": 2,
+      "declared_sql_count": 2,
+      "declared_coverage": 1.0,
+      "requested_retention": 0.25,
+      "common_retained_rows": 500,
+      "source_rows": 2000,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 2955.456812,
+        "samples_ms": [
+          2955.456812
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 378.528524,
+        "p95_ms": 395.30292,
+        "samples_ms": [
+          395.30292,
+          378.528524,
+          374.694851,
+          388.387991,
+          372.321939
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 133.719377,
+        "p95_ms": 8142.743156,
+        "samples_ms": [
+          8142.743156,
+          1780.961708,
+          133.719377,
+          118.128433,
+          113.914179
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 219.284887,
+        "p95_ms": 221.102422,
+        "samples_ms": [
+          220.106947,
+          221.102422,
+          218.850332,
+          215.920511,
+          219.284887
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.983153,
+            "p95_ms": 4.103174,
+            "samples_ms": [
+              4.039847,
+              3.945554,
+              4.103174,
+              3.756364,
+              3.983153
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 1,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.868003,
+            "p95_ms": 4.115294,
+            "samples_ms": [
+              3.990296,
+              4.115294,
+              3.868003,
+              3.583627,
+              3.55609
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 0,
+          "masked_route_count": 0,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.7859,
+            "p95_ms": 3.808066,
+            "samples_ms": [
+              3.656145,
+              3.808066,
+              3.7859,
+              3.686492,
+              3.790806
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 10,
+          "masked_route_count": 10,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 5.356404,
+            "p95_ms": 5.871879,
+            "samples_ms": [
+              5.871879,
+              5.314384,
+              5.507638,
+              5.356404,
+              5.057848
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 82,
+          "masked_route_count": 82,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 64,
+          "uncut_DATA_FLOW_reference_candidates": 320
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 2,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 10,
+        "ers_physical_node_count": 2505,
+        "required_read_sql_count": 0,
+        "logical_dependency_count": 2,
+        "original_read_edge_count": 20000,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 10000,
+        "effective_data_flow_data_reference_count": 22510
+      },
+      "core_row_bytes": 9214,
+      "physical_array_column_bytes": 8163,
+      "core_relation_before": {
+        "heap": 81920,
+        "total": 229376,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 81920,
+        "total": 294912,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 65536,
+      "mapping_rows_payload": {
+        "positions": 2399997,
+        "shared_sets": 203,
+        "effective_sets": 13340
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 7258112,
+          "total": 31408128,
+          "indexes": 23461888
+        },
+        "nodes": {
+          "heap": 6742016,
+          "total": 19357696,
+          "indexes": 12263424
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 81920,
+          "total": 294912,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 98304,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 39075840,
+          "total": 108650496,
+          "indexes": 69525504
+        },
+        "edge_effective_sets": {
+          "heap": 204800,
+          "total": 278528,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 10000,
+      "K": 30,
+      "sql_count": 2,
+      "declared_sql_count": 2,
+      "declared_coverage": 1.0,
+      "requested_retention": 0.25,
+      "common_retained_rows": 500,
+      "source_rows": 2000,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 15111.748466,
+        "samples_ms": [
+          15111.748466
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 403.775587,
+        "p95_ms": 415.242373,
+        "samples_ms": [
+          403.775587,
+          407.423263,
+          398.265986,
+          415.242373,
+          402.44209
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 367.594929,
+        "p95_ms": 24982.847544,
+        "samples_ms": [
+          24982.847544,
+          372.392769,
+          347.890864,
+          367.594929,
+          347.784311
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 395.999507,
+        "p95_ms": 397.90708,
+        "samples_ms": [
+          396.995109,
+          395.999507,
+          397.90708,
+          394.382178,
+          395.883263
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.678123,
+            "p95_ms": 3.862347,
+            "samples_ms": [
+              3.862347,
+              3.679275,
+              3.678123,
+              3.648811,
+              3.567068
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 1,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 30
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.780223,
+            "p95_ms": 3.908435,
+            "samples_ms": [
+              3.908435,
+              3.743284,
+              3.590672,
+              3.810042,
+              3.780223
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 0,
+          "masked_route_count": 0,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 30
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.899608,
+            "p95_ms": 4.140167,
+            "samples_ms": [
+              3.840492,
+              3.899608,
+              3.910267,
+              3.836059,
+              4.140167
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 30,
+          "masked_route_count": 30,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 30
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 10.153669,
+            "p95_ms": 11.602011,
+            "samples_ms": [
+              9.374472,
+              10.153669,
+              10.100655,
+              11.602011,
+              10.157988
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 262,
+          "masked_route_count": 262,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 64,
+          "uncut_DATA_FLOW_reference_candidates": 960
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 2,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 30,
+        "ers_physical_node_count": 2505,
+        "required_read_sql_count": 0,
+        "logical_dependency_count": 2,
+        "original_read_edge_count": 20000,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 10000,
+        "effective_data_flow_data_reference_count": 72510
+      },
+      "core_row_bytes": 9370,
+      "physical_array_column_bytes": 8163,
+      "core_relation_before": {
+        "heap": 8192,
+        "total": 90112,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 16384,
+        "total": 172032,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 81920,
+      "mapping_rows_payload": {
+        "positions": 2399997,
+        "shared_sets": 203,
+        "effective_sets": 40020
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 7258112,
+          "total": 40222720,
+          "indexes": 31391744
+        },
+        "nodes": {
+          "heap": 6742016,
+          "total": 22355968,
+          "indexes": 15253504
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 16384,
+          "total": 172032,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 98304,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 39075840,
+          "total": 135389184,
+          "indexes": 96264192
+        },
+        "edge_effective_sets": {
+          "heap": 393216,
+          "total": 466944,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "sql_count": 1,
+      "declared_sql_count": 0,
+      "declared_coverage": 0.0,
+      "requested_retention": 0.25,
+      "common_retained_rows": 50,
+      "source_rows": 200,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 243.002306,
+        "samples_ms": [
+          243.002306
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 20.242021,
+        "p95_ms": 21.38278,
+        "samples_ms": [
+          19.890946,
+          19.829414,
+          21.38278,
+          20.242021,
+          20.6347
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 98.571633,
+        "p95_ms": 102.045908,
+        "samples_ms": [
+          98.571633,
+          98.911922,
+          98.354751,
+          98.497085,
+          102.045908
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 156.895003,
+        "p95_ms": 161.542533,
+        "samples_ms": [
+          161.542533,
+          160.405724,
+          156.895003,
+          150.142064,
+          151.76334
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 19.949366,
+            "p95_ms": 21.917817,
+            "samples_ms": [
+              19.240931,
+              21.917817,
+              21.100384,
+              19.949366,
+              19.130765
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 2,
+          "masked_route_count": 1,
+          "required_route_count": 1,
+          "original_READ_edge_candidates": 1,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 18.837463,
+            "p95_ms": 19.466462,
+            "samples_ms": [
+              19.411111,
+              19.466462,
+              18.837463,
+              18.507384,
+              18.824006
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 0,
+          "required_route_count": 1,
+          "original_READ_edge_candidates": 1,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 18.57339,
+            "p95_ms": 21.808556,
+            "samples_ms": [
+              18.446852,
+              18.57339,
+              18.492321,
+              21.808556,
+              19.588695
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 11,
+          "masked_route_count": 10,
+          "required_route_count": 1,
+          "original_READ_edge_candidates": 1,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 451.340934,
+            "p95_ms": 454.580017,
+            "samples_ms": [
+              451.200347,
+              452.103256,
+              454.580017,
+              449.492868,
+              451.340934
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 114,
+          "masked_route_count": 82,
+          "required_route_count": 32,
+          "original_READ_edge_candidates": 32,
+          "uncut_DATA_FLOW_reference_candidates": 320
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 1,
+        "internal_sql_count": 0,
+        "data_flow_edge_count": 10,
+        "ers_physical_node_count": 1000,
+        "required_read_sql_count": 1,
+        "logical_dependency_count": 1,
+        "original_read_edge_count": 1000,
+        "required_read_edge_count": 1000,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 1000,
+        "effective_data_flow_data_reference_count": 2260
+      },
+      "core_row_bytes": 5088,
+      "physical_array_column_bytes": 3272,
+      "core_relation_before": {
+        "heap": 16384,
+        "total": 172032,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 24576,
+        "total": 212992,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 40960,
+      "mapping_rows_payload": {
+        "positions": 119997,
+        "shared_sets": 100,
+        "effective_sets": 2060
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 7258112,
+          "total": 40222720,
+          "indexes": 31391744
+        },
+        "nodes": {
+          "heap": 6742016,
+          "total": 22355968,
+          "indexes": 15253504
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 24576,
+          "total": 212992,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 98304,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 39075840,
+          "total": 135389184,
+          "indexes": 96264192
+        },
+        "edge_effective_sets": {
+          "heap": 393216,
+          "total": 466944,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "sql_count": 2,
+      "declared_sql_count": 1,
+      "declared_coverage": 0.5,
+      "requested_retention": 0.25,
+      "common_retained_rows": 50,
+      "source_rows": 200,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 447.928615,
+        "samples_ms": [
+          447.928615
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 38.023636,
+        "p95_ms": 38.595074,
+        "samples_ms": [
+          37.205846,
+          38.023636,
+          38.339114,
+          38.595074,
+          37.988121
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 113.892982,
+        "p95_ms": 118.999829,
+        "samples_ms": [
+          108.71463,
+          115.788016,
+          113.892982,
+          112.397588,
+          118.999829
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 286.893856,
+        "p95_ms": 289.139205,
+        "samples_ms": [
+          286.003752,
+          288.258684,
+          289.139205,
+          286.893856,
+          285.288241
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 31.176115,
+            "p95_ms": 31.954356,
+            "samples_ms": [
+              31.176115,
+              31.954356,
+              30.764165,
+              31.79546,
+              30.643416
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 2,
+          "masked_route_count": 1,
+          "required_route_count": 1,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 30.558887,
+            "p95_ms": 32.828536,
+            "samples_ms": [
+              30.005783,
+              32.828536,
+              30.251056,
+              30.558887,
+              31.160194
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 0,
+          "required_route_count": 1,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 30.584104,
+            "p95_ms": 31.817571,
+            "samples_ms": [
+              29.993308,
+              31.817571,
+              30.565004,
+              30.816156,
+              30.584104
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 11,
+          "masked_route_count": 10,
+          "required_route_count": 1,
+          "original_READ_edge_candidates": 2,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 808.827354,
+            "p95_ms": 815.341927,
+            "samples_ms": [
+              808.268636,
+              815.341927,
+              808.827354,
+              811.679105,
+              807.040993
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 114,
+          "masked_route_count": 82,
+          "required_route_count": 32,
+          "original_READ_edge_candidates": 64,
+          "uncut_DATA_FLOW_reference_candidates": 320
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 2,
+        "internal_sql_count": 1,
+        "data_flow_edge_count": 10,
+        "ers_physical_node_count": 1000,
+        "required_read_sql_count": 1,
+        "logical_dependency_count": 2,
+        "original_read_edge_count": 2000,
+        "required_read_edge_count": 1000,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 1000,
+        "effective_data_flow_data_reference_count": 2260
+      },
+      "core_row_bytes": 4316,
+      "physical_array_column_bytes": 3272,
+      "core_relation_before": {
+        "heap": 24576,
+        "total": 212992,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 24576,
+        "total": 237568,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 24576,
+      "mapping_rows_payload": {
+        "positions": 239997,
+        "shared_sets": 203,
+        "effective_sets": 2060
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 7258112,
+          "total": 40222720,
+          "indexes": 31391744
+        },
+        "nodes": {
+          "heap": 6742016,
+          "total": 22355968,
+          "indexes": 15253504
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 24576,
+          "total": 237568,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 98304,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 39075840,
+          "total": 135389184,
+          "indexes": 96264192
+        },
+        "edge_effective_sets": {
+          "heap": 393216,
+          "total": 466944,
+          "indexes": 32768
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "sql_count": 3,
+      "declared_sql_count": 3,
+      "declared_coverage": 1.0,
+      "requested_retention": 0.5,
+      "common_retained_rows": 100,
+      "source_rows": 200,
+      "g0": {
+        "repetitions": 1,
+        "median_ms": 715.559167,
+        "samples_ms": [
+          715.559167
+        ],
+        "note": "one actual setup observation"
+      },
+      "initialization": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 61.092066,
+        "p95_ms": 66.05764,
+        "samples_ms": [
+          66.05764,
+          62.657463,
+          59.837501,
+          57.224844,
+          61.092066
+        ]
+      },
+      "pruning": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 201.507431,
+        "p95_ms": 209.88409,
+        "samples_ms": [
+          201.507431,
+          201.494241,
+          209.88409,
+          205.825633,
+          195.651992
+        ]
+      },
+      "first_core_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 422.973487,
+        "p95_ms": 454.461094,
+        "samples_ms": [
+          423.036322,
+          454.461094,
+          422.973487,
+          415.194678,
+          416.350352
+        ]
+      },
+      "routes": {
+        "single_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 43.764678,
+            "p95_ms": 50.645803,
+            "samples_ms": [
+              43.764678,
+              43.841931,
+              43.405389,
+              43.499857,
+              50.645803
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 1,
+          "masked_route_count": 1,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 3,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "no_masked_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 43.310375,
+            "p95_ms": 43.974465,
+            "samples_ms": [
+              43.776301,
+              43.102738,
+              43.279564,
+              43.974465,
+              43.310375
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 0,
+          "masked_route_count": 0,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 3,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "multi_flow_hit": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 43.22428,
+            "p95_ms": 46.063936,
+            "samples_ms": [
+              43.22428,
+              42.969746,
+              46.063936,
+              43.357134,
+              43.136923
+            ]
+          },
+          "input_nodes": 1,
+          "route_count": 10,
+          "masked_route_count": 10,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 3,
+          "uncut_DATA_FLOW_reference_candidates": 10
+        },
+        "batch": {
+          "timing": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 1224.76069,
+            "p95_ms": 1238.31436,
+            "samples_ms": [
+              1238.31436,
+              1222.146144,
+              1224.76069,
+              1229.623159,
+              1223.996076
+            ]
+          },
+          "input_nodes": 32,
+          "route_count": 154,
+          "masked_route_count": 154,
+          "required_route_count": 0,
+          "original_READ_edge_candidates": 96,
+          "uncut_DATA_FLOW_reference_candidates": 320
+        }
+      },
+      "stats": {
+        "write_edge_count": 0,
+        "logical_sql_count": 3,
+        "internal_sql_count": 3,
+        "data_flow_edge_count": 10,
+        "ers_physical_node_count": 505,
+        "required_read_sql_count": 0,
+        "logical_dependency_count": 3,
+        "original_read_edge_count": 3000,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 0,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 1000,
+        "effective_data_flow_data_reference_count": 4510
+      },
+      "core_row_bytes": 2508,
+      "physical_array_column_bytes": 1662,
+      "core_relation_before": {
+        "heap": 24576,
+        "total": 237568,
+        "indexes": 16384
+      },
+      "core_relation_after": {
+        "heap": 24576,
+        "total": 253952,
+        "indexes": 16384
+      },
+      "core_relation_increment_bytes": 16384,
+      "mapping_rows_payload": {
+        "positions": 359997,
+        "shared_sets": 306,
+        "effective_sets": 2060
+      },
+      "extension_relation_allocations": {
+        "edges": {
+          "heap": 7258112,
+          "total": 40230912,
+          "indexes": 31391744
+        },
+        "nodes": {
+          "heap": 6742016,
+          "total": 22355968,
+          "indexes": 15253504
+        },
+        "graphs": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "relations": {
+          "heap": 8192,
+          "total": 49152,
+          "indexes": 16384
+        },
+        "core_graphs": {
+          "heap": 24576,
+          "total": 253952,
+          "indexes": 16384
+        },
+        "shared_sets": {
+          "heap": 8192,
+          "total": 98304,
+          "indexes": 49152
+        },
+        "set_positions": {
+          "heap": 39075840,
+          "total": 135389184,
+          "indexes": 96264192
+        },
+        "edge_effective_sets": {
+          "heap": 393216,
+          "total": 466944,
+          "indexes": 32768
+        }
+      }
+    }
+  ],
+  "method": "first G1/ERS construction and frozen first-hop lookup on genuine historical IDs",
+  "notes": [
+    "All primitive samples include C/SPI, validation, serialization and Unix socket round-trip.",
+    "One warmup, five default observations; G0 setup has one separately identified actual observation.",
+    "Init, C1 apply and first G1 build samples BEGIN/ROLLBACK outside timing; repeated build is never the idempotent fast path.",
+    "Routing is measured only after committed finalization; no frozen masks are modified.",
+    "N includes 5 columns and PK; multiple SQL scans share actual unchanged DataNodes, but have separate universes.",
+    "Retained row 1 hits all DATA_FLOW consumers; the last row hits only the first; a pruned row has no masked route.",
+    "Undeclared SQL retains REQUIRED_READ even for the nominal pruned lookup; this is intentional conservative coverage.",
+    "Original READ candidate counts, uncut DATA_FLOW candidates, actual routes and distinct ERS have different denominators.",
+    "Space includes rollback-sample/prior-case pages: relation increment is not an exact live-graph footprint; live tuple/array sizes reported separately.",
+    "No model service, conflict detection, transitive invalidation or transaction-success experiment; cleanup excluded."
+  ],
+  "server_version": "PostgreSQL 16.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit"
+}

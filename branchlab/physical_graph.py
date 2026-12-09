@@ -100,3 +100,22 @@ class PhysicalGraph:
         This low-level endpoint does not persist/coordinate semantic rounds.
         """
         return self.call("apply_pruning_plan", plan=plan)
+
+    def build_core_graph(self, internal_sql_ids=()):
+        """Runtime declaration, never model output. Default preserves direct reads.
+        Only declare read-only tentative results with ALL uses traced as DATA_FLOW.
+        """
+        return self.call("build_core_graph", internal_sql_ids=list(internal_sql_ids))
+
+    def core_graph(self):
+        return self.call("get_core_graph")
+
+    def effective_read_set(self):
+        return self.call("get_effective_read_set")
+
+    def affected_routes(self, data_node_ids):
+        """Historical DataNode first hops only; no version/conflict detection."""
+        return self.call("get_affected_routes", data_node_ids=list(data_node_ids))
+
+    def logical_routes(self, sql_node_ids):
+        return self.call("get_logical_routes", sql_node_ids=list(sql_node_ids))

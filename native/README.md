@@ -1,6 +1,6 @@
 # BranchLab G0 服务端扩展
 
-任务范围：`G0 → C1 → C2 → C3` 中的 G0、任务 02 的独立共享集合/位图原语，以及任务 03 的 C1 v1 集合级规则编译/剪枝。尚不构建 ERS 或独立 G1 拓扑。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。
+任务范围：`G0 → C1 → C2 → C3` 中的 G0、共享集合/位图、C1 v1 规则编译/剪枝，以及任务 04 的冻结 G1 有效投影、ERS 与有效首跳查询。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。尚无 C2/C3、冲突检测或失效传播调度。
 
 ## 构建与运行
 
@@ -24,7 +24,7 @@ python3 -m examples.physical_dependency_graph
 python3 -m examples.grouped_cleaning
 ```
 
-扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.1**，包含任务 02；PGXS 从 1.0 安装 SQL 和升级 SQL 生成完整的 1.1 安装文件。保留 1.0 安装脚本，并提供经过集成测试的 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.1'` 升级路径。升级新增派生表及一个边归属校验索引，不改写旧图记录。实验推荐创建独立新数据库，不删除原实验库。
+扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.2**，新增任务 04 的 core_graphs；PGXS 从 1.0 和两个增量脚本生成完整的 1.1/1.2 安装文件。保留经过测试的 1.0→1.1 路径；已有 1.1 库可 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.2'`。升级不改写旧 G0 或掩码，不自动剪枝或冻结。实验推荐创建独立新数据库，不删除原实验库。二进制更新不会为已加载旧库的 backend 热更新函数；跨会话接管旧图仍未实现，新连接应创建新图。升级测试验证同一会话在新二进制、旧 catalog 下的 SQL 升级兼容性。
 
 ## 客户端入口
 
@@ -159,7 +159,7 @@ benchmark 使用真正的服务端 JSONB 逐边复制/过滤对照，Python 不�
 
 ## 任务 03：C1 结构化规则与批量剪枝
 
-新模块 `pruning_rules.c` 复用任务 02 的 C dispatcher，不改 SQL 对象或持久表，因此扩展 SQL 版本继续为 **1.1**。重新 `make`/`make install` 后使用新连接加载新库。旧 1.1 数据库不需要 DDL 升级；1.0 仍通过既有升级脚本更新到 1.1。旧库历史保留。
+任务 03 的 `pruning_rules.c` 复用任务 02 的 C dispatcher，当时没有改 SQL 对象或持久表，其 C1 接口可在 **1.1** catalog 下使用；后续任务 04 的 G1/ERS 接口要求 **1.2**。重新 `make`/`make install` 后使用新连接加载新库。旧库历史保留。
 
 ### 原生 API 与协议
 
@@ -222,3 +222,62 @@ python3 -m benchmarks.pruning_rules --sizes 100 1000 10000 \
 ```
 
 benchmark 的 N 包含主键列，K 是原图 DATA_FLOW 总边数；固定两条集合级规则只覆盖其中两边。分别记录上下文准备/完整 JSON 字节数、规则大小/条数、compile、apply（含重新验证编译）及每边实际删除量。一次 warm-up、五次正式样本；apply 在计时外 BEGIN/ROLLBACK，保证起始掩码一致。包含 C/SPI、验证、序列化与客户端往返；G0/集合初始化及模型桩调用另存耗时，释放不计时。没有模型 token 测量、真实模型成本或端到端加速结论，也未重复任务 02 的昂贵 100,000 项实验。详见 `../docs/BranchLab_03_Implementation_Report.md` 和完整原始样本 JSON。
+
+## 任务 04：冻结 G1、ERS 与首跳路由（1.2）
+
+`core_graph.c` 从封存 G0 和全部已初始化的 DATA_FLOW 掩码构建不可变 G1 投影。新增 `core_graphs` 每图一行，保存 canonical internal_sql_ids、数值排序去重的 ERS 物理 ID 数组、按 SQL 完整分组的逻辑依赖、独立写关系与统计。其存在就是 finalization 标记，不另建计划版本管理。不为每个有效数据项/消费者复制持久边；G1 重用不可变 G0、位置索引和已冻结的掩码。
+
+### 运行时声明与传播语义
+
+```python
+g.seal()
+g.init_effective_sets()
+g.apply_pruning_plan(one_accepted_plan)
+g.build_core_graph(internal_sql_ids=[q1, q2])
+ers = g.effective_read_set()
+routes = g.affected_routes(historical_data_node_ids)
+```
+
+`internal_sql_ids` **由受控运行时声明，不能从模型输出接收**：这些是只读、任务内部的暂定结果，所有消费者通过已记录 DATA_FLOW 使用，没有未追踪的外部结果或其他原始读值义务。结构验证要求当前图 SQL、没有 WRITE/非空写集、至少一个 DATA_FLOW、全部有效集合已初始化、没有任何其他出边（含 READ_OWN_WRITE）。结构校验不能证明声明真实性；未知用途不得声明。默认省略/空列表保留所有直接读义务。
+
+- `MASKED_DATA_FLOW`：只有变化 DataNode 的有效位为 1，才返回 `(d,via_sql=Q,target=L,edge_id=DATA_FLOW)`。via_sql 只是历史/重执行上下文，不表示 Q 立即失效。
+- `REQUIRED_READ`：未声明的 SQL 保留全部 `(d,via_sql=Q,target=Q,edge_id=原READ)` 直达路由；同时仍可有它自己的 masked consumer 路由。无消费者、直接输出/未知用途及写 SQL 的预读都保守保留。
+- `LOGICAL_READ`：按 SQL 保存完整原始范围/存在性/约束数组；逻辑变化的候选首跳保守包含该 SQL 及引用它的 DATA_FLOW 消费者，不看物理位图。
+- `OUTPUT/CONTROL/READ_OWN_WRITE`：原端点、类型及边 ID 保留为执行依赖，不当成外部读版本根。`WRITE` 单独保存生产 SQL/数据节点；未读写节点不会自动加入 ERS。
+
+**不要沿 G0 READ 无条件广播到 SQL 的所有消费者。权威物理首跳接口是 get_affected_routes。** 它只返回首跳；L1 输出将来失效时可能继续影响 L2，这是不同事件和未来调度问题。空 ERS 仍可能有逻辑依赖，不能称无冲突。
+
+### API 与压缩表示
+
+所有操作复用原 graph 所有权及行锁，graph 必填；未知字段拒绝：
+
+| operation | 输入字段 | 输出 |
+| --- | --- | --- |
+| `build_core_graph` | `internal_sql_ids` 可省略（默认 []） | built/frozen、canonical 声明及 stats；相同声明返回相同结果，不同声明拒绝 |
+| `get_core_graph` | 无 | 节点 ID 引用、masked_data_flow、required_read、logical_reads、writes、execution_edges、stats |
+| `get_effective_read_set` | 无 | physical_data_nodes、logical_reads、write_nodes、writes、self_produced_reads、stats |
+| `get_affected_routes` | `data_node_ids` | 每条首跳的 data_node_id/via_sql_id/target_id/edge_id/route_type/producer_sql_id |
+| `get_logical_routes` | `sql_node_ids` | 按 SQL 的完整依赖和 LOGICAL_READ_SQL/LOGICAL_DATA_FLOW 候选路由 |
+
+查询要求已 build。输入为最多 100000 个正整数 JSON ID，去重；空列表合法，未知/非 Data 或非 SQL/跨图 ID 拒绝。物理路由按 `(edge_id,data_node_id)` 排序，逻辑组按 SQL ID、消费者按 edge ID 排序。只接收已知历史节点 ID，不接受新版本或当前值，不做冲突检测。
+
+G1 的 masked_data_flow 是按原边压缩的描述，携带 universe_id/size/hex/logical_reads；required_read 是按 SQL 的原始读记录引用及 read_edge_count，解析实际直达路由应使用权威 API，不能把所有原 READ 重接到 masked 源 SQL。logical_reads 字段就是 LOGICAL_READ 分组，writes 就是独立 WRITE 关系。SQL/LLM/有效读写 DataNode 均复用原 ID；值、主键、行级版本和 producer 通过已有 `get_node/get_execution_record` 查询。剪除的数据仍可通过 G0 历史接口访问。
+
+构建前校验原 SQL 读写记录与 READ/WRITE 边、边端点类型、生产者/自读写来源、源/边/universe 集合一致性以及位置连续性、排序和元数据。每个 universe 先做掩码并集，只物化一次；跨 universe 按 DataNode ID 合并，再并入 REQUIRED_READ，不能直接跨域 OR。ERS 按 ID 去重，不按逻辑键合并不同版本。自身写入且被有效读取的数据保留 producer，未解释为可直接做外部版本验证。
+
+首次 build 在一个事务中发布一行 finalization/ERS。所有 init_effective_sets/remove_from_edge/apply_pruning_plan 入口（包括内部 C dispatcher、空/no-op）在服务端拒绝修改已冻结掩码；只读 compile、查询和纯位图运算继续可用。build/freeze/ERS 随事务或子事务回滚；跨 COMMIT 同会话保留，release 级联删除。没有恢复或替换现有 G1 的接口。旧的候选计划累积问题不在此解决，freeze 不提供计划来源审计或语义正确性证明。
+
+统计分别给出 original_read_edge_count、original_distinct_read_node_count、data_flow_edge_count、effective_data_flow_data_reference_count、required_read_edge_count、ers_physical_node_count、logical_dependency_count、write_edge_count/distinct_write_node_count。required_read_sql_count 是所有未声明 SQL 的读取义务引用数，包含预读为空的写 SQL，不等于非空直达路径数；实际路径数看 required_read_edge_count。不同分母不得混算，也不等于冲突率或事务成功率。
+
+### 实验复现
+
+```bash
+# 使用新建 1.2 UTF8 实验库（保留旧库）以及普通角色/管理员 DSN。
+python3 -m pytest tests/test_core_graph.py -q
+python3 -m pytest -q
+python3 -m examples.core_graph
+python3 -m benchmarks.core_graph --sizes 100 1000 10000 --edges 2 10 30 \
+  --repetitions 5 --include-contrasts --output /tmp/core_graph_benchmark.json
+```
+
+benchmark 将首次 G1 build 放在回滚事务中采样，保证每次都重建，不拿幂等查询作首次构建。冻结提交后才测命中/未命中/多边/批量路由，不再改掩码；覆盖率不足时“无 masked 命中”的节点仍可能走 REQUIRED_READ。各阶段、候选数/route 数/ERS 数、live tuple 大小与关系级空间增量独立记录。计时含 SPI/验证/序列化/往返，G0 为单次实际观测，其他操作一次 warm-up+五个正式样本；小样本与统计信息/死元组/执行计划等影响不能被当作纯算法成本或普遍加速。没有真实冲突/失效调度实验。详见 `../docs/BranchLab_04_Implementation_Report.md` 与原始测量 JSON。

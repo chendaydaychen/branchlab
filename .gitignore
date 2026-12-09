@@ -23,3 +23,4 @@ secrets.json
 /native/*.so
 /native/*.bc
 /native/branchlab_g0--1.1.sql
+/native/branchlab_g0--1.2.sql
