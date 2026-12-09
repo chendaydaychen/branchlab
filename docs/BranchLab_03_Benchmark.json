@@ -1,0 +1,646 @@
+{
+  "cases": [
+    {
+      "N": 100,
+      "K": 2,
+      "source_rows": 20,
+      "columns_including_pk": 5,
+      "rule_count": 2,
+      "affected_edges": 2,
+      "context_bytes": 4899,
+      "plan_bytes": 353,
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 3.061919,
+        "p95_ms": 3.276076,
+        "samples_ms": [
+          3.144255,
+          3.276076,
+          3.061919,
+          3.003892,
+          2.909855
+        ]
+      },
+      "compile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 5.801609,
+        "p95_ms": 9.660913,
+        "samples_ms": [
+          5.62447,
+          5.563122,
+          9.660913,
+          6.624053,
+          5.801609
+        ]
+      },
+      "apply_including_recompile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.129875,
+        "p95_ms": 4.385783,
+        "samples_ms": [
+          4.086406,
+          4.129875,
+          4.385783,
+          4.111007,
+          4.370663
+        ]
+      },
+      "per_edge": [
+        {
+          "edge_id": 1344,
+          "universe_id": 101,
+          "removed_count": 97,
+          "source_sql_id": 1323,
+          "target_llm_id": 1424,
+          "remaining_count": 3
+        },
+        {
+          "edge_id": 1345,
+          "universe_id": 101,
+          "removed_count": 99,
+          "source_sql_id": 1323,
+          "target_llm_id": 1425,
+          "remaining_count": 1
+        }
+      ],
+      "g0_build_excluded_ms": 38.119704,
+      "initialization_excluded_ms": 6.659178,
+      "one_stub_adapter_excluded_ms": 0.195603
+    },
+    {
+      "N": 100,
+      "K": 10,
+      "source_rows": 20,
+      "columns_including_pk": 5,
+      "rule_count": 2,
+      "affected_edges": 2,
+      "context_bytes": 7219,
+      "plan_bytes": 353,
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 3.186301,
+        "p95_ms": 3.271985,
+        "samples_ms": [
+          3.206816,
+          3.271985,
+          3.186301,
+          3.103277,
+          3.103153
+        ]
+      },
+      "compile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 5.706334,
+        "p95_ms": 5.822556,
+        "samples_ms": [
+          5.662536,
+          5.706334,
+          5.822556,
+          5.705001,
+          5.748999
+        ]
+      },
+      "apply_including_recompile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.325831,
+        "p95_ms": 4.577403,
+        "samples_ms": [
+          4.153996,
+          4.325831,
+          4.199877,
+          4.334198,
+          4.577403
+        ]
+      },
+      "per_edge": [
+        {
+          "edge_id": 1446,
+          "universe_id": 102,
+          "removed_count": 97,
+          "source_sql_id": 1426,
+          "target_llm_id": 1527,
+          "remaining_count": 3
+        },
+        {
+          "edge_id": 1447,
+          "universe_id": 102,
+          "removed_count": 99,
+          "source_sql_id": 1426,
+          "target_llm_id": 1528,
+          "remaining_count": 1
+        }
+      ],
+      "g0_build_excluded_ms": 57.526581,
+      "initialization_excluded_ms": 7.047687,
+      "one_stub_adapter_excluded_ms": 0.3146
+    },
+    {
+      "N": 100,
+      "K": 30,
+      "source_rows": 20,
+      "columns_including_pk": 5,
+      "rule_count": 2,
+      "affected_edges": 2,
+      "context_bytes": 13039,
+      "plan_bytes": 353,
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 3.545027,
+        "p95_ms": 3.61329,
+        "samples_ms": [
+          3.61329,
+          3.467292,
+          3.545027,
+          3.524201,
+          3.553481
+        ]
+      },
+      "compile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 5.679816,
+        "p95_ms": 5.945888,
+        "samples_ms": [
+          5.759108,
+          5.621628,
+          5.945888,
+          5.679816,
+          5.635553
+        ]
+      },
+      "apply_including_recompile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.634781,
+        "p95_ms": 5.488968,
+        "samples_ms": [
+          4.634781,
+          5.488968,
+          4.621347,
+          4.537947,
+          5.13831
+        ]
+      },
+      "per_edge": [
+        {
+          "edge_id": 1556,
+          "universe_id": 103,
+          "removed_count": 97,
+          "source_sql_id": 1537,
+          "target_llm_id": 1638,
+          "remaining_count": 3
+        },
+        {
+          "edge_id": 1557,
+          "universe_id": 103,
+          "removed_count": 99,
+          "source_sql_id": 1537,
+          "target_llm_id": 1639,
+          "remaining_count": 1
+        }
+      ],
+      "g0_build_excluded_ms": 117.665808,
+      "initialization_excluded_ms": 7.84289,
+      "one_stub_adapter_excluded_ms": 0.477304
+    },
+    {
+      "N": 1000,
+      "K": 2,
+      "source_rows": 200,
+      "columns_including_pk": 5,
+      "rule_count": 2,
+      "affected_edges": 2,
+      "context_bytes": 14764,
+      "plan_bytes": 353,
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.49367,
+        "p95_ms": 4.708832,
+        "samples_ms": [
+          4.49367,
+          4.480454,
+          4.501015,
+          4.483287,
+          4.708832
+        ]
+      },
+      "compile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 8.0746,
+        "p95_ms": 9.7456,
+        "samples_ms": [
+          8.0746,
+          7.945237,
+          7.85267,
+          9.7456,
+          8.147214
+        ]
+      },
+      "apply_including_recompile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 6.806549,
+        "p95_ms": 7.378925,
+        "samples_ms": [
+          6.223541,
+          6.806549,
+          6.609839,
+          7.378925,
+          7.178154
+        ]
+      },
+      "per_edge": [
+        {
+          "edge_id": 2586,
+          "universe_id": 104,
+          "removed_count": 997,
+          "source_sql_id": 1668,
+          "target_llm_id": 2669,
+          "remaining_count": 3
+        },
+        {
+          "edge_id": 2587,
+          "universe_id": 104,
+          "removed_count": 999,
+          "source_sql_id": 1668,
+          "target_llm_id": 2670,
+          "remaining_count": 1
+        }
+      ],
+      "g0_build_excluded_ms": 194.445913,
+      "initialization_excluded_ms": 25.92044,
+      "one_stub_adapter_excluded_ms": 0.72601
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "source_rows": 200,
+      "columns_including_pk": 5,
+      "rule_count": 2,
+      "affected_edges": 2,
+      "context_bytes": 17084,
+      "plan_bytes": 353,
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.674479,
+        "p95_ms": 4.958215,
+        "samples_ms": [
+          4.958215,
+          4.796564,
+          4.674479,
+          4.562487,
+          4.527214
+        ]
+      },
+      "compile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 7.99525,
+        "p95_ms": 8.544433,
+        "samples_ms": [
+          8.544433,
+          8.196745,
+          7.907487,
+          7.877918,
+          7.99525
+        ]
+      },
+      "apply_including_recompile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 6.394398,
+        "p95_ms": 6.649323,
+        "samples_ms": [
+          6.649323,
+          6.444799,
+          6.394398,
+          6.132612,
+          6.211984
+        ]
+      },
+      "per_edge": [
+        {
+          "edge_id": 3588,
+          "universe_id": 105,
+          "removed_count": 997,
+          "source_sql_id": 2671,
+          "target_llm_id": 3672,
+          "remaining_count": 3
+        },
+        {
+          "edge_id": 3589,
+          "universe_id": 105,
+          "removed_count": 999,
+          "source_sql_id": 2671,
+          "target_llm_id": 3673,
+          "remaining_count": 1
+        }
+      ],
+      "g0_build_excluded_ms": 243.044287,
+      "initialization_excluded_ms": 30.815702,
+      "one_stub_adapter_excluded_ms": 0.750239
+    },
+    {
+      "N": 1000,
+      "K": 30,
+      "source_rows": 200,
+      "columns_including_pk": 5,
+      "rule_count": 2,
+      "affected_edges": 2,
+      "context_bytes": 22904,
+      "plan_bytes": 353,
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.699437,
+        "p95_ms": 5.222166,
+        "samples_ms": [
+          5.147071,
+          4.699437,
+          4.490101,
+          4.601613,
+          5.222166
+        ]
+      },
+      "compile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 7.672004,
+        "p95_ms": 7.795274,
+        "samples_ms": [
+          7.615478,
+          7.672004,
+          7.577688,
+          7.789814,
+          7.795274
+        ]
+      },
+      "apply_including_recompile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 6.306796,
+        "p95_ms": 6.859582,
+        "samples_ms": [
+          6.859582,
+          6.306796,
+          6.072105,
+          6.508135,
+          6.084023
+        ]
+      },
+      "per_edge": [
+        {
+          "edge_id": 4598,
+          "universe_id": 106,
+          "removed_count": 997,
+          "source_sql_id": 3682,
+          "target_llm_id": 4683,
+          "remaining_count": 3
+        },
+        {
+          "edge_id": 4599,
+          "universe_id": 106,
+          "removed_count": 999,
+          "source_sql_id": 3682,
+          "target_llm_id": 4684,
+          "remaining_count": 1
+        }
+      ],
+      "g0_build_excluded_ms": 302.24423,
+      "initialization_excluded_ms": 32.789439,
+      "one_stub_adapter_excluded_ms": 1.311681
+    },
+    {
+      "N": 10000,
+      "K": 2,
+      "source_rows": 2000,
+      "columns_including_pk": 5,
+      "rule_count": 2,
+      "affected_edges": 2,
+      "context_bytes": 122375,
+      "plan_bytes": 355,
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 16.957855,
+        "p95_ms": 18.290634,
+        "samples_ms": [
+          18.290634,
+          17.315134,
+          16.448482,
+          16.740299,
+          16.957855
+        ]
+      },
+      "compile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 24.411431,
+        "p95_ms": 26.335271,
+        "samples_ms": [
+          24.358193,
+          24.411431,
+          26.335271,
+          24.318292,
+          25.144613
+        ]
+      },
+      "apply_including_recompile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 22.79504,
+        "p95_ms": 23.662613,
+        "samples_ms": [
+          23.662613,
+          22.79504,
+          23.043079,
+          22.728087,
+          22.133185
+        ]
+      },
+      "per_edge": [
+        {
+          "edge_id": 14628,
+          "universe_id": 107,
+          "removed_count": 9997,
+          "source_sql_id": 4713,
+          "target_llm_id": 14714,
+          "remaining_count": 3
+        },
+        {
+          "edge_id": 14629,
+          "universe_id": 107,
+          "removed_count": 9999,
+          "source_sql_id": 4713,
+          "target_llm_id": 14715,
+          "remaining_count": 1
+        }
+      ],
+      "g0_build_excluded_ms": 1845.904805,
+      "initialization_excluded_ms": 209.772576,
+      "one_stub_adapter_excluded_ms": 5.45711
+    },
+    {
+      "N": 10000,
+      "K": 10,
+      "source_rows": 2000,
+      "columns_including_pk": 5,
+      "rule_count": 2,
+      "affected_edges": 2,
+      "context_bytes": 124740,
+      "plan_bytes": 357,
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 16.891133,
+        "p95_ms": 17.173238,
+        "samples_ms": [
+          16.891133,
+          16.798132,
+          17.128064,
+          16.520409,
+          17.173238
+        ]
+      },
+      "compile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 24.88888,
+        "p95_ms": 25.618301,
+        "samples_ms": [
+          25.618301,
+          23.89324,
+          24.88888,
+          24.657002,
+          24.970371
+        ]
+      },
+      "apply_including_recompile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 23.444956,
+        "p95_ms": 24.713547,
+        "samples_ms": [
+          24.713547,
+          23.827329,
+          23.444956,
+          22.664715,
+          22.673675
+        ]
+      },
+      "per_edge": [
+        {
+          "edge_id": 24630,
+          "universe_id": 108,
+          "removed_count": 9997,
+          "source_sql_id": 14716,
+          "target_llm_id": 24717,
+          "remaining_count": 3
+        },
+        {
+          "edge_id": 24631,
+          "universe_id": 108,
+          "removed_count": 9999,
+          "source_sql_id": 14716,
+          "target_llm_id": 24718,
+          "remaining_count": 1
+        }
+      ],
+      "g0_build_excluded_ms": 1826.800026,
+      "initialization_excluded_ms": 227.714703,
+      "one_stub_adapter_excluded_ms": 5.444905
+    },
+    {
+      "N": 10000,
+      "K": 30,
+      "source_rows": 2000,
+      "columns_including_pk": 5,
+      "rule_count": 2,
+      "affected_edges": 2,
+      "context_bytes": 130660,
+      "plan_bytes": 357,
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 16.804964,
+        "p95_ms": 17.530421,
+        "samples_ms": [
+          16.804964,
+          16.347761,
+          16.85615,
+          16.559207,
+          17.530421
+        ]
+      },
+      "compile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 27.722442,
+        "p95_ms": 30.582357,
+        "samples_ms": [
+          27.722442,
+          28.532756,
+          30.582357,
+          26.479488,
+          27.594146
+        ]
+      },
+      "apply_including_recompile": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 26.181038,
+        "p95_ms": 27.765358,
+        "samples_ms": [
+          27.765358,
+          24.992398,
+          24.600872,
+          26.181038,
+          26.74162
+        ]
+      },
+      "per_edge": [
+        {
+          "edge_id": 34640,
+          "universe_id": 109,
+          "removed_count": 9997,
+          "source_sql_id": 24727,
+          "target_llm_id": 34728,
+          "remaining_count": 3
+        },
+        {
+          "edge_id": 34641,
+          "universe_id": 109,
+          "removed_count": 9999,
+          "source_sql_id": 24727,
+          "target_llm_id": 34729,
+          "remaining_count": 1
+        }
+      ],
+      "g0_build_excluded_ms": 1953.78008,
+      "initialization_excluded_ms": 256.06926,
+      "one_stub_adapter_excluded_ms": 5.821124
+    }
+  ],
+  "method": "fixed two collection-level rules, real saved G0 and C compiler",
+  "notes": [
+    "Every timing includes SPI, validation, JSON encoding/decoding and Unix socket round-trip.",
+    "Context timing includes full actual results and budget checks; no truncation and no source rescan.",
+    "Apply includes server revalidation and recompilation, one SQL call, at most one update per targeted edge.",
+    "Apply warmup/samples each BEGIN/ROLLBACK outside timing, so each starts with full masks.",
+    "One warmup and five default samples; p95 is nearest-rank and not a stable tail estimate.",
+    "G0 build, shared-set initialization, cleanup and the single fixed model stub call are excluded and separately identified.",
+    "No external model service, no LLM token measurement, no semantic-quality or end-to-end speed claim.",
+    "K counts all existing DATA_FLOW edges; exactly two are covered by the same-size rule batch at every K."
+  ],
+  "server_version": "PostgreSQL 16.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit"
+}

@@ -1,6 +1,6 @@
 # BranchLab G0 服务端扩展
 
-任务范围：`G0 → C1 → C2 → C3` 中的 G0，以及任务 02 的独立共享集合/位图原语。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。
+任务范围：`G0 → C1 → C2 → C3` 中的 G0、任务 02 的独立共享集合/位图原语，以及任务 03 的 C1 v1 集合级规则编译/剪枝。尚不构建 ERS 或独立 G1 拓扑。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。
 
 ## 构建与运行
 
@@ -156,3 +156,69 @@ python3 -m benchmarks.effective_data_sets --sizes 1000 10000 100000 \
 benchmark 使用真正的服务端 JSONB 逐边复制/过滤对照，Python 不执行核心集合运算。初始化和剪除样本分别在事务中回滚，以确保每次样本起点一致；BEGIN/ROLLBACK 不计时。测量含 SPI、Unix socket 往返、编码解码；G0 建图和模型调用排除。仅建图阶段设置 `enable_seqscan=off` 偏向现有元数据索引，所有原语计时前 RESET，不改变读取语义或被测原语的执行计划配置。每项先 warm-up 一次，输出全部样本、median 与 nearest-rank p95；少量样本的 p95 仅供初步参考。行列定位的返回编码不同（hex 对 ID 数组），物化返回相同 JSON。
 
 `--compact-storage` 只允许专用单图实验库，在计时结束后由管理员执行未计时的 VACUUM FULL，排除回滚样本和之前负载的死元组。空间包含 tuple、索引、TOAST 与固定页开销；当前图记录大小与关系级分配大小分开报告。原始 G0 JSONB 保留，因此本阶段会增加 G0+派生层空间；位图理论净载荷不能视为整库实测收益。完整结果、限制及提交基线见 `../docs/BranchLab_02_Implementation_Report.md`。
+
+## 任务 03：C1 结构化规则与批量剪枝
+
+新模块 `pruning_rules.c` 复用任务 02 的 C dispatcher，不改 SQL 对象或持久表，因此扩展 SQL 版本继续为 **1.1**。重新 `make`/`make install` 后使用新连接加载新库。旧 1.1 数据库不需要 DDL 升级；1.0 仍通过既有升级脚本更新到 1.1。旧库历史保留。
+
+### 原生 API 与协议
+
+所有操作仍通过 `branchlab_g0.call`，要求当前会话拥有已封存 G0。只接受下表列出的 payload 字段（另加 graph）：
+
+| operation | 输入 | 返回 |
+| --- | --- | --- |
+| `get_pruning_context` | 无 | 注册表/完整主键及类型、保存的 SQL 结果与参数、LLM 实际输出及输入引用、实际写入与绑定来源、DATA_FLOW source/target 列表 |
+| `compile_pruning_plan` | `plan` | rule_count、edge_count、每边 removal_mask/removal_count、summary.planned_removal_count；不改掩码 |
+| `apply_pruning_plan` | `plan` | 重新验证/编译后，每边 removed_count/remaining_count、summary 及 changed_edge_count |
+
+上下文不枚举全部物理 DataNode，不读取当前源表；完整 SQL/LLM 结果可通过节点引用解析。SQL 的 read_dependencies/write_set_ref 物理 ID 数组不发送给模型，写入实际值和绑定来源单独保留。数据可能敏感，只有显式构建上下文才返回；不自行写普通日志。
+
+协议 v1 的 plan 必须恰好包含 `version:1` 与 `rules:[]`。每条规则要求正整数 `source_sql_id,target_llm_id,table_id`，以及至少一个 `remove_rows` 或 `remove_columns`：
+
+```json
+{"version":1,"rules":[{
+  "source_sql_id":101,"target_llm_id":102,"table_id":20001,
+  "remove_rows":{"mode":"except","row_ids":[{"id":"A"}]},
+  "remove_columns":["id","weight","brand"]
+}]}
+```
+
+示意 ID 必须替换为真实上下文中的 ID。`listed` 删除指定行，合法未知行为空匹配；`except` 删除**该表**内除指定行外的数据，每个保留键必须匹配原始 universe 的至少一个位置。`except` 不能为空。列数组删除指定表的列；空列数组/空 listed 允许 no-op。删除行与删除列取并集，同一边多个规则的结果也取并集。表必须属于源 SQL 的已记录逻辑范围或 universe，不能仅在图中注册。列/主键结构与 JSON 类型校验复用任务 02，匹配使用完整键，不查当前源表。
+
+Plan 限制为服务端 JSONB 文本表示不超过 1 MiB、最多 256 条规则；每条 row_ids 最多 1024 项、remove_columns 最多 1600 项。拒绝未知字段、空 except、无删除字段、不合法类型/ID/作用域。协议不接受 edge/universe、DataNode 枚举、mask、SQL、自由文本谓词、范围、正则或代码。精细规则无法表达时保留依赖，不扩大语言。
+
+真实 SQL→LLM DATA_FLOW 和其 source universe 必须已初始化，否则明确提示 `init_effective_sets`；不隐藏初始化工作。封存后的空 plan 可以在未初始化时成功返回零统计，未封存图仍拒绝。先在 C 内编译/校验全部规则、按边合并，再为每个目标边做一次单调清除更新；任一规则或运行时失败使整次 SQL 调用原子回滚。apply 不接受或信任 compile 返回的 mask，必须收到原 plan 并重新编译。
+
+`removal_count` 是相对原始全集的待删位数；apply 的 `removed_count` 是相对当前掩码实际清掉的位。edge_count 为唯一目标边数，包含合法 no-op；changed_edge_count 只统计实际变化边。summary.remaining_count 仅累加本次目标边，不是 ERS。重复 apply 同一个计划幂等，不能恢复位。空物理集合仍保留边及 logical_reads；所有原 G0、源表、历史版本、实际输出和非 DATA_FLOW 依赖不变。
+
+### 模型适配器与调用约定
+
+```python
+from branchlab.pruning import build_pruning_context, generate_pruning_plan
+
+g.seal()
+g.init_effective_sets()
+ctx = build_pruning_context(g, actual_task_and_constraints)
+plan = generate_pruning_plan(model_callable, ctx)
+preview = g.compile_pruning_plan(plan)  # 只读
+result = g.apply_pruning_plan(plan)     # 服务端重编译并原子更新
+```
+
+`build_pruning_context` 加入实际任务/约束与 v1 协议说明；默认完整上下文 UTF8 JSON 上限 1 MiB，超限失败，不静默截断。`generate_pruning_plan` 只调用一次注入 callable，接受 dict 或严格 JSON 文本；拒绝重复 JSON 键、NaN/Infinity、代码围栏及非 JSON 输出，不自动修复/重试/切换备选计划。输出结构/作用域由 C 权威校验。
+
+便利函数 `generate_and_apply_pruning(graph,task,model)` 先生成、只读 compile 预检，再 apply。生成或预检失败不触发 apply；失败只保留之前状态，若已经剪过不能声称恢复全量。成功后同一个客户端实例只接受一轮模型计划，重放可显式 `apply_pruning_plan(the_same_plan)`。这个 guard 是客户端局部约定，**不是服务端持久版本管理**。所有业务调用方（包括重新创建客户端、直接使用原生 API）都必须使用同一轮生成且接受的计划，不能累积不同候选计划来做更激进剪枝。替代计划需要未来的新派生图/版本机制，本版没有重置或恢复接口。
+
+模型 callable 是受信任的服务适配器，返回值是待验证数据。固定测试桩不等于真实模型语义质量评估；结构合法不证明语义正确。本阶段不生成完整 G1/ERS，不减少原始 READ 路径，不据掩码变化推断冲突减少或允许提交。
+
+### 验证与轻量测量
+
+```bash
+# 使用新连接、1.1 实验库和前文普通角色/管理员 DSN。
+python3 -m pytest tests/test_pruning_rules.py -q
+python3 -m pytest -q
+python3 -m examples.pruning_rules
+python3 -m benchmarks.pruning_rules --sizes 100 1000 10000 \
+  --edges 2 10 30 --repetitions 5 --output /tmp/pruning_benchmark.json
+```
+
+benchmark 的 N 包含主键列，K 是原图 DATA_FLOW 总边数；固定两条集合级规则只覆盖其中两边。分别记录上下文准备/完整 JSON 字节数、规则大小/条数、compile、apply（含重新验证编译）及每边实际删除量。一次 warm-up、五次正式样本；apply 在计时外 BEGIN/ROLLBACK，保证起始掩码一致。包含 C/SPI、验证、序列化与客户端往返；G0/集合初始化及模型桩调用另存耗时，释放不计时。没有模型 token 测量、真实模型成本或端到端加速结论，也未重复任务 02 的昂贵 100,000 项实验。详见 `../docs/BranchLab_03_Implementation_Report.md` 和完整原始样本 JSON。

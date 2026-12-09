@@ -8,6 +8,9 @@ and [the original task](docs/BranchLab_01_Physical_Dependency_Graph_v1.1.md).
 Extension 1.1 also implements task 02's shared data sets, sparse row/column
 indexes and independent edge bitmaps; see the
 [task 02 implementation and measurements](docs/BranchLab_02_Implementation_Report.md).
+Task 03 adds an injectable model-rule adapter and a native C compiler for
+atomic, table-scoped pruning of independent edge bitmaps; see the
+[task 03 report](docs/BranchLab_03_Implementation_Report.md).
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

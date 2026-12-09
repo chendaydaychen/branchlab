@@ -13,6 +13,7 @@
 #include "utils/lsyscache.h"
 #include "catalog/pg_type_d.h"
 #include "effective_sets.h"
+#include "pruning_rules.h"
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
@@ -553,7 +554,9 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         bool mutate = !strcmp(op,"register") || !strcmp(op,"read") || !strcmp(op,"insert") ||
                       !strcmp(op,"llm") || !strcmp(op,"add_edge");
         check_graph(p, mutate);
-        if (bl_sets_operation(op))
+        if (bl_pruning_operation(op))
+            out = bl_pruning_call(op,p);
+        else if (bl_sets_operation(op))
             out = bl_sets_call(op,p);
         else if (!strcmp(op,"register"))
         {

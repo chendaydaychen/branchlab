@@ -90,3 +90,13 @@ class PhysicalGraph:
             raise ValueError("provide exactly one mask or selector")
         return self.call("remove_from_edge", edge=edge,
                          **({"mask": mask} if mask is not None else {"selector": selector}))
+
+    def compile_pruning_plan(self, plan):
+        return self.call("compile_pruning_plan", plan=plan)
+
+    def apply_pruning_plan(self, plan):
+        """Incremental deletion only. Business callers must reuse ONE accepted
+        semantic plan per graph; alternatives require a future derived version.
+        This low-level endpoint does not persist/coordinate semantic rounds.
+        """
+        return self.call("apply_pruning_plan", plan=plan)
