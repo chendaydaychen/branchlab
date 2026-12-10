@@ -69,18 +69,25 @@ struct FinalAuthorityWitness
 static const char *identity_sql =
     "SELECT jsonb_build_array($1->'transaction_id',$1->'graph',$1->'generation',$1->'mode')::text";
 
-static void
+static char *
 check_authority(Jsonb *p)
 {
     char *compiled;
     Jsonb *plan;
     uint64 i;
+    instr_time start;
+    double records_ms, positions_ms, masks_ms, ers_ms, compile_ms, coverage_ms;
+    uint64 mask_count;
 
-    bl_core_validate_history(p);
+    bl_core_validate_frozen_authority(p,&records_ms,&positions_ms);
+    INSTR_TIME_SET_CURRENT(start);
     bl_repair_query("SELECT u.size,encode(x.mask,'hex') FROM branchlab_g0.edge_effective_sets x "
         "JOIN branchlab_g0.shared_sets u ON u.graph=x.graph AND u.id=x.universe_id WHERE x.graph=$1->>'graph'",p);
-    for (i=0;i<SPI_processed;i++)
+    mask_count=SPI_processed;
+    for (i=0;i<mask_count;i++)
         bl_bitmap_decode(pg_strtoint32(bl_repair_cell(i,1)),bl_repair_cell(i,2));
+    masks_ms=milliseconds_since(start);
+    INSTR_TIME_SET_CURRENT(start);
     bl_repair_require(
         "WITH c AS (SELECT * FROM branchlab_g0.core_graphs WHERE graph=$1->>'graph'),"
         "effective AS (SELECT p.data_node_id id FROM branchlab_g0.edge_effective_sets x "
@@ -98,9 +105,13 @@ check_authority(Jsonb *p)
         "AND NOT EXISTS(SELECT 1 FROM branchlab_g0.edges r JOIN branchlab_g0.nodes n ON n.graph=r.graph AND n.id=r.src "
         "WHERE r.graph=e.graph AND r.dst=e.dst AND r.type='READ' AND (n.body->>'producer')::bigint=e.src)) FROM c",
         p,"inconsistent G1 authority, internal SQL declaration or RAW edge");
+    ers_ms=milliseconds_since(start);
+    INSTR_TIME_SET_CURRENT(start);
     plan = bl_repair_parse(bl_repair_one("SELECT jsonb_build_object('graph',graph,'plan',plan) "
         "FROM branchlab_g0.semantic_plans WHERE graph=$1->>'graph'",p));
     compiled = bl_semantic_call("compile_semantic_plan",plan);
+    compile_ms=milliseconds_since(start);
+    INSTR_TIME_SET_CURRENT(start);
     p = bl_repair_merge(p,psprintf("{\"compiled\":%s}",compiled));
     bl_repair_require(
         "WITH expected AS (SELECT ord::int svn_id,d definition FROM jsonb_array_elements($1->'compiled'->'rules') "
@@ -116,6 +127,11 @@ check_authority(Jsonb *p)
         "AND NOT EXISTS(SELECT 1 FROM expected e WHERE e.svn_id=n.svn_id AND e.definition->>'rule_id'=n.rule_id)) "
         "AND NOT EXISTS((SELECT * FROM paths EXCEPT SELECT * FROM actual) UNION ALL "
         "(SELECT * FROM actual EXCEPT SELECT * FROM paths))",p,"inconsistent installed semantic definition or route coverage");
+    coverage_ms=milliseconds_since(start);
+    return psprintf("{\"g0_edges_records_ms\":%.6f,\"shared_universe_positions_ms\":%.6f,"
+        "\"mask_decode_ms\":%.6f,\"ers_internal_raw_ms\":%.6f,\"svn_compile_ms\":%.6f,"
+        "\"coverage_compare_ms\":%.6f,\"compile_calls\":1,\"masks\":" UINT64_FORMAT "}",
+        records_ms,positions_ms,masks_ms,ers_ms,compile_ms,coverage_ms,mask_count);
 }
 
 static const char *path_sql =
@@ -191,10 +207,13 @@ bl_prepare_final_authority(Jsonb *identity, Jsonb *source)
 {
     FinalAuthorityWitness *witness = palloc0(sizeof(*witness));
     instr_time started;
+    char *details;
 
     INSTR_TIME_SET_CURRENT(started);
-    check_authority(source);
-    witness->timings = psprintf("{\"authority_ms\":%.6f}",milliseconds_since(started));
+    details=check_authority(source);
+    witness->timings=bl_repair_one(psprintf("SELECT %s::jsonb || jsonb_build_object("
+        "'authority_ms',%.6f,'audit_version',1,'audit_location','prelock')",
+        quote_literal_cstr(details),milliseconds_since(started)),source);
     witness->identity = bl_repair_one(identity_sql,identity);
     witness->xid = GetTopFullTransactionId();
     return witness;

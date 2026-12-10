@@ -10,4 +10,6 @@ extern void bl_core_require_mutable(Jsonb *p);
 /* Same bounded historical-Data input contract, without materializing routes. */
 extern void bl_core_validate_data_ids(Jsonb *p);
 extern void bl_core_validate_history(Jsonb *p);
+/* Internal finalization path, after the same call has validated PWS history. */
+extern void bl_core_validate_frozen_authority(Jsonb *p, double *records_ms, double *positions_ms);
 #endif

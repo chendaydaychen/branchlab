@@ -179,6 +179,9 @@ bl_pws_validate_history(Jsonb *p)
         "(SELECT count(*) FROM branchlab_g0.edges e WHERE e.graph=w.graph AND e.src=w.producer_sql_id AND e.type='WRITE')<>jsonb_array_length(r.signature)))",
         p,"inconsistent staged SQL/intent/visible refs/write-set history");
     require_true(
+        "WITH private_nodes AS MATERIALIZED (SELECT graph,id,kind,body FROM branchlab_g0.nodes "
+        "WHERE graph=$1->>'graph' AND (body->>'version_source'='private_intent' OR "
+        "(kind='Data' AND (body->>'producer' IS NOT NULL OR body->>'version_ref' LIKE 'staged:%')))) "
         "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.edges e JOIN branchlab_g0.nodes d ON d.graph=e.graph AND d.id=e.dst "
         "LEFT JOIN branchlab_g0.private_write_set w ON w.graph=e.graph AND w.producer_sql_id=e.src "
         "WHERE e.graph=$1->>'graph' AND e.type='WRITE' AND (w.intent_id IS NULL OR d.kind<>'Data' OR "
@@ -186,7 +189,7 @@ bl_pws_validate_history(Jsonb *p)
         "d.body->>'version_ref' IS DISTINCT FROM w.intent_version_ref OR (d.body->>'producer')::bigint IS DISTINCT FROM w.producer_sql_id OR "
         "d.body->'table_id' IS DISTINCT FROM to_jsonb(w.relid::bigint) OR d.body->'row_id' IS DISTINCT FROM w.row_id OR "
         "NOT(w.row_value ? (d.body->>'column_id')) OR d.body->'value_ref' IS DISTINCT FROM w.row_value->(d.body->>'column_id'))) "
-        "AND NOT EXISTS(SELECT 1 FROM branchlab_g0.nodes d LEFT JOIN branchlab_g0.private_write_set w ON w.graph=d.graph AND w.intent_id::text=d.body->>'intent_id' "
+        "AND NOT EXISTS(SELECT 1 FROM private_nodes d LEFT JOIN branchlab_g0.private_write_set w ON w.graph=d.graph AND w.intent_id::text=d.body->>'intent_id' "
         "WHERE d.graph=$1->>'graph' AND d.kind='Data' AND (d.body->>'producer' IS NOT NULL OR d.body->>'version_ref' LIKE 'staged:%' OR d.body->>'version_source'='private_intent') "
         "AND (w.intent_id IS NULL OR NOT EXISTS(SELECT 1 FROM branchlab_g0.edges e WHERE e.graph=d.graph AND e.src=w.producer_sql_id AND e.dst=d.id AND e.type='WRITE'))) "
         "AND NOT EXISTS(SELECT 1 FROM branchlab_g0.nodes q CROSS JOIN LATERAL jsonb_array_elements_text(q.body->'visible_intent_refs') ref "
@@ -194,9 +197,10 @@ bl_pws_validate_history(Jsonb *p)
         "JOIN branchlab_g0.edges wr ON wr.graph=w.graph AND wr.src=w.producer_sql_id AND wr.type='WRITE' "
         "WHERE q.graph=$1->>'graph' AND q.kind='SQL' AND (NOT EXISTS(SELECT 1 FROM branchlab_g0.edges rd WHERE rd.graph=q.graph AND rd.src=wr.dst AND rd.dst=q.id AND rd.type='READ') "
         "OR NOT EXISTS(SELECT 1 FROM branchlab_g0.edges rw WHERE rw.graph=q.graph AND rw.src=w.producer_sql_id AND rw.dst=q.id AND rw.type='READ_OWN_WRITE'))) "
-        "AND NOT EXISTS(SELECT 1 FROM branchlab_g0.edges rd JOIN branchlab_g0.nodes d ON d.graph=rd.graph AND d.id=rd.src "
-        "JOIN branchlab_g0.nodes q ON q.graph=rd.graph AND q.id=rd.dst WHERE rd.graph=$1->>'graph' AND rd.type='READ' "
-        "AND d.body->>'version_source'='private_intent' AND NOT (q.body->'visible_intent_refs' @> jsonb_build_array(d.body->>'intent_id')))",p,
+        "AND NOT EXISTS(SELECT 1 FROM private_nodes d JOIN LATERAL (SELECT e.dst FROM branchlab_g0.edges e "
+        "WHERE e.graph=d.graph AND e.src=d.id AND e.type='READ' OFFSET 0) rd ON true "
+        "JOIN branchlab_g0.nodes q ON q.graph=d.graph AND q.id=rd.dst "
+        "WHERE d.body->>'version_source'='private_intent' AND NOT (q.body->'visible_intent_refs' @> jsonb_build_array(d.body->>'intent_id')))",p,
         "inconsistent private Data/WRITE/READ/RAW provenance");
 }
 

@@ -3,6 +3,7 @@
  * G0 and frozen edge masks remain the compact authoritative routing store.
  */
 #include "postgres.h"
+#include "portability/instr_time.h"
 #include "executor/spi.h"
 #include "lib/stringinfo.h"
 #include "utils/builtins.h"
@@ -152,12 +153,16 @@ bl_core_validate_data_ids(Jsonb *p)
 }
 
 void
-bl_core_validate_history(Jsonb *p)
+bl_core_validate_frozen_authority(Jsonb *p, double *records_ms, double *positions_ms)
 {
-    bl_pws_validate_history(p);
+    instr_time start, now;
+
+    INSTR_TIME_SET_CURRENT(start);
     require_true(
-        "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.edges e JOIN branchlab_g0.nodes s ON s.graph=e.graph AND s.id=e.src "
-        "JOIN branchlab_g0.nodes d ON d.graph=e.graph AND d.id=e.dst WHERE e.graph=$1->>'graph' AND NOT ("
+        "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.edges e "
+        "JOIN LATERAL (SELECT graph,kind FROM branchlab_g0.nodes WHERE id=e.src OFFSET 0) s ON s.graph=e.graph "
+        "JOIN LATERAL (SELECT graph,kind FROM branchlab_g0.nodes WHERE id=e.dst OFFSET 0) d ON d.graph=e.graph "
+        "WHERE e.graph=$1->>'graph' AND NOT ("
         "(e.type='READ' AND s.kind='Data' AND d.kind='SQL') OR (e.type='WRITE' AND s.kind='SQL' AND d.kind='Data') OR "
         "(e.type='DATA_FLOW' AND s.kind='SQL' AND d.kind='LLM') OR (e.type IN ('OUTPUT','CONTROL') AND s.kind='LLM' AND d.kind IN ('SQL','LLM')) OR "
         "(e.type='READ_OWN_WRITE' AND s.kind='SQL' AND d.kind='SQL')))",p,"inconsistent G0 edge endpoint types");
@@ -189,6 +194,14 @@ bl_core_validate_history(Jsonb *p)
         "NOT EXISTS(SELECT 1 FROM branchlab_g0.edges w WHERE w.graph=e.graph AND w.type='WRITE' AND w.dst=d.id AND w.src=(d.body->>'producer')::bigint) OR "
         "NOT EXISTS(SELECT 1 FROM branchlab_g0.edges r WHERE r.graph=e.graph AND r.type='READ_OWN_WRITE' AND r.src=(d.body->>'producer')::bigint AND r.dst=e.dst)))",
         p,"inconsistent write producer/read-own-write provenance");
+    INSTR_TIME_SET_CURRENT(now);
+    if (records_ms)
+    {
+        instr_time diff = now;
+        INSTR_TIME_SUBTRACT(diff,start);
+        *records_ms = INSTR_TIME_GET_MILLISEC(diff);
+    }
+    start = now;
     require_true(
         "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.edges e LEFT JOIN branchlab_g0.edge_effective_sets x ON x.graph=e.graph AND x.edge_id=e.id "
         "LEFT JOIN branchlab_g0.shared_sets u ON u.graph=e.graph AND u.source_sql_id=e.src "
@@ -218,6 +231,17 @@ bl_core_validate_history(Jsonb *p)
         "WHERE d.kind<>'Data' OR p.position<>p.expected OR p.table_id IS DISTINCT FROM (d.body->>'table_id')::oid "
         "OR p.row_id IS DISTINCT FROM d.body->'row_id' OR p.column_id IS DISTINCT FROM d.body->>'column_id')",
         p,"inconsistent universe positions or logical data metadata");
+    INSTR_TIME_SET_CURRENT(now);
+    INSTR_TIME_SUBTRACT(now,start);
+    if (positions_ms)
+        *positions_ms = INSTR_TIME_GET_MILLISEC(now);
+}
+
+void
+bl_core_validate_history(Jsonb *p)
+{
+    bl_pws_validate_history(p);
+    bl_core_validate_frozen_authority(p,NULL,NULL);
 }
 
 static char *

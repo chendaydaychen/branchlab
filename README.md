@@ -47,6 +47,8 @@ See the [task 10 report](docs/BranchLab_10_Implementation_Report.md).
 Extension 1.11 adds opt-in semantic commit under a joint sufficiency contract
 and exact observation comparison across repair and final certification.
 See the [task 11 report](docs/BranchLab_11_Implementation_Report.md).
+Extension 1.12 validates frozen history before requesting business relation
+locks. See the [task 12A report](docs/BranchLab_12A_Implementation_Report.md).
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

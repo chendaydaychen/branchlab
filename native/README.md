@@ -598,3 +598,9 @@ python3 -m examples.semantic_commit
 python3 -m pytest -q -rs
 python3 -m benchmarks.semantic_commit --repetitions 5 --output /tmp/branchlab11-benchmark.json
 ```
+
+## 任务 12A 最终提交预检（扩展 1.12）
+
+三种模式在请求业务表强锁前核对历史精确复用。语义提交在同一原生调用内预先核对冻结图的结构。一次性 C 对象绑定逻辑事务、活跃图、代数、模式和顶层 xid。托管图的事务行锁和图锁贯穿调用，扩展目录的并发修改限于受控入口。
+
+业务表强锁获取后，最终步骤检查当前目录、权限和约束，再用一条查询取得新快照。最终证据继续记录逐边守卫、原始读取和真实行版本。计时字段区分预检、锁获取命令和从取得全部业务锁到生成回执的区间。配置 WSL 环境后，运行 `python3 -m pytest -q -rs` 和 `python3 -m benchmarks.commit_preflight_optimization --output /tmp/branchlab12a.json`。
