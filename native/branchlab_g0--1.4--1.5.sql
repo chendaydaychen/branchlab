@@ -1,0 +1,2 @@
+-- Task 07 uses only per-call memory. No persistent catalog or graph is changed.
+-- The new binary can also validate existing extension-1.4 graphs in their owner session.

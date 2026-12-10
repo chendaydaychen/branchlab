@@ -349,7 +349,7 @@ compare_targets(const void *a,const void *b)
 }
 
 static char *
-routes(Jsonb *p,bool gates)
+routes(Jsonb *p,bool gates,bool current)
 {
     Jsonb *core_payload=payload(p,psprintf("\"data_node_ids\":%s",json(get(p,"data_node_ids"))));
     int nr,nm,i,j=0,nt=0;
@@ -430,7 +430,8 @@ routes(Jsonb *p,bool gates)
             if (j && targets[j-1].id==targets[i].id) targets[j-1].rank=Max(targets[j-1].rank,targets[i].rank);
             else targets[j++]=targets[i];
         nt=j;
-        appendStringInfoString(&out,",\"input_source\":\"supplied_results\",\"authoritative_for_commit\":false");
+        appendStringInfo(&out,",\"input_source\":\"%s\",\"authoritative_for_commit\":false",
+            current ? "native_results_this_validation" : "supplied_results");
         for (rank=1;rank<=3;rank++)
         {
             appendStringInfo(&out,",\"%s\":[",fields[rank-1]);
@@ -450,6 +451,12 @@ bl_semantic_graph_operation(const char *op)
 }
 
 char *
+bl_semantic_graph_resolve_current(Jsonb *p)
+{
+    return routes(p,true,true);
+}
+
+char *
 bl_semantic_graph_call(const char *op,Jsonb *p)
 {
     require_true("SELECT to_regclass('branchlab_g0.semantic_graphs') IS NOT NULL",p,"semantic graph requires extension upgrade to 1.4");
@@ -459,8 +466,8 @@ bl_semantic_graph_call(const char *op,Jsonb *p)
     if (!strcmp(op,"build_semantic_graph")) return build(p);
     require_true("SELECT EXISTS(SELECT 1 FROM branchlab_g0.semantic_graphs WHERE graph=$1->>'graph')",p,"build_semantic_graph required before G2 queries");
     if (!strcmp(op,"get_semantic_graph")) { keys(p,",graph,"); return descriptor(p); }
-    if (!strcmp(op,"resolve_semantic_gates")) { keys(p,",graph,data_node_ids,validation_results,"); return routes(p,true); }
+    if (!strcmp(op,"resolve_semantic_gates")) { keys(p,",graph,data_node_ids,validation_results,"); return routes(p,true,false); }
     keys(p,",graph,data_node_ids,");
     if (!strcmp(op,"get_affected_semantic_nodes")) return affected_nodes(p);
-    return routes(p,false);
+    return routes(p,false,false);
 }

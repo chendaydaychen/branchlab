@@ -11,12 +11,15 @@
 #include "utils/builtins.h"
 #include "utils/jsonb.h"
 #include "utils/lsyscache.h"
+#include "utils/snapmgr.h"
 #include "catalog/pg_type_d.h"
 #include "effective_sets.h"
 #include "pruning_rules.h"
 #include "core_graph.h"
 #include "semantic_nodes.h"
 #include "semantic_graph.h"
+#include "execution_helpers.h"
+#include "conflict_validation.h"
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
@@ -41,22 +44,31 @@ run(const char *sql, Jsonb *p)
 
 /* Source SQL always runs with the login's privileges, even though graph
  * storage is protected behind a SECURITY DEFINER API. Restore on errors too. */
-static void
-run_source(const char *sql, Jsonb *p)
+void
+bl_g0_run_source(const char *sql, Jsonb *p,bool read_only)
 {
     Oid saved;
     int security;
     GetUserIdAndSecContext(&saved, &security);
     PG_TRY();
     {
+        Oid type=JSONBOID;
+        Datum value=JsonbPGetDatum(p);
         SetUserIdAndSecContext(GetSessionUserId(), security | SECURITY_LOCAL_USERID_CHANGE);
-        run(sql, p);
+        if (SPI_execute_with_args(sql,1,&type,&value,NULL,read_only,0)<0)
+            elog(ERROR,"BranchLab source SPI failure");
     }
     PG_FINALLY();
     {
         SetUserIdAndSecContext(saved, security);
     }
     PG_END_TRY();
+}
+
+static void
+run_source(const char *sql,Jsonb *p)
+{
+    bl_g0_run_source(sql,p,false);
 }
 
 static char *
@@ -174,9 +186,24 @@ edge(Jsonb *p, const char *src, const char *dst, const char *type, const char *s
         quote_literal_cstr(set ? set : "{\"data_nodes\":[],\"logical_reads\":[]}")), p);
 }
 
+static void
+relation_catalog(const char *sql,Jsonb *p,bool latest)
+{
+    if (!latest) run(sql,p);
+    else
+    {
+        Oid type=JSONBOID;
+        Datum value=JsonbPGetDatum(p);
+        SPIPlanPtr plan=SPI_prepare(sql,1,&type);
+        if (!plan || SPI_execute_snapshot(plan,&value,NULL,GetLatestSnapshot(),InvalidSnapshot,true,false,0)<0)
+            elog(ERROR,"current relation catalog validation failed");
+        SPI_freeplan(plan);
+    }
+}
+
 /* Reject features whose hidden reads/writes this first adapter cannot trace. */
 static char *
-validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oid)
+validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oid,bool current_catalog)
 {
     char *name;
     char *valid;
@@ -185,7 +212,7 @@ validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oi
     name = scalar("SELECT format('%I.%I',n.nspname,c.relname) FROM pg_class c "
                   "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.oid=($1->>'relation')::regclass", p);
     run_source(psprintf("LOCK TABLE ONLY %s IN ACCESS SHARE MODE", name), p);
-    run("SELECT c.oid, format('%I.%I',n.nspname,c.relname),"
+    relation_catalog("SELECT c.oid, format('%I.%I',n.nspname,c.relname),"
         " c.relkind='r' AND NOT c.relispartition AND NOT c.relhassubclass "
         " AND NOT c.relrowsecurity AND NOT c.relhasrules "
         " AND n.nspname NOT IN ('pg_catalog','information_schema','branchlab_g0') "
@@ -208,7 +235,7 @@ validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oi
         " attnotnull,attgenerated,attidentity) ORDER BY attnum) FROM pg_attribute "
         " WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped) "
         " FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
-        " WHERE c.oid=($1->>'relation')::regclass", p);
+        " WHERE c.oid=($1->>'relation')::regclass", p,current_catalog);
     if (SPI_processed != 1)
         elog(ERROR, "relation missing");
     *oid = cell(0, 1);
@@ -218,6 +245,13 @@ validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oi
     signature = cell(0, 5);
     if (strcmp(valid, "t") || !*pk)
         elog(ERROR, "unsupported relation: require plain table, immediate primary key, built-in base types/opclasses, SELECT privilege, no RLS, rules, inheritance, user triggers or foreign keys");
+    if (current_catalog)
+    {
+        relation_catalog(psprintf("SELECT NOT EXISTS(SELECT 1 FROM pg_attribute a LEFT JOIN pg_collation c ON c.oid=a.attcollation "
+            "WHERE a.attrelid=%s::oid AND a.attname=ANY(%s::text[]) AND (a.atttypid NOT IN (20,21,23,1700,16,25,1043) "
+            "OR (a.attcollation<>0 AND NOT c.collisdeterministic)))",*oid,quote_literal_cstr(*pk)),p,true);
+        if (SPI_processed!=1 || strcmp(cell(0,1),"t")) elog(ERROR,"unsupported primary-key type or nondeterministic collation");
+    }
     /* The lock acquired before catalog validation excludes concurrent DDL. */
     if (!registering)
     {
@@ -248,6 +282,19 @@ validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oi
         run(psprintf("INSERT INTO branchlab_g0.relations VALUES($1->>'graph',%s::oid,%s::text[],%s::jsonb) "
                      "ON CONFLICT DO NOTHING", *oid, quote_literal_cstr(*pk), quote_literal_cstr(signature)), p);
     return name;
+}
+
+char *
+bl_g0_validate_relation(Jsonb *p,bool registering,bool writing,char **pk,char **oid)
+{
+    return validate_relation(p,registering,writing,pk,oid,false);
+}
+
+char *
+bl_g0_validate_current_relation(Jsonb *p,char **pk,char **oid)
+{
+    /* Catalog freshness is separate from the unchanged RR business snapshot. */
+    return validate_relation(p,false,false,pk,oid,true);
 }
 
 static CapturedRow *
@@ -395,6 +442,22 @@ resolve_bindings(Jsonb *p, bool insert)
     return out;
 }
 
+char *
+bl_g0_match_expression(const char *row,const char *filter,const char *predicates)
+{
+    /* G0's exact JSONB containment, numeric-type guard and comparison semantics. */
+    return psprintf("(%s @> coalesce(%s,'{}'::jsonb) AND "
+        "(SELECT coalesce(bool_and(coalesce(CASE range_item.value->>'op' "
+        "WHEN 'eq' THEN (%s->(range_item.value->>'column')) = range_item.value->'value' "
+        "WHEN 'le' THEN (%s->(range_item.value->>'column')) <= range_item.value->'value' "
+        "WHEN 'lt' THEN (%s->(range_item.value->>'column')) < range_item.value->'value' "
+        "WHEN 'ge' THEN (%s->(range_item.value->>'column')) >= range_item.value->'value' "
+        "WHEN 'gt' THEN (%s->(range_item.value->>'column')) > range_item.value->'value' END,false) "
+        "AND jsonb_typeof(%s->(range_item.value->>'column'))='number'),true) "
+        "FROM jsonb_array_elements(coalesce(%s,'[]'::jsonb)) range_item(value)))",
+        row,filter,row,row,row,row,row,row,predicates);
+}
+
 static char *
 execute_sql(Jsonb *p, bool insert)
 {
@@ -410,7 +473,7 @@ execute_sql(Jsonb *p, bool insert)
     if (prior)
         return psprintf("{\"node\":%s,\"duplicate\":true}", prior);
     field(p, "relation", true);
-    name = validate_relation(p, false, insert, &pk, &oid);
+    name = bl_g0_validate_relation(p, false, insert, &pk, &oid);
     if (!insert && strcmp(scalar("SELECT jsonb_typeof(coalesce($1->'filter','{}'::jsonb))='object'", p), "t"))
         elog(ERROR, "filter must be a JSON object (equality containment only)");
     if (!insert && strcmp(scalar(psprintf(
@@ -431,16 +494,7 @@ execute_sql(Jsonb *p, bool insert)
         "SELECT to_jsonb(t.*),pg_relation_filenode(t.tableoid)::text || ':' || t.xmin::text || ':' || t.ctid::text,%s,"
         "(SELECT jsonb_object_agg(key_item.value,to_jsonb(t.*)->key_item.value) FROM unnest(%s::text[]) key_item(value)) "
         "FROM ONLY %s t ORDER BY %s",
-        insert ? "true" :
-        "to_jsonb(t.*) @> coalesce($1->'filter','{}'::jsonb) AND "
-        "(SELECT coalesce(bool_and(coalesce(CASE range_item.value->>'op' "
-        "WHEN 'eq' THEN (to_jsonb(t.*)->(range_item.value->>'column')) = range_item.value->'value' "
-        "WHEN 'le' THEN (to_jsonb(t.*)->(range_item.value->>'column')) <= range_item.value->'value' "
-        "WHEN 'lt' THEN (to_jsonb(t.*)->(range_item.value->>'column')) < range_item.value->'value' "
-        "WHEN 'ge' THEN (to_jsonb(t.*)->(range_item.value->>'column')) >= range_item.value->'value' "
-        "WHEN 'gt' THEN (to_jsonb(t.*)->(range_item.value->>'column')) > range_item.value->'value' END,false) "
-        "AND jsonb_typeof(to_jsonb(t.*)->(range_item.value->>'column'))='number'),true) "
-        "FROM jsonb_array_elements(coalesce($1->'predicates','[]'::jsonb)) range_item(value))",
+        insert ? "true" : bl_g0_match_expression("to_jsonb(t.*)","$1->'filter'","$1->'predicates'"),
         quote_literal_cstr(pk), name,
         scalar(psprintf("SELECT string_agg(format('%%I',k),',') FROM unnest(%s::text[]) k",
                         quote_literal_cstr(pk)), p));
@@ -557,7 +611,9 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         bool mutate = !strcmp(op,"register") || !strcmp(op,"read") || !strcmp(op,"insert") ||
                       !strcmp(op,"llm") || !strcmp(op,"add_edge");
         check_graph(p, mutate);
-        if (bl_semantic_graph_operation(op))
+        if (!strcmp(op,"validate_conflicts"))
+            out = bl_validate_conflicts(p);
+        else if (bl_semantic_graph_operation(op))
             out = bl_semantic_graph_call(op,p);
         else if (bl_semantic_operation(op))
             out = bl_semantic_call(op,p);
@@ -571,7 +627,7 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         {
             char *pk, *oid;
             field(p, "relation", true);
-            validate_relation(p, true, false, &pk, &oid);
+            bl_g0_validate_relation(p, true, false, &pk, &oid);
             out = psprintf("{\"registered\":%s}", oid);
         }
         else if (!strcmp(op,"read") || !strcmp(op,"insert"))

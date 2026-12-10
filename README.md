@@ -22,6 +22,10 @@ Extension 1.4 adds task 06's immutable sparse G2 overlay, reverse SVN lookup
 and conjunctive path gates; see the
 [task 06 report](docs/BranchLab_06_Implementation_Report.md).
 G2 keeps residual and nonphysical dependencies and does not authorize commits.
+Extension 1.5 adds task 07's real physical/logical conflict detection and
+incremental native validation in one repeatable-read observation transaction;
+see the [task 07 report](docs/BranchLab_07_Implementation_Report.md).
+The read-only report preserves unresolved obligations and has no commit authority.
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

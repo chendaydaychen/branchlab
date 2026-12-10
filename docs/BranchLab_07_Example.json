@@ -1,0 +1,4351 @@
+{
+  "method": "independent real order graph per scenario; external committed changes then fresh read-write RR; no commit authority",
+  "cases": [
+    {
+      "scenario": "noncore brand",
+      "external_changes": [
+        [
+          "servers",
+          "brand='Changed'",
+          "id='A'"
+        ]
+      ],
+      "report": {
+        "graph": "order_3155c08dedbf49038c65651c7ecef870",
+        "stats": {
+          "true_count": 0,
+          "false_count": 0,
+          "changed_count": 1,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {},
+          "affected_svn_count": 0,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 0,
+          "guarded_route_count": 0,
+          "observed_table_count": 3,
+          "pruned_changed_count": 1,
+          "version_change_count": 1,
+          "write_obligation_count": 3,
+          "effective_changed_count": 0,
+          "not_evaluated_svn_count": 3,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 0,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "104493:104493:",
+        "timings_ms": {
+          "frame_ms": 4.530894,
+          "gating_ms": 1.087636,
+          "native_stages_ms": 11.543623,
+          "reverse_lookup_ms": 0.33375,
+          "physical_compare_ms": 1.557719,
+          "logical_membership_ms": 3.325641,
+          "semantic_evaluation_ms": 0.000634,
+          "ers_filter_and_version_group_ms": 0.706904
+        },
+        "trigger_ids": [],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "fc401315-1ef6-4d85-8d4b-3fbe22fc3154",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18164,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56027,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18176,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56034,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18182,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56041,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18182,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56041
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18182,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18182
+              }
+            ],
+            "sql_node_id": 18182,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56041,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56041
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [],
+          "affected_svn_ids": [],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": []
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56027,
+            "read_sql_ids": [
+              18164
+            ],
+            "data_node_ids": [
+              18165,
+              18166,
+              18167,
+              18168,
+              18169
+            ],
+            "token_changed": true,
+            "current_version_ref": "56027:104492:(0,3)",
+            "historical_version_ref": "56027:104451:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [],
+        "semantic_results": [],
+        "write_obligations": [
+          {
+            "sql_id": 18182,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18183,
+              18184,
+              18185
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56041,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56041
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [
+          18165
+        ],
+        "execution_dependencies": [
+          {
+            "dst": 18176,
+            "src": 18175,
+            "type": "CONTROL",
+            "edge_id": 17465
+          },
+          {
+            "dst": 18181,
+            "src": 18175,
+            "type": "OUTPUT",
+            "edge_id": 17471
+          },
+          {
+            "dst": 18182,
+            "src": 18175,
+            "type": "OUTPUT",
+            "edge_id": 17473
+          },
+          {
+            "dst": 18182,
+            "src": 18181,
+            "type": "OUTPUT",
+            "edge_id": 17474
+          },
+          {
+            "dst": 18182,
+            "src": 18181,
+            "type": "CONTROL",
+            "edge_id": 17475
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [
+          18165
+        ],
+        "effective_changed_data_node_ids": [],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "price within budget",
+      "external_changes": [
+        [
+          "servers",
+          "price=9000",
+          "id='A'"
+        ]
+      ],
+      "report": {
+        "graph": "order_d1f7b08e49ee4d0da1bd85e5da6d1134",
+        "stats": {
+          "true_count": 1,
+          "false_count": 0,
+          "changed_count": 1,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {
+            "BLOCKED": 1
+          },
+          "affected_svn_count": 1,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 1,
+          "guarded_route_count": 1,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 1,
+          "write_obligation_count": 3,
+          "effective_changed_count": 1,
+          "not_evaluated_svn_count": 2,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 0,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "104565:104565:",
+        "timings_ms": {
+          "frame_ms": 4.134935,
+          "gating_ms": 1.082135,
+          "native_stages_ms": 10.354981,
+          "reverse_lookup_ms": 0.348371,
+          "physical_compare_ms": 1.45315,
+          "logical_membership_ms": 2.71209,
+          "semantic_evaluation_ms": 0.084633,
+          "ers_filter_and_version_group_ms": 0.53927
+        },
+        "trigger_ids": [
+          18190
+        ],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "5448a426-9d2f-4a87-9256-e7dd75419491",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18186,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56049,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18198,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56056,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18204,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56063,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18204,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56063
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18204,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18204
+              }
+            ],
+            "sql_node_id": 18204,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56063,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56063
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [
+            {
+              "route": {
+                "edge_id": 17489,
+                "target_id": 18197,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18186,
+                "data_node_id": 18190,
+                "producer_sql_id": null
+              },
+              "gate_state": "BLOCKED",
+              "rule_results": [
+                {
+                  "result": "TRUE",
+                  "svn_id": 1
+                }
+              ],
+              "required_svn_ids": [
+                1
+              ]
+            }
+          ],
+          "affected_svn_ids": [
+            1
+          ],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": [
+            18197
+          ]
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56049,
+            "read_sql_ids": [
+              18186
+            ],
+            "data_node_ids": [
+              18187,
+              18188,
+              18189,
+              18190,
+              18191
+            ],
+            "token_changed": true,
+            "current_version_ref": "56049:104564:(0,3)",
+            "historical_version_ref": "56049:104523:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [
+          1
+        ],
+        "semantic_results": [
+          {
+            "reason": "predicate_true",
+            "result": "TRUE",
+            "svn_id": 1,
+            "rule_id": "S1",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "predicate_true",
+            "binding_observations": [
+              {
+                "name": "price",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "PRESENT",
+                "table_id": 56049,
+                "column_id": "price",
+                "data_node_id": 18190,
+                "current_value": 9000,
+                "current_version_ref": "56049:104564:(0,3)",
+                "historical_version_ref": "56049:104523:(0,1)"
+              }
+            ]
+          }
+        ],
+        "write_obligations": [
+          {
+            "sql_id": 18204,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18205,
+              18206,
+              18207
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56063,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56063
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [
+          18190
+        ],
+        "execution_dependencies": [
+          {
+            "dst": 18198,
+            "src": 18197,
+            "type": "CONTROL",
+            "edge_id": 17490
+          },
+          {
+            "dst": 18203,
+            "src": 18197,
+            "type": "OUTPUT",
+            "edge_id": 17496
+          },
+          {
+            "dst": 18204,
+            "src": 18197,
+            "type": "OUTPUT",
+            "edge_id": 17498
+          },
+          {
+            "dst": 18204,
+            "src": 18203,
+            "type": "OUTPUT",
+            "edge_id": 17499
+          },
+          {
+            "dst": 18204,
+            "src": 18203,
+            "type": "CONTROL",
+            "edge_id": 17500
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [
+          18190
+        ],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "price over budget",
+      "external_changes": [
+        [
+          "servers",
+          "price=12000",
+          "id='A'"
+        ]
+      ],
+      "report": {
+        "graph": "order_5501b108445840169639cdebe3e3e71c",
+        "stats": {
+          "true_count": 0,
+          "false_count": 1,
+          "changed_count": 1,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {
+            "OPEN_FALSE": 1
+          },
+          "affected_svn_count": 1,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 1,
+          "guarded_route_count": 1,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 1,
+          "write_obligation_count": 3,
+          "effective_changed_count": 1,
+          "not_evaluated_svn_count": 2,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 1,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "104637:104637:",
+        "timings_ms": {
+          "frame_ms": 4.418712,
+          "gating_ms": 1.373435,
+          "native_stages_ms": 11.21901,
+          "reverse_lookup_ms": 0.392547,
+          "physical_compare_ms": 1.496074,
+          "logical_membership_ms": 2.890833,
+          "semantic_evaluation_ms": 0.070017,
+          "ers_filter_and_version_group_ms": 0.576971
+        },
+        "trigger_ids": [
+          18212
+        ],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "30ee720e-9e76-4da3-b813-f1e16b6da767",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18208,
+            "status": "MEMBERSHIP_CHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56071,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [
+              {
+                "id": "A"
+              }
+            ],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 1,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18220,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56078,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18226,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56085,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18226,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56085
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18208,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18208
+              },
+              {
+                "edge_id": 17514,
+                "target_id": 18219,
+                "route_type": "LOGICAL_DATA_FLOW",
+                "via_sql_id": 18208
+              },
+              {
+                "edge_id": 17520,
+                "target_id": 18225,
+                "route_type": "LOGICAL_DATA_FLOW",
+                "via_sql_id": 18208
+              }
+            ],
+            "sql_node_id": 18208,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56071,
+                "predicates": [
+                  {
+                    "op": "le",
+                    "value": 10000,
+                    "column": "price"
+                  },
+                  {
+                    "op": "ge",
+                    "value": 64,
+                    "column": "memory"
+                  }
+                ],
+                "empty_results_retained": true
+              }
+            ]
+          },
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18226,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18226
+              }
+            ],
+            "sql_node_id": 18226,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56085,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56085
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [
+            {
+              "route": {
+                "edge_id": 17514,
+                "target_id": 18219,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18208,
+                "data_node_id": 18212,
+                "producer_sql_id": null
+              },
+              "gate_state": "OPEN_FALSE",
+              "rule_results": [
+                {
+                  "result": "FALSE",
+                  "svn_id": 1
+                }
+              ],
+              "required_svn_ids": [
+                1
+              ]
+            }
+          ],
+          "affected_svn_ids": [
+            1
+          ],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [
+            18219
+          ],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": []
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56071,
+            "read_sql_ids": [
+              18208
+            ],
+            "data_node_ids": [
+              18209,
+              18210,
+              18211,
+              18212,
+              18213
+            ],
+            "token_changed": true,
+            "current_version_ref": "56071:104636:(0,3)",
+            "historical_version_ref": "56071:104595:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [
+          1
+        ],
+        "semantic_results": [
+          {
+            "reason": "predicate_false",
+            "result": "FALSE",
+            "svn_id": 1,
+            "rule_id": "S1",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "predicate_false",
+            "binding_observations": [
+              {
+                "name": "price",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "PRESENT",
+                "table_id": 56071,
+                "column_id": "price",
+                "data_node_id": 18212,
+                "current_value": 12000,
+                "current_version_ref": "56071:104636:(0,3)",
+                "historical_version_ref": "56071:104595:(0,1)"
+              }
+            ]
+          }
+        ],
+        "write_obligations": [
+          {
+            "sql_id": 18226,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18227,
+              18228,
+              18229
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56085,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56085
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [
+          18212
+        ],
+        "execution_dependencies": [
+          {
+            "dst": 18220,
+            "src": 18219,
+            "type": "CONTROL",
+            "edge_id": 17515
+          },
+          {
+            "dst": 18225,
+            "src": 18219,
+            "type": "OUTPUT",
+            "edge_id": 17521
+          },
+          {
+            "dst": 18226,
+            "src": 18219,
+            "type": "OUTPUT",
+            "edge_id": 17523
+          },
+          {
+            "dst": 18226,
+            "src": 18225,
+            "type": "OUTPUT",
+            "edge_id": 17524
+          },
+          {
+            "dst": 18226,
+            "src": 18225,
+            "type": "CONTROL",
+            "edge_id": 17525
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [
+          18212
+        ],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "price boundary",
+      "external_changes": [
+        [
+          "servers",
+          "price=10000",
+          "id='A'"
+        ]
+      ],
+      "report": {
+        "graph": "order_46aa053c195e4899925f2f8f76a39c5d",
+        "stats": {
+          "true_count": 1,
+          "false_count": 0,
+          "changed_count": 1,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {
+            "BLOCKED": 1
+          },
+          "affected_svn_count": 1,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 1,
+          "guarded_route_count": 1,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 1,
+          "write_obligation_count": 3,
+          "effective_changed_count": 1,
+          "not_evaluated_svn_count": 2,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 0,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "104709:104709:",
+        "timings_ms": {
+          "frame_ms": 4.246762,
+          "gating_ms": 1.138235,
+          "native_stages_ms": 10.967588,
+          "reverse_lookup_ms": 0.314581,
+          "physical_compare_ms": 1.592257,
+          "logical_membership_ms": 3.034026,
+          "semantic_evaluation_ms": 0.065872,
+          "ers_filter_and_version_group_ms": 0.575349
+        },
+        "trigger_ids": [
+          18234
+        ],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "7f33d53d-78b5-4944-9203-07de2a1ed863",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18230,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56093,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18242,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56100,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18248,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56107,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18248,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56107
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18248,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18248
+              }
+            ],
+            "sql_node_id": 18248,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56107,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56107
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [
+            {
+              "route": {
+                "edge_id": 17539,
+                "target_id": 18241,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18230,
+                "data_node_id": 18234,
+                "producer_sql_id": null
+              },
+              "gate_state": "BLOCKED",
+              "rule_results": [
+                {
+                  "result": "TRUE",
+                  "svn_id": 1
+                }
+              ],
+              "required_svn_ids": [
+                1
+              ]
+            }
+          ],
+          "affected_svn_ids": [
+            1
+          ],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": [
+            18241
+          ]
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56093,
+            "read_sql_ids": [
+              18230
+            ],
+            "data_node_ids": [
+              18231,
+              18232,
+              18233,
+              18234,
+              18235
+            ],
+            "token_changed": true,
+            "current_version_ref": "56093:104708:(0,3)",
+            "historical_version_ref": "56093:104667:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [
+          1
+        ],
+        "semantic_results": [
+          {
+            "reason": "predicate_true",
+            "result": "TRUE",
+            "svn_id": 1,
+            "rule_id": "S1",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "predicate_true",
+            "binding_observations": [
+              {
+                "name": "price",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "PRESENT",
+                "table_id": 56093,
+                "column_id": "price",
+                "data_node_id": 18234,
+                "current_value": 10000,
+                "current_version_ref": "56093:104708:(0,3)",
+                "historical_version_ref": "56093:104667:(0,1)"
+              }
+            ]
+          }
+        ],
+        "write_obligations": [
+          {
+            "sql_id": 18248,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18249,
+              18250,
+              18251
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56107,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56107
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [
+          18234
+        ],
+        "execution_dependencies": [
+          {
+            "dst": 18242,
+            "src": 18241,
+            "type": "CONTROL",
+            "edge_id": 17540
+          },
+          {
+            "dst": 18247,
+            "src": 18241,
+            "type": "OUTPUT",
+            "edge_id": 17546
+          },
+          {
+            "dst": 18248,
+            "src": 18241,
+            "type": "OUTPUT",
+            "edge_id": 17548
+          },
+          {
+            "dst": 18248,
+            "src": 18247,
+            "type": "OUTPUT",
+            "edge_id": 17549
+          },
+          {
+            "dst": 18248,
+            "src": 18247,
+            "type": "CONTROL",
+            "edge_id": 17550
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [
+          18234
+        ],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "memory too small",
+      "external_changes": [
+        [
+          "servers",
+          "memory=32",
+          "id='A'"
+        ]
+      ],
+      "report": {
+        "graph": "order_9f085c2592184426aad73204cc435397",
+        "stats": {
+          "true_count": 0,
+          "false_count": 1,
+          "changed_count": 1,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {
+            "OPEN_FALSE": 1
+          },
+          "affected_svn_count": 1,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 1,
+          "guarded_route_count": 1,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 1,
+          "write_obligation_count": 3,
+          "effective_changed_count": 1,
+          "not_evaluated_svn_count": 2,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 1,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "104781:104781:",
+        "timings_ms": {
+          "frame_ms": 4.562655,
+          "gating_ms": 1.173122,
+          "native_stages_ms": 11.200392,
+          "reverse_lookup_ms": 0.365787,
+          "physical_compare_ms": 1.472107,
+          "logical_membership_ms": 2.980384,
+          "semantic_evaluation_ms": 0.070258,
+          "ers_filter_and_version_group_ms": 0.575652
+        },
+        "trigger_ids": [
+          18255
+        ],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "1cd3cbe4-0d36-4951-9b2f-d0f6299af6fb",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18252,
+            "status": "MEMBERSHIP_CHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56115,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [
+              {
+                "id": "A"
+              }
+            ],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 1,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18264,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56122,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18270,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56129,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18270,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56129
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18252,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18252
+              },
+              {
+                "edge_id": 17564,
+                "target_id": 18263,
+                "route_type": "LOGICAL_DATA_FLOW",
+                "via_sql_id": 18252
+              },
+              {
+                "edge_id": 17570,
+                "target_id": 18269,
+                "route_type": "LOGICAL_DATA_FLOW",
+                "via_sql_id": 18252
+              }
+            ],
+            "sql_node_id": 18252,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56115,
+                "predicates": [
+                  {
+                    "op": "le",
+                    "value": 10000,
+                    "column": "price"
+                  },
+                  {
+                    "op": "ge",
+                    "value": 64,
+                    "column": "memory"
+                  }
+                ],
+                "empty_results_retained": true
+              }
+            ]
+          },
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18270,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18270
+              }
+            ],
+            "sql_node_id": 18270,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56129,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56129
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [
+            {
+              "route": {
+                "edge_id": 17564,
+                "target_id": 18263,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18252,
+                "data_node_id": 18255,
+                "producer_sql_id": null
+              },
+              "gate_state": "OPEN_FALSE",
+              "rule_results": [
+                {
+                  "result": "FALSE",
+                  "svn_id": 2
+                }
+              ],
+              "required_svn_ids": [
+                2
+              ]
+            }
+          ],
+          "affected_svn_ids": [
+            2
+          ],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [
+            18263
+          ],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": []
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56115,
+            "read_sql_ids": [
+              18252
+            ],
+            "data_node_ids": [
+              18253,
+              18254,
+              18255,
+              18256,
+              18257
+            ],
+            "token_changed": true,
+            "current_version_ref": "56115:104780:(0,3)",
+            "historical_version_ref": "56115:104739:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [
+          2
+        ],
+        "semantic_results": [
+          {
+            "reason": "predicate_false",
+            "result": "FALSE",
+            "svn_id": 2,
+            "rule_id": "S2",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "predicate_false",
+            "binding_observations": [
+              {
+                "name": "memory",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "PRESENT",
+                "table_id": 56115,
+                "column_id": "memory",
+                "data_node_id": 18255,
+                "current_value": 32,
+                "current_version_ref": "56115:104780:(0,3)",
+                "historical_version_ref": "56115:104739:(0,1)"
+              }
+            ]
+          }
+        ],
+        "write_obligations": [
+          {
+            "sql_id": 18270,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18271,
+              18272,
+              18273
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56129,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56129
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [
+          18255
+        ],
+        "execution_dependencies": [
+          {
+            "dst": 18264,
+            "src": 18263,
+            "type": "CONTROL",
+            "edge_id": 17565
+          },
+          {
+            "dst": 18269,
+            "src": 18263,
+            "type": "OUTPUT",
+            "edge_id": 17571
+          },
+          {
+            "dst": 18270,
+            "src": 18263,
+            "type": "OUTPUT",
+            "edge_id": 17573
+          },
+          {
+            "dst": 18270,
+            "src": 18269,
+            "type": "OUTPUT",
+            "edge_id": 17574
+          },
+          {
+            "dst": 18270,
+            "src": 18269,
+            "type": "CONTROL",
+            "edge_id": 17575
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [
+          18255
+        ],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "memory boundary",
+      "external_changes": [
+        [
+          "servers",
+          "memory=64",
+          "id='A'"
+        ]
+      ],
+      "report": {
+        "graph": "order_3214684140ec4c0d847c4fcbe3951dd7",
+        "stats": {
+          "true_count": 1,
+          "false_count": 0,
+          "changed_count": 1,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {
+            "BLOCKED": 1
+          },
+          "affected_svn_count": 1,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 1,
+          "guarded_route_count": 1,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 1,
+          "write_obligation_count": 3,
+          "effective_changed_count": 1,
+          "not_evaluated_svn_count": 2,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 0,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "104853:104853:",
+        "timings_ms": {
+          "frame_ms": 4.220863,
+          "gating_ms": 1.408885,
+          "native_stages_ms": 11.371844,
+          "reverse_lookup_ms": 0.445471,
+          "physical_compare_ms": 1.38518,
+          "logical_membership_ms": 3.030701,
+          "semantic_evaluation_ms": 0.152224,
+          "ers_filter_and_version_group_ms": 0.728099
+        },
+        "trigger_ids": [
+          18277
+        ],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "fec1551d-d87a-4f16-8ec8-435d787600f3",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18274,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56137,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18286,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56144,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18292,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56151,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18292,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56151
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18292,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18292
+              }
+            ],
+            "sql_node_id": 18292,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56151,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56151
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [
+            {
+              "route": {
+                "edge_id": 17589,
+                "target_id": 18285,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18274,
+                "data_node_id": 18277,
+                "producer_sql_id": null
+              },
+              "gate_state": "BLOCKED",
+              "rule_results": [
+                {
+                  "result": "TRUE",
+                  "svn_id": 2
+                }
+              ],
+              "required_svn_ids": [
+                2
+              ]
+            }
+          ],
+          "affected_svn_ids": [
+            2
+          ],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": [
+            18285
+          ]
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56137,
+            "read_sql_ids": [
+              18274
+            ],
+            "data_node_ids": [
+              18275,
+              18276,
+              18277,
+              18278,
+              18279
+            ],
+            "token_changed": true,
+            "current_version_ref": "56137:104852:(0,3)",
+            "historical_version_ref": "56137:104811:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [
+          2
+        ],
+        "semantic_results": [
+          {
+            "reason": "predicate_true",
+            "result": "TRUE",
+            "svn_id": 2,
+            "rule_id": "S2",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "predicate_true",
+            "binding_observations": [
+              {
+                "name": "memory",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "PRESENT",
+                "table_id": 56137,
+                "column_id": "memory",
+                "data_node_id": 18277,
+                "current_value": 64,
+                "current_version_ref": "56137:104852:(0,3)",
+                "historical_version_ref": "56137:104811:(0,1)"
+              }
+            ]
+          }
+        ],
+        "write_obligations": [
+          {
+            "sql_id": 18292,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18293,
+              18294,
+              18295
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56151,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56151
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [
+          18277
+        ],
+        "execution_dependencies": [
+          {
+            "dst": 18286,
+            "src": 18285,
+            "type": "CONTROL",
+            "edge_id": 17590
+          },
+          {
+            "dst": 18291,
+            "src": 18285,
+            "type": "OUTPUT",
+            "edge_id": 17596
+          },
+          {
+            "dst": 18292,
+            "src": 18285,
+            "type": "OUTPUT",
+            "edge_id": 17598
+          },
+          {
+            "dst": 18292,
+            "src": 18291,
+            "type": "OUTPUT",
+            "edge_id": 17599
+          },
+          {
+            "dst": 18292,
+            "src": 18291,
+            "type": "CONTROL",
+            "edge_id": 17600
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [
+          18277
+        ],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "two inputs S3 true",
+      "external_changes": [
+        [
+          "servers",
+          "weight=20",
+          "id='A'"
+        ],
+        [
+          "logistics",
+          "max_weight=25",
+          "id='X'"
+        ]
+      ],
+      "report": {
+        "graph": "order_6b77f063ff9849dc88a07d1194578ffc",
+        "stats": {
+          "true_count": 1,
+          "false_count": 0,
+          "changed_count": 2,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {
+            "BLOCKED": 2
+          },
+          "affected_svn_count": 1,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 1,
+          "guarded_route_count": 2,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 2,
+          "write_obligation_count": 3,
+          "effective_changed_count": 2,
+          "not_evaluated_svn_count": 2,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 0,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "104925:104925:",
+        "timings_ms": {
+          "frame_ms": 6.034149,
+          "gating_ms": 1.16219,
+          "native_stages_ms": 12.884509,
+          "reverse_lookup_ms": 0.357167,
+          "physical_compare_ms": 1.615937,
+          "logical_membership_ms": 3.010036,
+          "semantic_evaluation_ms": 0.078485,
+          "ers_filter_and_version_group_ms": 0.626009
+        },
+        "trigger_ids": [
+          18301,
+          18310
+        ],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "c7cb996c-3025-4d2e-897e-21c8cf8a0135",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18296,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56159,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18308,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56166,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18314,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56173,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18314,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56173
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18314,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18314
+              }
+            ],
+            "sql_node_id": 18314,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56173,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56173
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [
+            {
+              "route": {
+                "edge_id": 17620,
+                "target_id": 18313,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18296,
+                "data_node_id": 18301,
+                "producer_sql_id": null
+              },
+              "gate_state": "BLOCKED",
+              "rule_results": [
+                {
+                  "result": "TRUE",
+                  "svn_id": 3
+                }
+              ],
+              "required_svn_ids": [
+                3
+              ]
+            },
+            {
+              "route": {
+                "edge_id": 17622,
+                "target_id": 18313,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18308,
+                "data_node_id": 18310,
+                "producer_sql_id": null
+              },
+              "gate_state": "BLOCKED",
+              "rule_results": [
+                {
+                  "result": "TRUE",
+                  "svn_id": 3
+                }
+              ],
+              "required_svn_ids": [
+                3
+              ]
+            }
+          ],
+          "affected_svn_ids": [
+            3
+          ],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": [
+            18313
+          ]
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56159,
+            "read_sql_ids": [
+              18296
+            ],
+            "data_node_ids": [
+              18297,
+              18298,
+              18299,
+              18300,
+              18301
+            ],
+            "token_changed": true,
+            "current_version_ref": "56159:104924:(0,3)",
+            "historical_version_ref": "56159:104883:(0,1)"
+          },
+          {
+            "row_id": {
+              "id": "X"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56166,
+            "read_sql_ids": [
+              18308
+            ],
+            "data_node_ids": [
+              18309,
+              18310
+            ],
+            "token_changed": true,
+            "current_version_ref": "56166:104924:(0,3)",
+            "historical_version_ref": "56166:104884:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [
+          3
+        ],
+        "semantic_results": [
+          {
+            "reason": "predicate_true",
+            "result": "TRUE",
+            "svn_id": 3,
+            "rule_id": "S3",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "predicate_true",
+            "binding_observations": [
+              {
+                "name": "weight",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "PRESENT",
+                "table_id": 56159,
+                "column_id": "weight",
+                "data_node_id": 18301,
+                "current_value": 20,
+                "current_version_ref": "56159:104924:(0,3)",
+                "historical_version_ref": "56159:104883:(0,1)"
+              },
+              {
+                "name": "capacity",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "X"
+                },
+                "status": "PRESENT",
+                "table_id": 56166,
+                "column_id": "max_weight",
+                "data_node_id": 18310,
+                "current_value": 25,
+                "current_version_ref": "56166:104924:(0,3)",
+                "historical_version_ref": "56166:104884:(0,1)"
+              }
+            ]
+          }
+        ],
+        "write_obligations": [
+          {
+            "sql_id": 18314,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18315,
+              18316,
+              18317
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56173,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56173
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [
+          18301,
+          18310
+        ],
+        "execution_dependencies": [
+          {
+            "dst": 18308,
+            "src": 18307,
+            "type": "CONTROL",
+            "edge_id": 17615
+          },
+          {
+            "dst": 18313,
+            "src": 18307,
+            "type": "OUTPUT",
+            "edge_id": 17621
+          },
+          {
+            "dst": 18314,
+            "src": 18307,
+            "type": "OUTPUT",
+            "edge_id": 17623
+          },
+          {
+            "dst": 18314,
+            "src": 18313,
+            "type": "OUTPUT",
+            "edge_id": 17624
+          },
+          {
+            "dst": 18314,
+            "src": 18313,
+            "type": "CONTROL",
+            "edge_id": 17625
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [
+          18301,
+          18310
+        ],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "two inputs S3 false",
+      "external_changes": [
+        [
+          "servers",
+          "weight=35",
+          "id='A'"
+        ],
+        [
+          "logistics",
+          "max_weight=25",
+          "id='X'"
+        ]
+      ],
+      "report": {
+        "graph": "order_ea6f437ca58645be8754bc5ffe2e33d4",
+        "stats": {
+          "true_count": 0,
+          "false_count": 1,
+          "changed_count": 2,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {
+            "OPEN_FALSE": 2
+          },
+          "affected_svn_count": 1,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 1,
+          "guarded_route_count": 2,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 2,
+          "write_obligation_count": 3,
+          "effective_changed_count": 2,
+          "not_evaluated_svn_count": 2,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 0,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "104997:104997:",
+        "timings_ms": {
+          "frame_ms": 4.29274,
+          "gating_ms": 1.211167,
+          "native_stages_ms": 11.612791,
+          "reverse_lookup_ms": 0.32285,
+          "physical_compare_ms": 2.189645,
+          "logical_membership_ms": 2.942322,
+          "semantic_evaluation_ms": 0.077338,
+          "ers_filter_and_version_group_ms": 0.576298
+        },
+        "trigger_ids": [
+          18323,
+          18332
+        ],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "e64384bc-50a7-4826-b848-b8b3a65c4095",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18318,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56181,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18330,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56188,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18336,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56195,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18336,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56195
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18336,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18336
+              }
+            ],
+            "sql_node_id": 18336,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56195,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56195
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [
+            {
+              "route": {
+                "edge_id": 17645,
+                "target_id": 18335,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18318,
+                "data_node_id": 18323,
+                "producer_sql_id": null
+              },
+              "gate_state": "OPEN_FALSE",
+              "rule_results": [
+                {
+                  "result": "FALSE",
+                  "svn_id": 3
+                }
+              ],
+              "required_svn_ids": [
+                3
+              ]
+            },
+            {
+              "route": {
+                "edge_id": 17647,
+                "target_id": 18335,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18330,
+                "data_node_id": 18332,
+                "producer_sql_id": null
+              },
+              "gate_state": "OPEN_FALSE",
+              "rule_results": [
+                {
+                  "result": "FALSE",
+                  "svn_id": 3
+                }
+              ],
+              "required_svn_ids": [
+                3
+              ]
+            }
+          ],
+          "affected_svn_ids": [
+            3
+          ],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [
+            18335
+          ],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": []
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56181,
+            "read_sql_ids": [
+              18318
+            ],
+            "data_node_ids": [
+              18319,
+              18320,
+              18321,
+              18322,
+              18323
+            ],
+            "token_changed": true,
+            "current_version_ref": "56181:104996:(0,3)",
+            "historical_version_ref": "56181:104955:(0,1)"
+          },
+          {
+            "row_id": {
+              "id": "X"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56188,
+            "read_sql_ids": [
+              18330
+            ],
+            "data_node_ids": [
+              18331,
+              18332
+            ],
+            "token_changed": true,
+            "current_version_ref": "56188:104996:(0,3)",
+            "historical_version_ref": "56188:104956:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [
+          3
+        ],
+        "semantic_results": [
+          {
+            "reason": "predicate_false",
+            "result": "FALSE",
+            "svn_id": 3,
+            "rule_id": "S3",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "predicate_false",
+            "binding_observations": [
+              {
+                "name": "weight",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "PRESENT",
+                "table_id": 56181,
+                "column_id": "weight",
+                "data_node_id": 18323,
+                "current_value": 35,
+                "current_version_ref": "56181:104996:(0,3)",
+                "historical_version_ref": "56181:104955:(0,1)"
+              },
+              {
+                "name": "capacity",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "X"
+                },
+                "status": "PRESENT",
+                "table_id": 56188,
+                "column_id": "max_weight",
+                "data_node_id": 18332,
+                "current_value": 25,
+                "current_version_ref": "56188:104996:(0,3)",
+                "historical_version_ref": "56188:104956:(0,1)"
+              }
+            ]
+          }
+        ],
+        "write_obligations": [
+          {
+            "sql_id": 18336,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18337,
+              18338,
+              18339
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56195,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56195
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [
+          18323,
+          18332
+        ],
+        "execution_dependencies": [
+          {
+            "dst": 18330,
+            "src": 18329,
+            "type": "CONTROL",
+            "edge_id": 17640
+          },
+          {
+            "dst": 18335,
+            "src": 18329,
+            "type": "OUTPUT",
+            "edge_id": 17646
+          },
+          {
+            "dst": 18336,
+            "src": 18329,
+            "type": "OUTPUT",
+            "edge_id": 17648
+          },
+          {
+            "dst": 18336,
+            "src": 18335,
+            "type": "OUTPUT",
+            "edge_id": 17649
+          },
+          {
+            "dst": 18336,
+            "src": 18335,
+            "type": "CONTROL",
+            "edge_id": 17650
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [
+          18323,
+          18332
+        ],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "unchanged capacity still read",
+      "external_changes": [
+        [
+          "servers",
+          "weight=20",
+          "id='A'"
+        ]
+      ],
+      "report": {
+        "graph": "order_c63b02d914de424eb304de00b91a90e2",
+        "stats": {
+          "true_count": 1,
+          "false_count": 0,
+          "changed_count": 1,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {
+            "BLOCKED": 1
+          },
+          "affected_svn_count": 1,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 1,
+          "guarded_route_count": 1,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 1,
+          "write_obligation_count": 3,
+          "effective_changed_count": 1,
+          "not_evaluated_svn_count": 2,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 0,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "105069:105069:",
+        "timings_ms": {
+          "frame_ms": 4.492572,
+          "gating_ms": 1.176689,
+          "native_stages_ms": 11.215238,
+          "reverse_lookup_ms": 0.358429,
+          "physical_compare_ms": 1.436196,
+          "logical_membership_ms": 3.087489,
+          "semantic_evaluation_ms": 0.079144,
+          "ers_filter_and_version_group_ms": 0.584286
+        },
+        "trigger_ids": [
+          18345
+        ],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "340f4276-a6b7-467a-8867-1547ce2dd23a",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18340,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56203,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18352,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56210,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18358,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56217,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18358,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56217
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18358,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18358
+              }
+            ],
+            "sql_node_id": 18358,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56217,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56217
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [
+            {
+              "route": {
+                "edge_id": 17670,
+                "target_id": 18357,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18340,
+                "data_node_id": 18345,
+                "producer_sql_id": null
+              },
+              "gate_state": "BLOCKED",
+              "rule_results": [
+                {
+                  "result": "TRUE",
+                  "svn_id": 3
+                }
+              ],
+              "required_svn_ids": [
+                3
+              ]
+            }
+          ],
+          "affected_svn_ids": [
+            3
+          ],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": [
+            18357
+          ]
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56203,
+            "read_sql_ids": [
+              18340
+            ],
+            "data_node_ids": [
+              18341,
+              18342,
+              18343,
+              18344,
+              18345
+            ],
+            "token_changed": true,
+            "current_version_ref": "56203:105068:(0,3)",
+            "historical_version_ref": "56203:105027:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [
+          3
+        ],
+        "semantic_results": [
+          {
+            "reason": "predicate_true",
+            "result": "TRUE",
+            "svn_id": 3,
+            "rule_id": "S3",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "predicate_true",
+            "binding_observations": [
+              {
+                "name": "weight",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "PRESENT",
+                "table_id": 56203,
+                "column_id": "weight",
+                "data_node_id": 18345,
+                "current_value": 20,
+                "current_version_ref": "56203:105068:(0,3)",
+                "historical_version_ref": "56203:105027:(0,1)"
+              },
+              {
+                "name": "capacity",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "X"
+                },
+                "status": "PRESENT",
+                "table_id": 56210,
+                "column_id": "max_weight",
+                "data_node_id": 18354,
+                "current_value": 30,
+                "current_version_ref": "56210:105028:(0,1)",
+                "historical_version_ref": "56210:105028:(0,1)"
+              }
+            ]
+          }
+        ],
+        "write_obligations": [
+          {
+            "sql_id": 18358,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18359,
+              18360,
+              18361
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56217,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56217
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [
+          18345
+        ],
+        "execution_dependencies": [
+          {
+            "dst": 18352,
+            "src": 18351,
+            "type": "CONTROL",
+            "edge_id": 17665
+          },
+          {
+            "dst": 18357,
+            "src": 18351,
+            "type": "OUTPUT",
+            "edge_id": 17671
+          },
+          {
+            "dst": 18358,
+            "src": 18351,
+            "type": "OUTPUT",
+            "edge_id": 17673
+          },
+          {
+            "dst": 18358,
+            "src": 18357,
+            "type": "OUTPUT",
+            "edge_id": 17674
+          },
+          {
+            "dst": 18358,
+            "src": 18357,
+            "type": "CONTROL",
+            "edge_id": 17675
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [
+          18345
+        ],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "S3 true with residual",
+      "external_changes": [
+        [
+          "servers",
+          "weight=20",
+          "id='A'"
+        ],
+        [
+          "logistics",
+          "max_weight=25",
+          "id='Y'"
+        ]
+      ],
+      "report": {
+        "graph": "order_574a2cfade894b97abe9c1f5f17d52d3",
+        "stats": {
+          "true_count": 1,
+          "false_count": 0,
+          "changed_count": 2,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {
+            "BLOCKED": 1
+          },
+          "affected_svn_count": 1,
+          "direct_route_count": 1,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 1,
+          "guarded_route_count": 1,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 2,
+          "write_obligation_count": 3,
+          "effective_changed_count": 2,
+          "not_evaluated_svn_count": 2,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 0,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "105141:105141:",
+        "timings_ms": {
+          "frame_ms": 4.318574,
+          "gating_ms": 1.195748,
+          "native_stages_ms": 10.674078,
+          "reverse_lookup_ms": 0.304613,
+          "physical_compare_ms": 1.423382,
+          "logical_membership_ms": 2.804341,
+          "semantic_evaluation_ms": 0.074885,
+          "ers_filter_and_version_group_ms": 0.552005
+        },
+        "trigger_ids": [
+          18367,
+          18378
+        ],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "dd02c7bd-3b53-439e-b26f-f5967116d051",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18362,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56225,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18374,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56232,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18380,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56239,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18380,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56239
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18380,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18380
+              }
+            ],
+            "sql_node_id": 18380,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56239,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56239
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [
+            {
+              "edge_id": 17697,
+              "target_id": 18379,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 18374,
+              "data_node_id": 18378,
+              "producer_sql_id": null
+            }
+          ],
+          "guarded_routes": [
+            {
+              "route": {
+                "edge_id": 17695,
+                "target_id": 18379,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18362,
+                "data_node_id": 18367,
+                "producer_sql_id": null
+              },
+              "gate_state": "BLOCKED",
+              "rule_results": [
+                {
+                  "result": "TRUE",
+                  "svn_id": 3
+                }
+              ],
+              "required_svn_ids": [
+                3
+              ]
+            }
+          ],
+          "affected_svn_ids": [
+            3
+          ],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [
+            18379
+          ],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": []
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56225,
+            "read_sql_ids": [
+              18362
+            ],
+            "data_node_ids": [
+              18363,
+              18364,
+              18365,
+              18366,
+              18367
+            ],
+            "token_changed": true,
+            "current_version_ref": "56225:105140:(0,3)",
+            "historical_version_ref": "56225:105099:(0,1)"
+          },
+          {
+            "row_id": {
+              "id": "Y"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56232,
+            "read_sql_ids": [
+              18374
+            ],
+            "data_node_ids": [
+              18377,
+              18378
+            ],
+            "token_changed": true,
+            "current_version_ref": "56232:105140:(0,3)",
+            "historical_version_ref": "56232:105100:(0,2)"
+          }
+        ],
+        "affected_svn_ids": [
+          3
+        ],
+        "semantic_results": [
+          {
+            "reason": "predicate_true",
+            "result": "TRUE",
+            "svn_id": 3,
+            "rule_id": "S3",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "predicate_true",
+            "binding_observations": [
+              {
+                "name": "weight",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "PRESENT",
+                "table_id": 56225,
+                "column_id": "weight",
+                "data_node_id": 18367,
+                "current_value": 20,
+                "current_version_ref": "56225:105140:(0,3)",
+                "historical_version_ref": "56225:105099:(0,1)"
+              },
+              {
+                "name": "capacity",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "X"
+                },
+                "status": "PRESENT",
+                "table_id": 56232,
+                "column_id": "max_weight",
+                "data_node_id": 18376,
+                "current_value": 30,
+                "current_version_ref": "56232:105100:(0,1)",
+                "historical_version_ref": "56232:105100:(0,1)"
+              }
+            ]
+          }
+        ],
+        "write_obligations": [
+          {
+            "sql_id": 18380,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18381,
+              18382,
+              18383
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56239,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56239
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [
+          18367,
+          18378
+        ],
+        "execution_dependencies": [
+          {
+            "dst": 18374,
+            "src": 18373,
+            "type": "CONTROL",
+            "edge_id": 17690
+          },
+          {
+            "dst": 18379,
+            "src": 18373,
+            "type": "OUTPUT",
+            "edge_id": 17696
+          },
+          {
+            "dst": 18380,
+            "src": 18373,
+            "type": "OUTPUT",
+            "edge_id": 17698
+          },
+          {
+            "dst": 18380,
+            "src": 18379,
+            "type": "OUTPUT",
+            "edge_id": 17699
+          },
+          {
+            "dst": 18380,
+            "src": 18379,
+            "type": "CONTROL",
+            "edge_id": 17700
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [
+          18367,
+          18378
+        ],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "A deleted",
+      "external_changes": [
+        [
+          "servers",
+          null,
+          "id='A'"
+        ]
+      ],
+      "report": {
+        "graph": "order_55462ca4adf240629a163a3e5120a52e",
+        "stats": {
+          "true_count": 0,
+          "false_count": 0,
+          "changed_count": 0,
+          "unknown_count": 3,
+          "current_row_count": 4,
+          "gate_state_counts": {
+            "OPEN_UNKNOWN": 3
+          },
+          "affected_svn_count": 3,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 5,
+          "evaluated_svn_count": 3,
+          "guarded_route_count": 3,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 1,
+          "write_obligation_count": 3,
+          "effective_changed_count": 0,
+          "not_evaluated_svn_count": 0,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 3,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 1,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "105213:105213:",
+        "timings_ms": {
+          "frame_ms": 4.223654,
+          "gating_ms": 1.160627,
+          "native_stages_ms": 10.744594,
+          "reverse_lookup_ms": 0.332005,
+          "physical_compare_ms": 1.330976,
+          "logical_membership_ms": 2.890459,
+          "semantic_evaluation_ms": 0.171036,
+          "ers_filter_and_version_group_ms": 0.635371
+        },
+        "trigger_ids": [
+          18387,
+          18388,
+          18389
+        ],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "9678138c-d8e9-4e25-98f3-748417b1243d",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18384,
+            "status": "MEMBERSHIP_CHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56247,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [
+              {
+                "id": "A"
+              }
+            ],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 1,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18396,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56254,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18402,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56261,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18402,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56261
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18384,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18384
+              },
+              {
+                "edge_id": 17714,
+                "target_id": 18395,
+                "route_type": "LOGICAL_DATA_FLOW",
+                "via_sql_id": 18384
+              },
+              {
+                "edge_id": 17720,
+                "target_id": 18401,
+                "route_type": "LOGICAL_DATA_FLOW",
+                "via_sql_id": 18384
+              }
+            ],
+            "sql_node_id": 18384,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56247,
+                "predicates": [
+                  {
+                    "op": "le",
+                    "value": 10000,
+                    "column": "price"
+                  },
+                  {
+                    "op": "ge",
+                    "value": 64,
+                    "column": "memory"
+                  }
+                ],
+                "empty_results_retained": true
+              }
+            ]
+          },
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18402,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18402
+              }
+            ],
+            "sql_node_id": 18402,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56261,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56261
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [
+            {
+              "route": {
+                "edge_id": 17714,
+                "target_id": 18395,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18384,
+                "data_node_id": 18387,
+                "producer_sql_id": null
+              },
+              "gate_state": "OPEN_UNKNOWN",
+              "rule_results": [
+                {
+                  "result": "UNKNOWN",
+                  "svn_id": 2
+                }
+              ],
+              "required_svn_ids": [
+                2
+              ]
+            },
+            {
+              "route": {
+                "edge_id": 17714,
+                "target_id": 18395,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18384,
+                "data_node_id": 18388,
+                "producer_sql_id": null
+              },
+              "gate_state": "OPEN_UNKNOWN",
+              "rule_results": [
+                {
+                  "result": "UNKNOWN",
+                  "svn_id": 1
+                }
+              ],
+              "required_svn_ids": [
+                1
+              ]
+            },
+            {
+              "route": {
+                "edge_id": 17720,
+                "target_id": 18401,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 18384,
+                "data_node_id": 18389,
+                "producer_sql_id": null
+              },
+              "gate_state": "OPEN_UNKNOWN",
+              "rule_results": [
+                {
+                  "result": "UNKNOWN",
+                  "svn_id": 3
+                }
+              ],
+              "required_svn_ids": [
+                3
+              ]
+            }
+          ],
+          "affected_svn_ids": [
+            1,
+            2,
+            3
+          ],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [
+            18395,
+            18401
+          ],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": []
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "MISSING",
+            "table_id": 56247,
+            "read_sql_ids": [
+              18384
+            ],
+            "data_node_ids": [
+              18385,
+              18386,
+              18387,
+              18388,
+              18389
+            ],
+            "token_changed": true,
+            "current_version_ref": null,
+            "historical_version_ref": "56247:105171:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [
+          1,
+          2,
+          3
+        ],
+        "semantic_results": [
+          {
+            "reason": "current_binding_unverifiable",
+            "result": "UNKNOWN",
+            "svn_id": 1,
+            "rule_id": "S1",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "null_input",
+            "binding_observations": [
+              {
+                "name": "price",
+                "reason": "current_row_missing",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "MISSING",
+                "table_id": 56247,
+                "column_id": "price",
+                "data_node_id": 18388,
+                "current_value": null,
+                "current_version_ref": null,
+                "historical_version_ref": "56247:105171:(0,1)"
+              }
+            ]
+          },
+          {
+            "reason": "current_binding_unverifiable",
+            "result": "UNKNOWN",
+            "svn_id": 2,
+            "rule_id": "S2",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "null_input",
+            "binding_observations": [
+              {
+                "name": "memory",
+                "reason": "current_row_missing",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "MISSING",
+                "table_id": 56247,
+                "column_id": "memory",
+                "data_node_id": 18387,
+                "current_value": null,
+                "current_version_ref": null,
+                "historical_version_ref": "56247:105171:(0,1)"
+              }
+            ]
+          },
+          {
+            "reason": "current_binding_unverifiable",
+            "result": "UNKNOWN",
+            "svn_id": 3,
+            "rule_id": "S3",
+            "input_source": "current_database_snapshot",
+            "evaluator_reason": "null_input",
+            "binding_observations": [
+              {
+                "name": "weight",
+                "reason": "current_row_missing",
+                "row_id": {
+                  "id": "A"
+                },
+                "status": "MISSING",
+                "table_id": 56247,
+                "column_id": "weight",
+                "data_node_id": 18389,
+                "current_value": null,
+                "current_version_ref": null,
+                "historical_version_ref": "56247:105171:(0,1)"
+              },
+              {
+                "name": "capacity",
+                "reason": "comparable",
+                "row_id": {
+                  "id": "X"
+                },
+                "status": "PRESENT",
+                "table_id": 56254,
+                "column_id": "max_weight",
+                "data_node_id": 18398,
+                "current_value": 30,
+                "current_version_ref": "56254:105172:(0,1)",
+                "historical_version_ref": "56254:105172:(0,1)"
+              }
+            ]
+          }
+        ],
+        "write_obligations": [
+          {
+            "sql_id": 18402,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18403,
+              18404,
+              18405
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56261,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56261
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [],
+        "execution_dependencies": [
+          {
+            "dst": 18396,
+            "src": 18395,
+            "type": "CONTROL",
+            "edge_id": 17715
+          },
+          {
+            "dst": 18401,
+            "src": 18395,
+            "type": "OUTPUT",
+            "edge_id": 17721
+          },
+          {
+            "dst": 18402,
+            "src": 18395,
+            "type": "OUTPUT",
+            "edge_id": 17723
+          },
+          {
+            "dst": 18402,
+            "src": 18401,
+            "type": "OUTPUT",
+            "edge_id": 17724
+          },
+          {
+            "dst": 18402,
+            "src": 18401,
+            "type": "CONTROL",
+            "edge_id": 17725
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [
+          {
+            "own": false,
+            "in_ers": false,
+            "reason": "current_row_missing",
+            "row_id": {
+              "id": "A"
+            },
+            "status": "MISSING",
+            "anomaly": false,
+            "changed": false,
+            "table_id": 56247,
+            "type_oid": 25,
+            "column_id": "brand",
+            "data_node_id": 18385,
+            "read_sql_ids": [
+              18384
+            ],
+            "unverifiable": true,
+            "current_value": null,
+            "producer_sql_id": null,
+            "version_changed": true,
+            "historical_value": "BrandA",
+            "current_version_ref": null,
+            "historical_version_ref": "56247:105171:(0,1)"
+          },
+          {
+            "own": false,
+            "in_ers": false,
+            "reason": "current_row_missing",
+            "row_id": {
+              "id": "A"
+            },
+            "status": "MISSING",
+            "anomaly": false,
+            "changed": false,
+            "table_id": 56247,
+            "type_oid": 25,
+            "column_id": "id",
+            "data_node_id": 18386,
+            "read_sql_ids": [
+              18384
+            ],
+            "unverifiable": true,
+            "current_value": null,
+            "producer_sql_id": null,
+            "version_changed": true,
+            "historical_value": "A",
+            "current_version_ref": null,
+            "historical_version_ref": "56247:105171:(0,1)"
+          },
+          {
+            "own": false,
+            "in_ers": true,
+            "reason": "current_row_missing",
+            "row_id": {
+              "id": "A"
+            },
+            "status": "MISSING",
+            "anomaly": false,
+            "changed": false,
+            "table_id": 56247,
+            "type_oid": 23,
+            "column_id": "memory",
+            "data_node_id": 18387,
+            "read_sql_ids": [
+              18384
+            ],
+            "unverifiable": true,
+            "current_value": null,
+            "producer_sql_id": null,
+            "version_changed": true,
+            "historical_value": 128,
+            "current_version_ref": null,
+            "historical_version_ref": "56247:105171:(0,1)"
+          },
+          {
+            "own": false,
+            "in_ers": true,
+            "reason": "current_row_missing",
+            "row_id": {
+              "id": "A"
+            },
+            "status": "MISSING",
+            "anomaly": false,
+            "changed": false,
+            "table_id": 56247,
+            "type_oid": 23,
+            "column_id": "price",
+            "data_node_id": 18388,
+            "read_sql_ids": [
+              18384
+            ],
+            "unverifiable": true,
+            "current_value": null,
+            "producer_sql_id": null,
+            "version_changed": true,
+            "historical_value": 8000,
+            "current_version_ref": null,
+            "historical_version_ref": "56247:105171:(0,1)"
+          },
+          {
+            "own": false,
+            "in_ers": true,
+            "reason": "current_row_missing",
+            "row_id": {
+              "id": "A"
+            },
+            "status": "MISSING",
+            "anomaly": false,
+            "changed": false,
+            "table_id": 56247,
+            "type_oid": 23,
+            "column_id": "weight",
+            "data_node_id": 18389,
+            "read_sql_ids": [
+              18384
+            ],
+            "unverifiable": true,
+            "current_value": null,
+            "producer_sql_id": null,
+            "version_changed": true,
+            "historical_value": 15,
+            "current_version_ref": null,
+            "historical_version_ref": "56247:105171:(0,1)"
+          }
+        ],
+        "unverifiable_data_node_ids": [
+          18385,
+          18386,
+          18387,
+          18388,
+          18389
+        ],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [],
+        "effective_unverifiable_data_node_ids": [
+          18387,
+          18388,
+          18389
+        ]
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    },
+    {
+      "scenario": "same value update",
+      "external_changes": [
+        [
+          "servers",
+          "price=price",
+          "id='A'"
+        ]
+      ],
+      "report": {
+        "graph": "order_35423e9b7ef0464ca4ff9fb43480210d",
+        "stats": {
+          "true_count": 0,
+          "false_count": 0,
+          "changed_count": 0,
+          "unknown_count": 0,
+          "current_row_count": 5,
+          "gate_state_counts": {},
+          "affected_svn_count": 0,
+          "direct_route_count": 0,
+          "ers_physical_count": 7,
+          "unverifiable_count": 0,
+          "evaluated_svn_count": 0,
+          "guarded_route_count": 0,
+          "observed_table_count": 3,
+          "pruned_changed_count": 0,
+          "version_change_count": 1,
+          "write_obligation_count": 3,
+          "effective_changed_count": 0,
+          "not_evaluated_svn_count": 3,
+          "effective_own_read_count": 0,
+          "own_read_data_node_count": 0,
+          "unresolved_logical_count": 2,
+          "effective_unverifiable_count": 0,
+          "historical_row_version_count": 4,
+          "external_read_data_node_count": 14,
+          "original_read_data_node_count": 14,
+          "logical_membership_change_count": 0,
+          "external_historical_row_version_count": 4
+        },
+        "snapshot": "105285:105285:",
+        "timings_ms": {
+          "frame_ms": 4.325996,
+          "gating_ms": 1.121003,
+          "native_stages_ms": 10.461829,
+          "reverse_lookup_ms": 0.286585,
+          "physical_compare_ms": 1.392373,
+          "logical_membership_ms": 2.743222,
+          "semantic_evaluation_ms": 0.000575,
+          "ers_filter_and_version_group_ms": 0.591063
+        },
+        "trigger_ids": [],
+        "input_source": "current_database_snapshot",
+        "snapshot_note": "caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence",
+        "validation_id": "d1dd0404-67ea-4137-a046-b4099c7e2391",
+        "logical_checks": [
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18406,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56269,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "controlled_query_matching_primary_keys_only",
+            "sql_id": 18418,
+            "status": "MEMBERSHIP_UNCHANGED",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56276,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 2,
+            "historical_matching_key_count": 2
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18424,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 56283,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 0,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          },
+          {
+            "reason": "actual_G0_insert_is_not_a_private_write_set",
+            "sql_id": 18424,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "added_keys": [],
+            "dependency": {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 56283
+            },
+            "removed_keys": [],
+            "logical_dependency_index": 1,
+            "current_matching_key_count": 0,
+            "historical_matching_key_count": 0
+          }
+        ],
+        "logical_routes": [
+          {
+            "routes": [
+              {
+                "edge_id": null,
+                "target_id": 18424,
+                "route_type": "LOGICAL_READ_SQL",
+                "via_sql_id": 18424
+              }
+            ],
+            "sql_node_id": 18424,
+            "dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56283,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56283
+              }
+            ]
+          }
+        ],
+        "snapshot_scope": "repeatable_read_transaction",
+        "physical_routes": {
+          "input_source": "native_results_this_validation",
+          "direct_routes": [],
+          "guarded_routes": [],
+          "affected_svn_ids": [],
+          "pending_target_ids": [],
+          "unblocked_target_ids": [],
+          "authoritative_for_commit": false,
+          "blocked_physical_target_ids": []
+        },
+        "version_changes": [
+          {
+            "row_id": {
+              "id": "A"
+            },
+            "status": "VERSION_CHANGED",
+            "table_id": 56269,
+            "read_sql_ids": [
+              18406
+            ],
+            "data_node_ids": [
+              18407,
+              18408,
+              18409,
+              18410,
+              18411
+            ],
+            "token_changed": true,
+            "current_version_ref": "56269:105284:(0,3)",
+            "historical_version_ref": "56269:105243:(0,1)"
+          }
+        ],
+        "affected_svn_ids": [],
+        "semantic_results": [],
+        "write_obligations": [
+          {
+            "sql_id": 18424,
+            "status": "UNRESOLVED_WRITE_DEPENDENCY",
+            "write_set_ref": [
+              18425,
+              18426,
+              18427
+            ],
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 56283,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 56283
+              }
+            ]
+          }
+        ],
+        "own_read_obligations": [],
+        "changed_data_node_ids": [],
+        "execution_dependencies": [
+          {
+            "dst": 18418,
+            "src": 18417,
+            "type": "CONTROL",
+            "edge_id": 17740
+          },
+          {
+            "dst": 18423,
+            "src": 18417,
+            "type": "OUTPUT",
+            "edge_id": 17746
+          },
+          {
+            "dst": 18424,
+            "src": 18417,
+            "type": "OUTPUT",
+            "edge_id": 17748
+          },
+          {
+            "dst": 18424,
+            "src": 18423,
+            "type": "OUTPUT",
+            "edge_id": 17749
+          },
+          {
+            "dst": 18424,
+            "src": 18423,
+            "type": "CONTROL",
+            "edge_id": 17750
+          }
+        ],
+        "authoritative_for_commit": false,
+        "unverifiable_observations": [],
+        "unverifiable_data_node_ids": [],
+        "pruned_changed_data_node_ids": [],
+        "effective_changed_data_node_ids": [],
+        "effective_unverifiable_data_node_ids": []
+      },
+      "historical_graphs_unchanged": true,
+      "validation_business_data_unchanged": true
+    }
+  ]
+}

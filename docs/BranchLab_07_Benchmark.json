@@ -1,0 +1,1671 @@
+{
+  "environment": {
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "postgresql": "PostgreSQL 16.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit",
+    "extension": "1.5"
+  },
+  "cases": [
+    {
+      "N": 100,
+      "K": 2,
+      "svn_count": 0,
+      "bindings_per_svn": 1,
+      "retained_row_fraction": 1.0,
+      "change": "none",
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          46.40142
+        ],
+        "note": "single setup observation"
+      },
+      "g1_c1": {
+        "repetitions": 1,
+        "samples_ms": [
+          31.219335
+        ],
+        "note": "single setup observation"
+      },
+      "svn_compile_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          4.850108
+        ],
+        "note": "single setup observation"
+      },
+      "g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          4.673633
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          0.371771
+        ],
+        "note": "single setup observation"
+      },
+      "validation": {
+        "repetitions": 5,
+        "median_ms": 14.367082,
+        "p95_ms": 16.112663,
+        "samples_ms": [
+          14.367082,
+          14.237057,
+          16.112663,
+          13.443987,
+          15.115103
+        ]
+      },
+      "native_stages": {
+        "frame_ms": {
+          "repetitions": 5,
+          "median_ms": 2.14064,
+          "p95_ms": 2.173222,
+          "samples_ms": [
+            2.124599,
+            2.14064,
+            2.173222,
+            2.084949,
+            2.142251
+          ]
+        },
+        "gating_ms": {
+          "repetitions": 5,
+          "median_ms": 1.200972,
+          "p95_ms": 1.896115,
+          "samples_ms": [
+            1.019192,
+            1.204157,
+            1.896115,
+            1.200972,
+            1.025138
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 13.162901,
+          "p95_ms": 14.556876,
+          "samples_ms": [
+            13.162901,
+            13.017311,
+            14.556876,
+            12.388871,
+            13.730096
+          ]
+        },
+        "reverse_lookup_ms": {
+          "repetitions": 5,
+          "median_ms": 0.321085,
+          "p95_ms": 0.388623,
+          "samples_ms": [
+            0.306208,
+            0.388623,
+            0.299393,
+            0.321085,
+            0.326509
+          ]
+        },
+        "physical_compare_ms": {
+          "repetitions": 5,
+          "median_ms": 4.85496,
+          "p95_ms": 5.118761,
+          "samples_ms": [
+            5.118761,
+            4.613541,
+            4.85496,
+            4.597212,
+            4.924313
+          ]
+        },
+        "logical_membership_ms": {
+          "repetitions": 5,
+          "median_ms": 2.983211,
+          "p95_ms": 3.781609,
+          "samples_ms": [
+            2.983211,
+            2.978405,
+            3.781609,
+            2.508995,
+            3.706631
+          ]
+        },
+        "semantic_evaluation_ms": {
+          "repetitions": 5,
+          "median_ms": 0.000634,
+          "p95_ms": 0.000655,
+          "samples_ms": [
+            0.00059,
+            0.000649,
+            0.000576,
+            0.000634,
+            0.000655
+          ]
+        },
+        "ers_filter_and_version_group_ms": {
+          "repetitions": 5,
+          "median_ms": 1.609963,
+          "p95_ms": 1.690968,
+          "samples_ms": [
+            1.609963,
+            1.690968,
+            1.550623,
+            1.674583,
+            1.604019
+          ]
+        }
+      },
+      "stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 0,
+        "unknown_count": 0,
+        "current_row_count": 20,
+        "gate_state_counts": {},
+        "affected_svn_count": 0,
+        "direct_route_count": 0,
+        "ers_physical_count": 60,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 0,
+        "guarded_route_count": 0,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 0,
+        "write_obligation_count": 0,
+        "effective_changed_count": 0,
+        "not_evaluated_svn_count": 0,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 20,
+        "external_read_data_node_count": 100,
+        "original_read_data_node_count": 100,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 20
+      }
+    },
+    {
+      "N": 100,
+      "K": 2,
+      "svn_count": 8,
+      "bindings_per_svn": 1,
+      "retained_row_fraction": 0.75,
+      "change": "pruned",
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          45.359348
+        ],
+        "note": "single setup observation"
+      },
+      "g1_c1": {
+        "repetitions": 1,
+        "samples_ms": [
+          34.617315
+        ],
+        "note": "single setup observation"
+      },
+      "svn_compile_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          46.472015
+        ],
+        "note": "single setup observation"
+      },
+      "g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          6.157075
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.927236
+        ],
+        "note": "single setup observation"
+      },
+      "validation": {
+        "repetitions": 5,
+        "median_ms": 15.050525,
+        "p95_ms": 16.758429,
+        "samples_ms": [
+          14.951307,
+          16.758429,
+          15.140908,
+          15.050525,
+          14.43776
+        ]
+      },
+      "native_stages": {
+        "frame_ms": {
+          "repetitions": 5,
+          "median_ms": 2.54171,
+          "p95_ms": 2.797417,
+          "samples_ms": [
+            2.492152,
+            2.797417,
+            2.622799,
+            2.54171,
+            2.357303
+          ]
+        },
+        "gating_ms": {
+          "repetitions": 5,
+          "median_ms": 1.092614,
+          "p95_ms": 1.144413,
+          "samples_ms": [
+            1.144413,
+            1.05486,
+            1.078934,
+            1.092614,
+            1.107549
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 13.629574,
+          "p95_ms": 15.408567,
+          "samples_ms": [
+            13.529326,
+            15.408567,
+            13.853178,
+            13.629574,
+            13.273784
+          ]
+        },
+        "reverse_lookup_ms": {
+          "repetitions": 5,
+          "median_ms": 0.34429,
+          "p95_ms": 0.364864,
+          "samples_ms": [
+            0.331614,
+            0.364864,
+            0.34429,
+            0.35879,
+            0.321331
+          ]
+        },
+        "physical_compare_ms": {
+          "repetitions": 5,
+          "median_ms": 5.248697,
+          "p95_ms": 6.562756,
+          "samples_ms": [
+            5.248697,
+            6.562756,
+            5.195505,
+            5.21046,
+            5.272944
+          ]
+        },
+        "logical_membership_ms": {
+          "repetitions": 5,
+          "median_ms": 2.590727,
+          "p95_ms": 2.914679,
+          "samples_ms": [
+            2.65907,
+            2.914679,
+            2.58326,
+            2.590727,
+            2.563185
+          ]
+        },
+        "semantic_evaluation_ms": {
+          "repetitions": 5,
+          "median_ms": 0.000626,
+          "p95_ms": 0.000725,
+          "samples_ms": [
+            0.000626,
+            0.000624,
+            0.000725,
+            0.000647,
+            0.000605
+          ]
+        },
+        "ers_filter_and_version_group_ms": {
+          "repetitions": 5,
+          "median_ms": 1.712753,
+          "p95_ms": 2.027336,
+          "samples_ms": [
+            1.65228,
+            1.712753,
+            2.027336,
+            1.834244,
+            1.650402
+          ]
+        }
+      },
+      "stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 2,
+        "unknown_count": 0,
+        "current_row_count": 20,
+        "gate_state_counts": {},
+        "affected_svn_count": 0,
+        "direct_route_count": 0,
+        "ers_physical_count": 45,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 0,
+        "guarded_route_count": 0,
+        "observed_table_count": 1,
+        "pruned_changed_count": 2,
+        "version_change_count": 2,
+        "write_obligation_count": 0,
+        "effective_changed_count": 0,
+        "not_evaluated_svn_count": 8,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 20,
+        "external_read_data_node_count": 100,
+        "original_read_data_node_count": 100,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 20
+      }
+    },
+    {
+      "N": 100,
+      "K": 2,
+      "svn_count": 8,
+      "bindings_per_svn": 1,
+      "retained_row_fraction": 0.75,
+      "change": "one_core",
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          41.305572
+        ],
+        "note": "single setup observation"
+      },
+      "g1_c1": {
+        "repetitions": 1,
+        "samples_ms": [
+          33.593927
+        ],
+        "note": "single setup observation"
+      },
+      "svn_compile_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          48.3088
+        ],
+        "note": "single setup observation"
+      },
+      "g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          6.411395
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.617251
+        ],
+        "note": "single setup observation"
+      },
+      "validation": {
+        "repetitions": 5,
+        "median_ms": 14.440015,
+        "p95_ms": 16.642488,
+        "samples_ms": [
+          14.440015,
+          14.40739,
+          14.898042,
+          14.259612,
+          16.642488
+        ]
+      },
+      "native_stages": {
+        "frame_ms": {
+          "repetitions": 5,
+          "median_ms": 2.445621,
+          "p95_ms": 3.322207,
+          "samples_ms": [
+            2.145093,
+            2.445621,
+            2.497928,
+            2.145989,
+            3.322207
+          ]
+        },
+        "gating_ms": {
+          "repetitions": 5,
+          "median_ms": 1.244777,
+          "p95_ms": 1.449607,
+          "samples_ms": [
+            1.449607,
+            1.213405,
+            1.228546,
+            1.250176,
+            1.244777
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 12.928352,
+          "p95_ms": 14.770489,
+          "samples_ms": [
+            12.928352,
+            12.854659,
+            13.549731,
+            12.904076,
+            14.770489
+          ]
+        },
+        "reverse_lookup_ms": {
+          "repetitions": 5,
+          "median_ms": 0.402586,
+          "p95_ms": 0.444809,
+          "samples_ms": [
+            0.370542,
+            0.360129,
+            0.444809,
+            0.417241,
+            0.402586
+          ]
+        },
+        "physical_compare_ms": {
+          "repetitions": 5,
+          "median_ms": 4.556259,
+          "p95_ms": 5.35697,
+          "samples_ms": [
+            4.510711,
+            4.372914,
+            4.614255,
+            4.556259,
+            5.35697
+          ]
+        },
+        "logical_membership_ms": {
+          "repetitions": 5,
+          "median_ms": 2.676234,
+          "p95_ms": 2.848458,
+          "samples_ms": [
+            2.676234,
+            2.661176,
+            2.848458,
+            2.7631,
+            2.582441
+          ]
+        },
+        "semantic_evaluation_ms": {
+          "repetitions": 5,
+          "median_ms": 0.123454,
+          "p95_ms": 0.170635,
+          "samples_ms": [
+            0.123454,
+            0.170635,
+            0.122035,
+            0.137994,
+            0.118995
+          ]
+        },
+        "ers_filter_and_version_group_ms": {
+          "repetitions": 5,
+          "median_ms": 1.652276,
+          "p95_ms": 1.793276,
+          "samples_ms": [
+            1.652276,
+            1.630118,
+            1.793276,
+            1.632929,
+            1.742133
+          ]
+        }
+      },
+      "stats": {
+        "true_count": 2,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 20,
+        "gate_state_counts": {
+          "BLOCKED": 2
+        },
+        "affected_svn_count": 2,
+        "direct_route_count": 0,
+        "ers_physical_count": 45,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 2,
+        "guarded_route_count": 2,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 6,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 20,
+        "external_read_data_node_count": 100,
+        "original_read_data_node_count": 100,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 20
+      }
+    },
+    {
+      "N": 100,
+      "K": 2,
+      "svn_count": 8,
+      "bindings_per_svn": 2,
+      "retained_row_fraction": 0.75,
+      "change": "two_inputs",
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          42.028705
+        ],
+        "note": "single setup observation"
+      },
+      "g1_c1": {
+        "repetitions": 1,
+        "samples_ms": [
+          34.421357
+        ],
+        "note": "single setup observation"
+      },
+      "svn_compile_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          94.553109
+        ],
+        "note": "single setup observation"
+      },
+      "g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          6.995436
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.578831
+        ],
+        "note": "single setup observation"
+      },
+      "validation": {
+        "repetitions": 5,
+        "median_ms": 14.356058,
+        "p95_ms": 14.617303,
+        "samples_ms": [
+          14.356058,
+          14.617303,
+          14.202873,
+          14.484546,
+          13.840498
+        ]
+      },
+      "native_stages": {
+        "frame_ms": {
+          "repetitions": 5,
+          "median_ms": 2.220628,
+          "p95_ms": 2.297194,
+          "samples_ms": [
+            2.220628,
+            2.287435,
+            2.178629,
+            2.297194,
+            2.194503
+          ]
+        },
+        "gating_ms": {
+          "repetitions": 5,
+          "median_ms": 1.32225,
+          "p95_ms": 1.621319,
+          "samples_ms": [
+            1.33773,
+            1.621319,
+            1.296327,
+            1.32225,
+            1.267476
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 12.929602,
+          "p95_ms": 13.22736,
+          "samples_ms": [
+            12.929602,
+            13.22736,
+            12.828568,
+            13.071157,
+            12.580948
+          ]
+        },
+        "reverse_lookup_ms": {
+          "repetitions": 5,
+          "median_ms": 0.390483,
+          "p95_ms": 0.396307,
+          "samples_ms": [
+            0.396307,
+            0.37473,
+            0.390483,
+            0.391989,
+            0.373836
+          ]
+        },
+        "physical_compare_ms": {
+          "repetitions": 5,
+          "median_ms": 4.345356,
+          "p95_ms": 4.520926,
+          "samples_ms": [
+            4.520926,
+            4.34489,
+            4.345356,
+            4.36708,
+            4.308131
+          ]
+        },
+        "logical_membership_ms": {
+          "repetitions": 5,
+          "median_ms": 2.777182,
+          "p95_ms": 2.8382,
+          "samples_ms": [
+            2.615802,
+            2.777182,
+            2.8382,
+            2.822527,
+            2.637964
+          ]
+        },
+        "semantic_evaluation_ms": {
+          "repetitions": 5,
+          "median_ms": 0.15812,
+          "p95_ms": 0.181096,
+          "samples_ms": [
+            0.154079,
+            0.181096,
+            0.1591,
+            0.14885,
+            0.15812
+          ]
+        },
+        "ers_filter_and_version_group_ms": {
+          "repetitions": 5,
+          "median_ms": 1.640405,
+          "p95_ms": 1.720847,
+          "samples_ms": [
+            1.683636,
+            1.64025,
+            1.620029,
+            1.720847,
+            1.640405
+          ]
+        }
+      },
+      "stats": {
+        "true_count": 2,
+        "false_count": 0,
+        "changed_count": 2,
+        "unknown_count": 0,
+        "current_row_count": 20,
+        "gate_state_counts": {
+          "BLOCKED": 4
+        },
+        "affected_svn_count": 2,
+        "direct_route_count": 0,
+        "ers_physical_count": 45,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 2,
+        "guarded_route_count": 4,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 2,
+        "not_evaluated_svn_count": 6,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 20,
+        "external_read_data_node_count": 100,
+        "original_read_data_node_count": 100,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 20
+      }
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "svn_count": 32,
+      "bindings_per_svn": 2,
+      "retained_row_fraction": 0.25,
+      "change": "none",
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          262.500269
+        ],
+        "note": "single setup observation"
+      },
+      "g1_c1": {
+        "repetitions": 1,
+        "samples_ms": [
+          335.583939
+        ],
+        "note": "single setup observation"
+      },
+      "svn_compile_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          1896.206918
+        ],
+        "note": "single setup observation"
+      },
+      "g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          21.682194
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          0.294445
+        ],
+        "note": "single setup observation"
+      },
+      "validation": {
+        "repetitions": 5,
+        "median_ms": 75.842678,
+        "p95_ms": 76.80067,
+        "samples_ms": [
+          75.842678,
+          74.989967,
+          76.038455,
+          75.818111,
+          76.80067
+        ]
+      },
+      "native_stages": {
+        "frame_ms": {
+          "repetitions": 5,
+          "median_ms": 3.750535,
+          "p95_ms": 3.843477,
+          "samples_ms": [
+            3.843477,
+            3.630807,
+            3.615569,
+            3.794792,
+            3.750535
+          ]
+        },
+        "gating_ms": {
+          "repetitions": 5,
+          "median_ms": 12.447103,
+          "p95_ms": 12.693369,
+          "samples_ms": [
+            12.693369,
+            12.246779,
+            12.318636,
+            12.520749,
+            12.447103
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 73.903108,
+          "p95_ms": 74.656601,
+          "samples_ms": [
+            73.84804,
+            73.073647,
+            74.107652,
+            73.903108,
+            74.656601
+          ]
+        },
+        "reverse_lookup_ms": {
+          "repetitions": 5,
+          "median_ms": 0.656118,
+          "p95_ms": 0.688577,
+          "samples_ms": [
+            0.676306,
+            0.656118,
+            0.688577,
+            0.633718,
+            0.643346
+          ]
+        },
+        "physical_compare_ms": {
+          "repetitions": 5,
+          "median_ms": 35.546752,
+          "p95_ms": 36.253098,
+          "samples_ms": [
+            35.249779,
+            35.546752,
+            35.760888,
+            35.282096,
+            36.253098
+          ]
+        },
+        "logical_membership_ms": {
+          "repetitions": 5,
+          "median_ms": 7.611867,
+          "p95_ms": 8.102869,
+          "samples_ms": [
+            7.472455,
+            7.635523,
+            8.102869,
+            7.520889,
+            7.611867
+          ]
+        },
+        "semantic_evaluation_ms": {
+          "repetitions": 5,
+          "median_ms": 0.004067,
+          "p95_ms": 0.005323,
+          "samples_ms": [
+            0.004481,
+            0.003571,
+            0.005323,
+            0.004067,
+            0.00402
+          ]
+        },
+        "ers_filter_and_version_group_ms": {
+          "repetitions": 5,
+          "median_ms": 13.907588,
+          "p95_ms": 14.146128,
+          "samples_ms": [
+            13.907588,
+            13.35359,
+            13.615144,
+            14.146128,
+            13.945943
+          ]
+        }
+      },
+      "stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 0,
+        "unknown_count": 0,
+        "current_row_count": 200,
+        "gate_state_counts": {},
+        "affected_svn_count": 0,
+        "direct_route_count": 0,
+        "ers_physical_count": 150,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 0,
+        "guarded_route_count": 0,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 0,
+        "write_obligation_count": 0,
+        "effective_changed_count": 0,
+        "not_evaluated_svn_count": 32,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 200,
+        "external_read_data_node_count": 1000,
+        "original_read_data_node_count": 1000,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 200
+      }
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "svn_count": 32,
+      "bindings_per_svn": 2,
+      "retained_row_fraction": 0.75,
+      "change": "one_core",
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          242.840802
+        ],
+        "note": "single setup observation"
+      },
+      "g1_c1": {
+        "repetitions": 1,
+        "samples_ms": [
+          225.568833
+        ],
+        "note": "single setup observation"
+      },
+      "svn_compile_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          1923.073495
+        ],
+        "note": "single setup observation"
+      },
+      "g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          22.495033
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.41811
+        ],
+        "note": "single setup observation"
+      },
+      "validation": {
+        "repetitions": 5,
+        "median_ms": 82.004682,
+        "p95_ms": 83.45106,
+        "samples_ms": [
+          83.45106,
+          81.87079,
+          83.214473,
+          80.7968,
+          82.004682
+        ]
+      },
+      "native_stages": {
+        "frame_ms": {
+          "repetitions": 5,
+          "median_ms": 4.210674,
+          "p95_ms": 4.316419,
+          "samples_ms": [
+            4.293636,
+            4.124547,
+            4.008337,
+            4.210674,
+            4.316419
+          ]
+        },
+        "gating_ms": {
+          "repetitions": 5,
+          "median_ms": 13.228851,
+          "p95_ms": 13.336145,
+          "samples_ms": [
+            13.334084,
+            13.101334,
+            13.228851,
+            12.838195,
+            13.336145
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 79.582034,
+          "p95_ms": 81.110565,
+          "samples_ms": [
+            81.110565,
+            79.582034,
+            80.858855,
+            78.485609,
+            79.561806
+          ]
+        },
+        "reverse_lookup_ms": {
+          "repetitions": 5,
+          "median_ms": 0.835816,
+          "p95_ms": 1.139453,
+          "samples_ms": [
+            1.139453,
+            0.821076,
+            0.905251,
+            0.807707,
+            0.835816
+          ]
+        },
+        "physical_compare_ms": {
+          "repetitions": 5,
+          "median_ms": 38.180167,
+          "p95_ms": 39.754871,
+          "samples_ms": [
+            37.360839,
+            38.180167,
+            39.754871,
+            38.360657,
+            38.045195
+          ]
+        },
+        "logical_membership_ms": {
+          "repetitions": 5,
+          "median_ms": 7.852481,
+          "p95_ms": 8.144746,
+          "samples_ms": [
+            7.560768,
+            7.943228,
+            8.144746,
+            7.54582,
+            7.852481
+          ]
+        },
+        "semantic_evaluation_ms": {
+          "repetitions": 5,
+          "median_ms": 0.897274,
+          "p95_ms": 0.973942,
+          "samples_ms": [
+            0.880506,
+            0.903502,
+            0.896545,
+            0.897274,
+            0.973942
+          ]
+        },
+        "ers_filter_and_version_group_ms": {
+          "repetitions": 5,
+          "median_ms": 14.201031,
+          "p95_ms": 16.540453,
+          "samples_ms": [
+            16.540453,
+            14.506987,
+            13.919511,
+            13.824552,
+            14.201031
+          ]
+        }
+      },
+      "stats": {
+        "true_count": 10,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 200,
+        "gate_state_counts": {
+          "BLOCKED": 10
+        },
+        "affected_svn_count": 10,
+        "direct_route_count": 0,
+        "ers_physical_count": 450,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 10,
+        "guarded_route_count": 10,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 22,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 200,
+        "external_read_data_node_count": 1000,
+        "original_read_data_node_count": 1000,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 200
+      }
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "svn_count": 32,
+      "bindings_per_svn": 2,
+      "retained_row_fraction": 0.25,
+      "change": "many_core",
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          247.57704
+        ],
+        "note": "single setup observation"
+      },
+      "g1_c1": {
+        "repetitions": 1,
+        "samples_ms": [
+          320.719952
+        ],
+        "note": "single setup observation"
+      },
+      "svn_compile_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          1938.541658
+        ],
+        "note": "single setup observation"
+      },
+      "g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          24.328038
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          3.12726
+        ],
+        "note": "single setup observation"
+      },
+      "validation": {
+        "repetitions": 5,
+        "median_ms": 95.349165,
+        "p95_ms": 96.032748,
+        "samples_ms": [
+          95.349165,
+          95.859495,
+          94.946483,
+          94.377004,
+          96.032748
+        ]
+      },
+      "native_stages": {
+        "frame_ms": {
+          "repetitions": 5,
+          "median_ms": 4.160506,
+          "p95_ms": 4.411069,
+          "samples_ms": [
+            4.160506,
+            4.244845,
+            4.071398,
+            4.411069,
+            3.853504
+          ]
+        },
+        "gating_ms": {
+          "repetitions": 5,
+          "median_ms": 18.434211,
+          "p95_ms": 19.499321,
+          "samples_ms": [
+            17.957005,
+            18.912718,
+            19.499321,
+            18.39487,
+            18.434211
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 87.515946,
+          "p95_ms": 88.952503,
+          "samples_ms": [
+            85.886555,
+            87.515946,
+            87.592401,
+            87.055599,
+            88.952503
+          ]
+        },
+        "reverse_lookup_ms": {
+          "repetitions": 5,
+          "median_ms": 1.360666,
+          "p95_ms": 1.432194,
+          "samples_ms": [
+            1.391957,
+            1.331896,
+            1.351107,
+            1.360666,
+            1.432194
+          ]
+        },
+        "physical_compare_ms": {
+          "repetitions": 5,
+          "median_ms": 35.993346,
+          "p95_ms": 39.59123,
+          "samples_ms": [
+            35.123207,
+            36.215883,
+            35.993346,
+            35.800096,
+            39.59123
+          ]
+        },
+        "logical_membership_ms": {
+          "repetitions": 5,
+          "median_ms": 8.561581,
+          "p95_ms": 9.376736,
+          "samples_ms": [
+            8.561581,
+            8.328737,
+            9.376736,
+            8.738536,
+            8.294378
+          ]
+        },
+        "semantic_evaluation_ms": {
+          "repetitions": 5,
+          "median_ms": 3.07787,
+          "p95_ms": 3.507456,
+          "samples_ms": [
+            3.259782,
+            3.07787,
+            3.507456,
+            3.043403,
+            2.888427
+          ]
+        },
+        "ers_filter_and_version_group_ms": {
+          "repetitions": 5,
+          "median_ms": 15.305843,
+          "p95_ms": 15.431563,
+          "samples_ms": [
+            15.431563,
+            15.403156,
+            13.791749,
+            15.305843,
+            14.457408
+          ]
+        }
+      },
+      "stats": {
+        "true_count": 32,
+        "false_count": 0,
+        "changed_count": 100,
+        "unknown_count": 0,
+        "current_row_count": 200,
+        "gate_state_counts": {
+          "BLOCKED": 32
+        },
+        "affected_svn_count": 32,
+        "direct_route_count": 468,
+        "ers_physical_count": 150,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 32,
+        "guarded_route_count": 32,
+        "observed_table_count": 1,
+        "pruned_changed_count": 50,
+        "version_change_count": 100,
+        "write_obligation_count": 0,
+        "effective_changed_count": 50,
+        "not_evaluated_svn_count": 0,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 200,
+        "external_read_data_node_count": 1000,
+        "original_read_data_node_count": 1000,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 200
+      }
+    },
+    {
+      "N": 1000,
+      "K": 30,
+      "svn_count": 32,
+      "bindings_per_svn": 2,
+      "retained_row_fraction": 0.75,
+      "change": "range_insert",
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          450.061559
+        ],
+        "note": "single setup observation"
+      },
+      "g1_c1": {
+        "repetitions": 1,
+        "samples_ms": [
+          574.677076
+        ],
+        "note": "single setup observation"
+      },
+      "svn_compile_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          4677.956301
+        ],
+        "note": "single setup observation"
+      },
+      "g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          44.375773
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.831666
+        ],
+        "note": "single setup observation"
+      },
+      "validation": {
+        "repetitions": 5,
+        "median_ms": 105.173527,
+        "p95_ms": 108.011149,
+        "samples_ms": [
+          104.181884,
+          104.941343,
+          106.656372,
+          108.011149,
+          105.173527
+        ]
+      },
+      "native_stages": {
+        "frame_ms": {
+          "repetitions": 5,
+          "median_ms": 3.910613,
+          "p95_ms": 5.862317,
+          "samples_ms": [
+            3.619012,
+            3.716054,
+            3.910613,
+            4.206175,
+            5.862317
+          ]
+        },
+        "gating_ms": {
+          "repetitions": 5,
+          "median_ms": 33.431333,
+          "p95_ms": 33.69168,
+          "samples_ms": [
+            33.431333,
+            33.674351,
+            32.490283,
+            33.69168,
+            32.855676
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 103.109188,
+          "p95_ms": 105.914447,
+          "samples_ms": [
+            102.020679,
+            102.701324,
+            104.175956,
+            105.914447,
+            103.109188
+          ]
+        },
+        "reverse_lookup_ms": {
+          "repetitions": 5,
+          "median_ms": 0.538871,
+          "p95_ms": 0.665976,
+          "samples_ms": [
+            0.665976,
+            0.540777,
+            0.509355,
+            0.50779,
+            0.538871
+          ]
+        },
+        "physical_compare_ms": {
+          "repetitions": 5,
+          "median_ms": 42.592234,
+          "p95_ms": 44.322038,
+          "samples_ms": [
+            42.592234,
+            42.250229,
+            44.322038,
+            44.207783,
+            41.539182
+          ]
+        },
+        "logical_membership_ms": {
+          "repetitions": 5,
+          "median_ms": 8.492394,
+          "p95_ms": 8.551324,
+          "samples_ms": [
+            8.160394,
+            8.551324,
+            8.531695,
+            8.492394,
+            8.11764
+          ]
+        },
+        "semantic_evaluation_ms": {
+          "repetitions": 5,
+          "median_ms": 0.00352,
+          "p95_ms": 0.019646,
+          "samples_ms": [
+            0.003671,
+            0.00352,
+            0.003397,
+            0.003341,
+            0.019646
+          ]
+        },
+        "ers_filter_and_version_group_ms": {
+          "repetitions": 5,
+          "median_ms": 14.17488,
+          "p95_ms": 14.803953,
+          "samples_ms": [
+            13.547289,
+            13.964188,
+            14.407986,
+            14.803953,
+            14.17488
+          ]
+        }
+      },
+      "stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 0,
+        "unknown_count": 0,
+        "current_row_count": 201,
+        "gate_state_counts": {},
+        "affected_svn_count": 0,
+        "direct_route_count": 0,
+        "ers_physical_count": 450,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 0,
+        "guarded_route_count": 0,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 0,
+        "write_obligation_count": 0,
+        "effective_changed_count": 0,
+        "not_evaluated_svn_count": 32,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 200,
+        "external_read_data_node_count": 1000,
+        "original_read_data_node_count": 1000,
+        "logical_membership_change_count": 1,
+        "external_historical_row_version_count": 200
+      }
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "svn_count": 32,
+      "bindings_per_svn": 2,
+      "retained_row_fraction": 0.75,
+      "change": "null",
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          280.342599
+        ],
+        "note": "single setup observation"
+      },
+      "g1_c1": {
+        "repetitions": 1,
+        "samples_ms": [
+          351.838377
+        ],
+        "note": "single setup observation"
+      },
+      "svn_compile_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          570.869091
+        ],
+        "note": "single setup observation"
+      },
+      "g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          19.491706
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.634844
+        ],
+        "note": "single setup observation"
+      },
+      "validation": {
+        "repetitions": 5,
+        "median_ms": 78.953637,
+        "p95_ms": 81.903924,
+        "samples_ms": [
+          81.568611,
+          77.196758,
+          81.903924,
+          78.953637,
+          75.934911
+        ]
+      },
+      "native_stages": {
+        "frame_ms": {
+          "repetitions": 5,
+          "median_ms": 4.820586,
+          "p95_ms": 7.526221,
+          "samples_ms": [
+            7.526221,
+            4.786189,
+            6.158228,
+            4.820586,
+            4.523954
+          ]
+        },
+        "gating_ms": {
+          "repetitions": 5,
+          "median_ms": 2.960519,
+          "p95_ms": 3.576849,
+          "samples_ms": [
+            3.330241,
+            3.576849,
+            2.960519,
+            2.83916,
+            2.606014
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 75.984842,
+          "p95_ms": 78.889801,
+          "samples_ms": [
+            78.613228,
+            74.643073,
+            78.889801,
+            75.984842,
+            73.584045
+          ]
+        },
+        "reverse_lookup_ms": {
+          "repetitions": 5,
+          "median_ms": 0.923398,
+          "p95_ms": 1.003571,
+          "samples_ms": [
+            0.949268,
+            0.869382,
+            1.003571,
+            0.923398,
+            0.881958
+          ]
+        },
+        "physical_compare_ms": {
+          "repetitions": 5,
+          "median_ms": 41.450903,
+          "p95_ms": 42.893935,
+          "samples_ms": [
+            41.854844,
+            41.214654,
+            42.893935,
+            41.404829,
+            41.450903
+          ]
+        },
+        "logical_membership_ms": {
+          "repetitions": 5,
+          "median_ms": 8.609114,
+          "p95_ms": 9.145417,
+          "samples_ms": [
+            8.638601,
+            8.260819,
+            9.145417,
+            8.609114,
+            7.869175
+          ]
+        },
+        "semantic_evaluation_ms": {
+          "repetitions": 5,
+          "median_ms": 1.115509,
+          "p95_ms": 1.642924,
+          "samples_ms": [
+            1.169992,
+            1.115509,
+            1.642924,
+            1.073895,
+            1.072336
+          ]
+        },
+        "ers_filter_and_version_group_ms": {
+          "repetitions": 5,
+          "median_ms": 15.143092,
+          "p95_ms": 16.31283,
+          "samples_ms": [
+            15.143092,
+            14.818564,
+            15.084368,
+            16.31283,
+            15.178845
+          ]
+        }
+      },
+      "stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 10,
+        "current_row_count": 200,
+        "gate_state_counts": {
+          "OPEN_UNKNOWN": 10
+        },
+        "affected_svn_count": 10,
+        "direct_route_count": 0,
+        "ers_physical_count": 450,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 10,
+        "guarded_route_count": 10,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 22,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 200,
+        "external_read_data_node_count": 1000,
+        "original_read_data_node_count": 1000,
+        "logical_membership_change_count": 1,
+        "external_historical_row_version_count": 200
+      }
+    }
+  ],
+  "failures": [],
+  "warmup": 1,
+  "notes": [
+    "N is distinct historical cells (five per row); genuine independent external transactions commit once per case.",
+    "Each validation uses a separate fresh read-write RR transaction on the graph owner backend. No TRUE cache.",
+    "Client wall timing includes C call, graph lock/checks, SPI, serialization/transport and JSON decoding; excludes BEGIN/ROLLBACK.",
+    "Native stages measure implementation regions, not pure AST/algorithm instructions. Frame includes permission/schema/lock checks.",
+    "native_stages_ms ends before final report assembly/serialization; client wall includes that cost and dispatcher.",
+    "ERS/filter stage includes grouping version evidence; reverse stage returns all affected bindings; evaluator includes AST reconstruction and frame serialization.",
+    "All source tables scanned once per round. No per-binding source re-read; logic uses the same ephemeral frame.",
+    "Setup and external update have one actual observation, validation one warmup plus five samples and nearest-rank small-sample p95.",
+    "No full-SVN baseline, fair traditional OCC/throughput/model-quality or commit-rate experiment; sizes restricted to 100/1000."
+  ]
+}

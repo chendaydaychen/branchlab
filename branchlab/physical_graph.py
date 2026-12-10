@@ -152,3 +152,10 @@ class PhysicalGraph:
         """Pure supplied-results experiment, without evaluator calls or commit authority."""
         return self.call("resolve_semantic_gates", data_node_ids=list(data_node_ids),
                          validation_results=list(validation_results))
+
+    def validate_conflicts(self):
+        """Caller must commit G2, then explicitly begin a fresh read-write RR transaction.
+
+        This never commits an existing transaction and never authorizes publication.
+        """
+        return self.call("validate_conflicts")

@@ -485,7 +485,7 @@ compile_plan(Jsonb *p,bool install)
 }
 
 static char *
-evaluate_node(Jsonb *p)
+evaluate_node(Jsonb *p,bool current)
 {
     int64 id=integer(get(p,"svn_id",true));
     char *mode=string(get(p,"mode",true));
@@ -566,7 +566,7 @@ evaluate_node(Jsonb *p)
     if (reason) { result.known=false; result.reason=reason; result.boolean=false; }
     else result=evaluate(r->root,frame);
     return psprintf("{\"svn_id\":" INT64_FORMAT ",\"rule_id\":\"%s\",\"input_source\":\"%s\",\"result\":\"%s\",\"reason\":\"%s\"}",
-        id,r->rule_id,mode,!result.known ? "UNKNOWN" : result.boolean ? "TRUE" : "FALSE",
+        id,r->rule_id,current ? "current_database_snapshot" : mode,!result.known ? "UNKNOWN" : result.boolean ? "TRUE" : "FALSE",
         !result.known ? result.reason : result.boolean ? "predicate_true" : "predicate_false");
 }
 
@@ -627,6 +627,13 @@ bl_semantic_operation(const char *op)
 }
 
 char *
+bl_semantic_evaluate_current(Jsonb *p)
+{
+    if (strcmp(string(get(p,"mode",true)),"supplied")) elog(ERROR,"internal current frame required");
+    return evaluate_node(p,true);
+}
+
+char *
 bl_semantic_call(const char *op,Jsonb *p)
 {
     if (strcmp(one("SELECT to_regclass('branchlab_g0.semantic_plans') IS NOT NULL",p),"t"))
@@ -636,7 +643,7 @@ bl_semantic_call(const char *op,Jsonb *p)
         elog(ERROR,"semantic nodes require frozen G1");
     if (!strcmp(op,"get_semantic_context")) return context(p);
     if (!strcmp(op,"compile_semantic_plan") || !strcmp(op,"install_semantic_nodes")) return compile_plan(p,!strcmp(op,"install_semantic_nodes"));
-    if (!strcmp(op,"evaluate_semantic_node")) return evaluate_node(p);
+    if (!strcmp(op,"evaluate_semantic_node")) return evaluate_node(p,false);
     keys(p,",graph,");
     return nodes(p);
 }

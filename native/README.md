@@ -1,6 +1,6 @@
 # BranchLab G0 服务端扩展
 
-任务范围：`G0 → C1 → C2 → C3` 中的 G0、共享集合/位图、C1 v1 规则编译/剪枝、任务 04 的冻结 G1/ERS、任务 05 的原生 SVN，以及任务 06 的不可变 G2 覆盖层与纯合取门控。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。尚无 C3、真实冲突检测或失效传播调度。
+任务范围：`G0 → C1 → C2 → C3` 中的 G0、共享集合/位图、C1 规则、冻结 G1/ERS、原生 SVN、G2 合取门控，以及任务 07 的一致 RR 观察快照下真实物理/逻辑变化检测与增量语义验证。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改旧原型发布逻辑。尚无全图传播、修复调度或最终 OCC/提交授权。
 
 ## 构建与运行
 
@@ -24,7 +24,7 @@ python3 -m examples.physical_dependency_graph
 python3 -m examples.grouped_cleaning
 ```
 
-扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.4**；PGXS 从 1.0 和四个增量脚本生成完整的 1.1/1.2/1.3/1.4 安装文件。保留原升级路径；已有 1.3 库可 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.4'`，只创建空的 semantic_graphs/semantic_route_coverage 及其索引。升级不改写旧 G0/G1、ERS、掩码或 SVN，不自动构建 G2。实验推荐创建独立新数据库，不删除原实验库。二进制更新不会为已加载旧库的 backend 热更新函数；跨会话接管旧图仍未实现，新连接应创建新图。升级测试验证同一会话在新二进制、旧 catalog 下的 SQL 升级兼容性。
+扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.5**；PGXS 从 1.0 和五个增量脚本生成完整的 1.1–1.5 安装文件。保留原升级路径；`ALTER EXTENSION branchlab_g0 UPDATE TO '1.5'` 的 1.4→1.5 脚本为空 DDL（仅说明注释），任务 07 不增加持久表。新二进制也支持已有 1.4 catalog 上的 G2 验证。升级不改写旧 G0/G1/G2、ERS、掩码或 SVN。实验推荐独立新数据库，保留旧库。旧 backend 不会热加载已安装的新 `.so`，跨会话接管也未实现；升级测试证明新 binary + 旧 catalog 的 DDL/行为兼容，不是旧 backend 热迁移。
 
 ## 客户端入口
 
@@ -388,3 +388,54 @@ python3 -m benchmarks.semantic_graph --repetitions 5 --output /tmp/semantic_grap
 ```
 
 benchmark 选择 N=100/1000、K=2/10/30、SVN=0/1/8/32/256、1/2/4 绑定和重叠/分散覆盖组合。G0/G1/SVN 准备单独记录；首次 G2 build 每样本回滚，正式 build 后对同图同输入测 G1/G2 路由、反向索引及纯门控。每项 1 warm-up+5 样本，保存 median/p95/raw、路径统计、覆盖行 live tuple 大小及表/索引关系分配；分配值包含回滚死元组/旧案例空页，不能当作当前图精确空间。没有吞吐/真实并发/提交率对照。
+
+## 任务 07：真实变化检测与增量语义验证（扩展 1.5）
+
+`validate_conflicts` 只接收 `{graph}`，拒绝 values/data_node_ids/validation_results/snapshot 等外部证据。要求当前图所属后端、封存 G0、冻结 G1、已安装 SVN plan（空合法）、**已提交 G2**，并显式开始 **READ WRITE REPEATABLE READ** 物理事务。拒绝 RC、Serializable、READ ONLY、隐式单语句事务和本事务/SAVEPOINT 内尚未提交的 G2。图行锁仍由原 dispatcher 持有。
+
+```python
+# 可信运行时显式管理物理事务，不能自动提交用户已有事务。
+g.build_semantic_graph()
+db.commit()  # 原 G0 的实际写入也按原语义提交，不是私有写集。
+# 另一连接真实提交并发 UPDATE/INSERT/DELETE。
+db.execute("BEGIN ISOLATION LEVEL REPEATABLE READ")
+try:
+    report = g.validate_conflicts()
+finally:
+    db.execute("ROLLBACK")  # 只读报告也可 COMMIT；下一轮必须另开新事务。
+```
+
+Python wrapper 只调用服务端，不自行开事务/提交/采集业务值。调用方负责新事务且无业务 DML；服务端不能证明它是第一条语句，也不声称快照全局最新。已固定 RR snapshot 后发生的外部提交在本轮不可见，下一轮新事务可见。返回服务端 UUID validation_id 和 `pg_current_snapshot()`，snapshot 字符串不是唯一轮次 ID；不跨调用缓存 TRUE。
+
+当前观察帧在本轮 SPI/PG memory 中生成，不新增持久表。按 OID 顺序锁所有相关注册源表 ACCESS SHARE，复用受控关系校验和 session_user 权限切换；检查实际 OID、PK、schema signature、普通表/类型/opclass/触发器/RLS/规则/继承/FK 支持范围及 SELECT 权限。为避免早已固定的 RR 隐藏后续 DDL，**仅 catalog 校验**显式使用 latest snapshot；持有表锁后校验，所有业务行仍通过 read-only SPI 使用原 RR transaction snapshot。DROP/重建/模式变更/权限撤销直接拒绝本轮，不转成空结果。取消/OOM/SPI 错误正常失败。
+
+每张相关源表批量全可见行扫描一次（≤10000 行，超限拒绝），生成完整 PK、整行 JSONB 与真实 `relfilenode:xmin:ctid`；随后物理比较、所有 SVN 输入和逻辑 membership 均读取同一临时帧，不再次扫描源关系。原始 READ 根最多 100000 个 distinct DataNode；帧/物理中间观察/最终报告各有 64 MiB 文本大小上限，超限报错，无截断。
+
+PK 支持 smallint/int/bigint/numeric/bool/text/varchar 的非 NULL、可可靠 JSONB 表示值，文本要求 deterministic collation；当前帧的非有限 numeric PK 或键歧义拒绝，无法找到的历史键进入缺行义务。列比较支持同组 OID 21/23/20/1700/16/25/1043，JSONB 结构/精确 Numeric 比较，不转 double；NULL 与非 NULL 明确不同，两个 NULL 相等。float、时间、其他类型及非有限 numeric 列保守记为不可验证，即使 token 未变。版本 token 只是受控历史观察标识，非永久全局或列版本；token 相同但值不一致、版本格式异常进入不可验证。
+
+物理根来自 G0 原始 READ，不从 ERS 起步、不把 WRITE-only 当读根。历史 DataNode 按 ID 去重，保留每个历史行版本与所有 SQL 引用；同一当前 PK 只观察一次，与多个历史版本分别比较：
+
+- version_changes：按 `(table,row_id,historical_version_ref)` 分组，含历史/当前 token、DataNode/SQL refs 和 token_changed；缺行/不可验证也保留诊断。
+- changed_data_node_ids：所有可比较且当前列值不同的外部读项，包括已剪项。同值 UPDATE 或只改其他列只留下版本证据。
+- unverifiable_data_node_ids：缺行、不可靠类型/值、版本身份异常；原因见 unverifiable_observations，不默认相等。
+- effective_changed / effective_unverifiable：各自与 ERS_phys 相交；pruned_changed 为变化减 ERS。trigger_ids 为两个有效集合的并集。
+- own_read_obligations：有效自产读保持未解决，不作为外部无冲突；write_obligations 单独保留原 SQL 写集/范围/约束，实际 G0 INSERT 不解释为私有写集。
+
+使用 G2 反向索引定位本轮唯一 SVN union，只求值命中的规则；不扫全部 SVN，也不沿旧 G1 READ 广播。每个 SVN 的**所有**绑定都由当前帧提供（含未变输入、跨 SQL/universe），经任务 05 Numeric/type/bounds 检查原生求值一次。缺行/不可靠绑定传入 UNKNOWN，不历史回填；独立 effective_unverifiable 义务不会被目标 blocked 消除。semantic_results 含 result/reason/evaluator_reason 及逐绑定历史/当前版本、状态、原因、当前值；没有本轮求值的规则只计 not_evaluated_svn_count，不冒充 TRUE。
+
+逻辑检查抽取并复用 G0 原安全匹配表达式：JSONB containment filter、numeric type guard、eq/lt/le/gt/ge 的原比较语义；不执行保存的 statement，自由 SQL 不受支持。历史 matching PK 来自真实 result_ref，当前 matching PK 来自同一帧。逐 `(sql_id,logical_dependency_index)` 返回 added_keys/removed_keys 和 MEMBERSHIP_CHANGED/UNCHANGED，并保留变更/未解决 SQL 的原逻辑首跳。未参与匹配的列变化不伪造范围变更；空查询新匹配行也能检出。未知类型或依赖为 UNVERIFIABLE。实际 INSERT 的两个逻辑记录均为 UNRESOLVED_WRITE_DEPENDENCY，不能拿其插入 result_ref 当历史范围结果或把自己的插入当外部 phantom。
+
+native evaluator 的本轮结果交给 G2 同一合取门控，全部命中 SVN 完成 TRUE/FALSE/UNKNOWN，没有人为 PENDING。physical_routes 使用 `input_source: native_results_this_validation`；旧任务 05 supplied/historical、任务 06 supplied_results API 的实验语义不变。真实外层报告为 `input_source: current_database_snapshot`、`snapshot_scope: repeatable_read_transaction`、`authoritative_for_commit: false`。blocked_physical_target_ids 只涉及本次物理首跳，不抵消逻辑、自产、写或其他执行依赖，不是节点/事务全局有效性。
+
+报告另含 stats、timings_ms、logical_routes、execution_dependencies。统计分开不同历史行版本、DataNode、当前行、ERS、DeltaV/DeltaC/U、有效/剪掉变化、唯一 SVN 与三态、路径与门控状态、逻辑 membership/未解决及写数据项数。write_obligation_count 统计原 WS 数据项数，write_obligations 数组按写 SQL 给出。报告不持久化，不返回 commit_allowed/transaction_valid/repair_done，不修改原图/ERS/mask/SVN/G2/历史绑定/业务数据。
+
+```bash
+# WSL，独立 UTF8 1.5 库；普通角色 G0/TASK DSN 与管理员故障/升级 DSN。
+python3 -m pytest tests/test_conflict_validation.py -q
+python3 -m pytest -q
+python3 -m examples.conflict_validation
+python3 -m examples.grouped_cleaning
+python3 -m benchmarks.conflict_validation --repetitions 5 --output /tmp/conflict_validation_benchmark.json
+```
+
+真实订单示例每场景独立建图，第二连接提交修改，原后端开启新 RR 验证；仍保留 Q3 已实际写入造成的未解决写/逻辑义务。benchmark 选择 N=100/1000、K=2/10/30、SVN=0/8/32、1/2 输入、不同 C1 有效比例和 none/pruned/core/two-input/high-change/range-insert/NULL 场景，每项一次 warm-up+五个新 RR 轮次。客户端计时含调用/传输/JSON 解码，排除 BEGIN/ROLLBACK；native 分阶段记录帧/物理/ERS+版本证据/反向定位/完整求值/门控/逻辑检查。native_stages_ms 截止最终报告装配之前，不能冒充全部服务端时间或纯 AST 成本。setup 与外部更新另记单次观测。未做全量 SVN、传统 OCC 吞吐或真实模型质量对照；这些报告不提供提交授权。
