@@ -28,7 +28,8 @@ class LogicalTransaction:
 
 
 def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, reuse=None,
-                                plan_origin="model", after_finish=None, after_ready=None, after_activate=None):
+                                plan_origin="model", after_finish=None, after_ready=None, after_activate=None,
+                                refresh=False):
     """Own short transactions on an idle autocommit connection.
 
     Plan callbacks receive server-produced contexts and return a plan or raw JSON.
@@ -67,7 +68,7 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
         try:
             with db.transaction():
                 db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-                observation = call("begin_transaction_round")
+                observation = call("begin_transaction_refresh" if refresh else "begin_transaction_round")
                 entry["observation"] = observation
                 if observation["status"] == "REPAIR_STARTED":
                     candidate = {"attempt_id": observation["attempt_id"]}

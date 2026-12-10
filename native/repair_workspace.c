@@ -123,8 +123,8 @@ require_rr(void)
 
 /* Original requests are captured before resolve_bindings. Audit the entire
  * trace before replay, including hand-added edges absent from its templates. */
-static void
-check_templates(Jsonb *p)
+void
+bl_repair_check_templates(Jsonb *p)
 {
     char **templates;
     uint64 count, i;
@@ -207,16 +207,22 @@ bl_repair_check_source(Jsonb *p)
         elog(ERROR,"repair requires a staged source graph");
     bl_repair_require("SELECT count(*) BETWEEN 1 AND 1000 FROM branchlab_g0.nodes "
                       "WHERE graph=$1->>'graph' AND kind IN ('SQL','LLM')",p,"repair supports 1 to 1000 execution steps");
-    check_templates(p);
+    bl_repair_check_templates(p);
     check_relations(p);
+}
+
+char *
+bl_repair_observe_frame(Jsonb *p, char **frame)
+{
+    require_rr();
+    bl_repair_check_source(p);
+    return bl_propagate_invalidations_frame(p,frame);
 }
 
 char *
 bl_repair_observe(Jsonb *p)
 {
-    require_rr();
-    bl_repair_check_source(p);
-    return bl_propagate_invalidations(p);
+    return bl_repair_observe_frame(p,NULL);
 }
 
 char *

@@ -574,7 +574,7 @@ append_id(StringInfo out,int64 value)
 }
 
 char *
-bl_propagate_invalidations(Jsonb *p)
+bl_propagate_invalidations_frame(Jsonb *p, char **observed_frame)
 {
     char *validation;
     Jsonb *report;
@@ -589,7 +589,7 @@ bl_propagate_invalidations(Jsonb *p)
     /* bl_validate_conflicts enforces graph-only input, RR, committed G2 and
      * all current-source protections. Exactly one invocation, never supplied. */
     INSTR_TIME_SET_CURRENT(total); INSTR_TIME_SET_CURRENT(phase);
-    validation=bl_validate_conflicts(p); report=parse(validation); validation_ms=elapsed(&phase);
+    validation=bl_validate_conflicts_frame(p,observed_frame); report=parse(validation); validation_ms=elapsed(&phase);
     g=load_graph(p); build_pairs(g); dag_ms=elapsed(&phase);
     initStringInfo(&unresolved); appendStringInfoChar(&unresolved,'[');
     seed_physical(p,report,g,&blocked_paths,&physical_reasons,&pending_gates);
@@ -677,4 +677,10 @@ bl_propagate_invalidations(Jsonb *p)
         validation_ms,dag_ms,seeds_ms,propagation_ms,assembly_ms,total_ms);
     bounded(out.len);
     return out.data;
+}
+
+char *
+bl_propagate_invalidations(Jsonb *p)
+{
+    return bl_propagate_invalidations_frame(p,NULL);
 }

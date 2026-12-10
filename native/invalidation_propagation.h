@@ -3,4 +3,5 @@
 #include "postgres.h"
 #include "utils/jsonb.h"
 extern char *bl_propagate_invalidations(Jsonb *p);
+extern char *bl_propagate_invalidations_frame(Jsonb *p, char **observed_frame);
 #endif

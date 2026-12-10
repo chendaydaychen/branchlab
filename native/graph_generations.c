@@ -6,6 +6,7 @@
 #include "core_graph.h"
 #include "effective_sets.h"
 #include "graph_generations.h"
+#include "final_commit.h"
 #include "private_write_set.h"
 #include "pruning_rules.h"
 #include "repair_internal.h"
@@ -24,7 +25,8 @@ bl_generation_operation(const char *op)
     const char *names[] = {"adopt_transaction","get_transaction","begin_transaction_round",
         "advance_transaction_repair","record_transaction_output","finish_transaction_repair",
         "get_candidate_context","build_candidate_core","build_candidate_semantics",
-        "activate_candidate","discard_candidate","cancel_transaction"};
+        "activate_candidate","discard_candidate","cancel_transaction","try_commit_transaction",
+        "get_commit_receipt","begin_transaction_refresh"};
     int i;
 
     for (i=0;i<lengthof(names);i++)
@@ -134,9 +136,10 @@ load_transaction(Jsonb *p)
 }
 
 static char *
-begin_round(Jsonb *p)
+begin_round(Jsonb *p, bool refresh)
 {
     char *result;
+    char *frame = NULL;
     Jsonb *source = graph_payload(p,"graph");
 
     require_committed("SELECT xmin FROM branchlab_g0.transaction_generations WHERE graph=$1->>'graph'",
@@ -147,10 +150,17 @@ begin_round(Jsonb *p)
     bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.transaction_generations "
         "WHERE transaction_id=($1->>'transaction_id')::uuid AND state IN ('BUILDING','READY'))",
         p,"discard or activate the pending candidate first");
-    result = bl_repair_observe(source);
+    result = bl_repair_observe_frame(source,refresh ? &frame : NULL);
     bl_repair_query("UPDATE branchlab_g0.logical_transactions SET last_round_xid=pg_current_xact_id() "
         "WHERE id=($1->>'transaction_id')::uuid",p);
     p = bl_repair_merge(p,psprintf("{\"report\":%s}",result));
+    if (refresh)
+    {
+        Jsonb *check = bl_repair_merge(p,"{\"mode\":\"strict_version\"}");
+        char *certificate = bl_certify_frame(check,frame);
+
+        p = bl_repair_merge(p,psprintf("{\"raw_check\":%s}",certificate));
+    }
     bl_repair_require("SELECT $1->'report'->'invalid_node_ids'<>'[]' OR "
         "$1->'report'->'pending_node_ids'<>'[]' OR "
         "$1->'report'->'validation_report'->'effective_unverifiable_data_node_ids'='[]'",
@@ -158,13 +168,18 @@ begin_round(Jsonb *p)
     if (!strcmp(bl_repair_one(
         "SELECT EXISTS(SELECT 1 FROM jsonb_array_elements($1->'report'->'validation_report'->'private_write_observations') o "
         "WHERE o->>'key_status'='KEY_COLLISION') OR "
-        "($1->'report'->'invalid_node_ids'='[]' AND $1->'report'->'pending_node_ids'='[]') OR NOT ($1->>'budget')::boolean",p),"t"))
+        "coalesce($1->'raw_check'->>'status' IN ('WRITE_BLOCKED','UNVERIFIABLE'),false) OR "
+        "($1->'report'->'invalid_node_ids'='[]' AND $1->'report'->'pending_node_ids'='[]' "
+        "AND coalesce($1->'raw_check'->>'status','CERTIFIED')='CERTIFIED') OR NOT ($1->>'budget')::boolean",p),"t"))
         return bl_repair_one(
             "SELECT jsonb_build_object('status',CASE WHEN EXISTS(SELECT 1 FROM "
             "jsonb_array_elements($1->'report'->'validation_report'->'private_write_observations') o "
             "WHERE o->>'key_status'='KEY_COLLISION') THEN 'WRITE_BLOCKED' "
+            "WHEN $1->'raw_check'->>'status' IN ('WRITE_BLOCKED','UNVERIFIABLE') THEN $1->'raw_check'->>'status' "
             "WHEN $1->'report'->'invalid_node_ids'='[]' AND $1->'report'->'pending_node_ids'='[]' "
-            "THEN 'NO_REPAIR_NEEDED' ELSE 'REPAIR_LIMIT' END,'report',$1->'report',"
+            "AND coalesce($1->'raw_check'->>'status','CERTIFIED')='CERTIFIED' "
+            "THEN CASE WHEN $1 ? 'raw_check' THEN 'NO_REFRESH_NEEDED' ELSE 'NO_REPAIR_NEEDED' END "
+            "ELSE 'REPAIR_LIMIT' END,'report',$1->'report','raw_check',$1->'raw_check',"
             "'active_graph',$1->'graph','generation',$1->'generation','authoritative_for_commit',false)",p);
     p = bl_repair_merge(p,bl_repair_start(source,bl_repair_field(p,"eager")->val.boolean,result));
     bl_repair_query("INSERT INTO branchlab_g0.transaction_generations(transaction_id,graph,generation,parent,attempt,state,stage) "
@@ -173,7 +188,7 @@ begin_round(Jsonb *p)
     bl_repair_query("UPDATE branchlab_g0.logical_transactions SET attempts_started=attempts_started+1 "
         "WHERE id=($1->>'transaction_id')::uuid",p);
     return bl_repair_one("SELECT jsonb_build_object('status','REPAIR_STARTED','attempt_id',$1->'attempt_id',"
-        "'report',$1->'report','active_graph',$1->'graph','scratch_graph',$1->'scratch_graph',"
+        "'report',$1->'report','raw_check',$1->'raw_check','active_graph',$1->'graph','scratch_graph',$1->'scratch_graph',"
         "'generation',$1->'generation','authoritative_for_commit',false)",p);
 }
 
@@ -348,6 +363,33 @@ activate(Jsonb *p)
     return status(p);
 }
 
+void
+bl_generation_check_committable(Jsonb *p, Jsonb *source)
+{
+    require_committed(
+        "SELECT s.xmin FROM branchlab_g0.semantic_graphs s JOIN branchlab_g0.graphs g ON g.id=s.graph "
+        "JOIN branchlab_g0.core_graphs c ON c.graph=g.id JOIN branchlab_g0.semantic_plans n ON n.graph=g.id "
+        "WHERE g.id=$1->>'graph' AND g.sealed AND g.execution_mode='staged'",p,
+        "commit requires committed frozen staged G2");
+    require_committed("SELECT xmin FROM branchlab_g0.transaction_generations WHERE graph=$1->>'graph'",p,
+        "commit requires committed active generation");
+    bl_repair_check_templates(source);
+    bl_pws_validate_history(source);
+    if (strcmp(bl_repair_one("SELECT ($1->>'generation')::int=0",p),"t"))
+    {
+        p = bl_repair_merge(p,bl_repair_one(
+            "SELECT jsonb_build_object('scratch',g.graph,'attempt_id',g.attempt,'digest',g.g0_digest,"
+            "'derived_digest',g.derived_digest) FROM branchlab_g0.transaction_generations g "
+            "JOIN branchlab_g0.repair_attempts a ON a.id=g.attempt AND a.scratch=g.graph AND a.source=g.parent "
+            "JOIN branchlab_g0.transaction_generations parent ON parent.graph=g.parent "
+            "AND parent.transaction_id=g.transaction_id AND parent.generation=g.generation-1 AND parent.state='RETIRED' "
+            "WHERE g.graph=$1->>'graph'",p));
+        check_frozen(p,source);
+        if (strcmp(bl_repair_one("SELECT $1->>'derived_digest'",p),derived_fingerprint(p)))
+            elog(ERROR,"active derived evidence changed after activation");
+    }
+}
+
 char *
 bl_generation_call(const char *op, Jsonb *p)
 {
@@ -358,9 +400,11 @@ bl_generation_call(const char *op, Jsonb *p)
         elog(ERROR,"logical transactions require extension 1.9");
     if (!strcmp(op,"adopt_transaction"))
         return adopt(p);
-    if (!strcmp(op,"get_transaction"))
+    if (!strcmp(op,"get_transaction") || !strcmp(op,"get_commit_receipt"))
         fields = ",transaction_id,";
-    else if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"cancel_transaction"))
+    else if (!strcmp(op,"try_commit_transaction"))
+        fields = ",transaction_id,expected_generation,mode,";
+    else if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"begin_transaction_refresh") || !strcmp(op,"cancel_transaction"))
         fields = ",transaction_id,expected_generation,";
     else if (!strcmp(op,"record_transaction_output"))
         fields = ",transaction_id,expected_generation,attempt_id,step_token,output,";
@@ -373,12 +417,39 @@ bl_generation_call(const char *op, Jsonb *p)
     bl_pws_keys(p,fields);
     p = load_transaction(p);
     if (!strcmp(op,"get_transaction"))
-        return status(p);
+    {
+        char *current = status(p);
+
+        if (!bl_commit_available(p))
+            return current;
+        p = bl_repair_merge(p,psprintf("{\"state\":%s}",current));
+        return bl_repair_one(
+            "SELECT $1->'state' || jsonb_build_object('status',coalesce((SELECT CASE WHEN "
+            "physical_xid=pg_current_xact_id_if_assigned() THEN 'PUBLISHED_PENDING_COMMIT' ELSE 'COMMITTED' END "
+            "FROM branchlab_g0.commit_receipts WHERE transaction_id=($1->>'transaction_id')::uuid),'ACTIVE'))",p);
+    }
+    if (!strcmp(op,"get_commit_receipt") || !strcmp(op,"try_commit_transaction") || !strcmp(op,"begin_transaction_refresh"))
+        if (!bl_commit_available(p))
+            elog(ERROR,"final commit requires extension 1.10");
+    if (!strcmp(op,"get_commit_receipt"))
+        return bl_commit_receipt(p);
+    if (!strcmp(op,"try_commit_transaction"))
+    {
+        if (strcmp(bl_repair_one("SELECT ($1->'expected_generation'=$1->'generation') IS TRUE",p),"t"))
+            return "{\"status\":\"STALE_GENERATION\",\"authoritative_for_commit\":false}";
+        p = bl_repair_merge(p,bl_repair_one("SELECT jsonb_build_object('mode',coalesce($1->>'mode','strict_version'))",p));
+        bl_repair_require("SELECT $1->>'mode' IN ('strict_version','exact_refresh')",p,"unsupported final certification mode");
+        source = graph_payload(p,"graph");
+        lock_graph(source);
+        return bl_final_commit(p,source);
+    }
+    if (bl_commit_has_receipt(p))
+        elog(ERROR,"committed logical transaction is terminal");
     bl_repair_require("SELECT $1->'expected_generation'=$1->'generation'",p,"stale expected generation");
     source = graph_payload(p,"graph");
     lock_graph(source);
-    if (!strcmp(op,"begin_transaction_round"))
-        return begin_round(p);
+    if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"begin_transaction_refresh"))
+        return begin_round(p,!strcmp(op,"begin_transaction_refresh"));
     if (!strcmp(op,"cancel_transaction"))
     {
         p = bl_repair_merge(p,bl_repair_one(

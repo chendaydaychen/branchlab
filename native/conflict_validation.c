@@ -406,7 +406,7 @@ logical_checks(Jsonb *p,bool staged)
 }
 
 char *
-bl_validate_conflicts(Jsonb *p)
+bl_validate_conflicts_frame(Jsonb *p, char **observed_frame)
 {
     JsonbIterator *it=JsonbIteratorInit(&p->root);
     JsonbValue v;
@@ -440,6 +440,8 @@ bl_validate_conflicts(Jsonb *p)
         "'snapshot_scope','repeatable_read_transaction','input_source','current_database_snapshot','authoritative_for_commit',false,"
         "'snapshot_note','caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence')",p);
     frame=collect_frame(p,&tables,&rows); frame_ms=elapsed(&phase);
+    if (observed_frame)
+        *observed_frame=frame;
     q=payload(p,psprintf("\"frame\":%s",frame));
     write_observations=staged ? bl_pws_write_observations(q) : "[]";
     all=physical_observations(q,staged); bounded(strlen(all));
@@ -487,4 +489,10 @@ bl_validate_conflicts(Jsonb *p)
         tables,rows,evaluated,evaluated,evaluated),q);
     bounded(strlen(report));
     return report;
+}
+
+char *
+bl_validate_conflicts(Jsonb *p)
+{
+    return bl_validate_conflicts_frame(p,NULL);
 }

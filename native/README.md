@@ -568,3 +568,19 @@ python3 -m benchmarks.local_reexecution --repetitions 5 --output /tmp/repair_ben
 `repair_until_observed_valid` 在空闲 autocommit 连接上驱动独立 RR、候选 G0 COMMIT、C1/G1、SVN/G2 和复用契约重建、原子激活及后续 RR。模型收到真实候选上下文，候选规则使用新的节点与边。省略规则回调可使用空计划。成功结束状态为 NO_REPAIR_NEEDED，碰撞和超限分别返回 WRITE_BLOCKED 和 REPAIR_LIMIT。
 
 `discard_candidate` 清理未激活版本。`cancel_transaction` 清理所有关联版本、尝试和 PWS。任务 10 接管业务发布。复现实验使用 `python3 -m examples.graph_generations` 和 `python3 -m benchmarks.graph_generations --output /tmp/graph_generations.json`。
+
+## 任务 10 最终认证与原子提交（扩展 1.10）
+
+先使用已提交的 managed generation。从空闲 autocommit 连接调用 `commit_once(transaction, mode="strict_version")`，它打开短 READ COMMITTED 事务、限制锁等待并在成功后执行物理 COMMIT。`exact_refresh` 接受完整原始帧和结果字节表示相同的行版本变化，并记录真实旧、新 token。`repair_to_commit` 可先调用 09C，再在最终认证发现原始变化时启动新的限次 RR 刷新。
+
+原生 `try_commit_transaction` 使用 transaction_id、expected_generation 和 mode。锁定事务目录与活跃图后，服务端按 OID 顺序对全部注册业务表加锁。业务表锁由 session_user 获取，读表使用 SHARE，写表使用 SHARE ROW EXCLUSIVE。最终认证需要 PostgreSQL 16 对这些锁模式规定的表权限，以及来源 SELECT 和目标 INSERT 权限。来源和目标须为普通永久表，类型限于 exact numeric、整数、布尔、text 或 varchar。
+
+所有表锁获取后，一次 RC SPI 查询建立真实业务快照。最终检查重建每条 SQL 的原始 READ 行、列值、完整键集合和有序查询结果，将其同当前外部行及该 SQL 的历史私有写入前缀比较。通过后仅写活跃 PWS，并在同一个物理事务保存回执。`PUBLISHED_PENDING_COMMIT` 表示回执和业务写仍在当前物理事务内。物理 COMMIT 后，同一会话 `get_commit_receipt` 返回 COMMITTED。相同模式和代数的重试返回已有回执。终态保留元数据和回执以支持重复调用。
+
+`try_commit_transaction` 要求显式顶层 READ WRITE READ COMMITTED。调用方负责保持该事务专用于最终提交。断线时驱动区分提交已确认与提交结果未知。跨会话恢复属于后续范围。理论范围限于遵守兼容协议的参与者及可接受的最终逻辑执行记录。
+
+```bash
+python3 -m examples.final_commit
+python3 -m pytest -q -rs
+python3 -m benchmarks.final_commit --repetitions 5 --output /tmp/branchlab10-benchmark.json
+```
