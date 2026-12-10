@@ -39,6 +39,8 @@ Extension 1.8 adds task 09B's local model reexecution and parameterized reuse.
 Repair refreshes controlled SQL in a separate staged graph within one RR
 transaction and records the origin of each candidate output. See the
 [task 09B report](docs/BranchLab_09B_Implementation_Report.md).
+Extension 1.9 adds task 09C's managed transactions, candidate graph rebuilding
+and atomic generation activation. See the [task 09C report](docs/BranchLab_09C_Implementation_Report.md).
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

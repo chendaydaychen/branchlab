@@ -10,7 +10,7 @@ from branchlab.physical_graph import PhysicalGraph
 
 
 def run(db, *, on_sealed=None, on_released=None, server_predicates=None, staged=False,
-        b_weight=20, y_capacity=10, logistics_filter=None):
+        b_weight=20, y_capacity=10, logistics_filter=None, managed=False):
     schema = "g0_demo_" + uuid4().hex
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
     servers, logistics, orders = (f"{schema}.{name}" for name in ("servers", "logistics", "orders"))
@@ -49,12 +49,13 @@ def run(db, *, on_sealed=None, on_released=None, server_predicates=None, staged=
         assert graph.record(q4)["result_ref"] == [{"id": order_id, "server_id": "A", "logistics_id": "X"}]
     graph.seal()
     snapshot = graph.snapshot()
+    assert graph.record(q3)["result_ref"] == [{"id": order_id, "server_id": "A", "logistics_id": "X"}]
     if on_sealed is not None:
         on_sealed(graph)
-    assert graph.record(q3)["result_ref"] == [{"id": order_id, "server_id": "A", "logistics_id": "X"}]
     # Caller can export this history before releasing it. The example leaves
     # neither source tables nor retained graph records in the database.
-    graph.release()
+    if not managed:
+        graph.release()
     if on_released is not None:
         on_released()
     db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))

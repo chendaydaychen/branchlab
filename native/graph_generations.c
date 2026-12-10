@@ -1,0 +1,415 @@
+/* Managed lifecycle. The transaction row is locked before its active graph,
+ * candidate and attempt, and only this module authorizes managed operations. */
+#include "postgres.h"
+#include "access/xact.h"
+#include "executor/spi.h"
+#include "core_graph.h"
+#include "effective_sets.h"
+#include "graph_generations.h"
+#include "private_write_set.h"
+#include "pruning_rules.h"
+#include "repair_internal.h"
+#include "semantic_graph.h"
+#include "semantic_nodes.h"
+
+static bool
+available(Jsonb *p)
+{
+    return !strcmp(bl_repair_one("SELECT to_regclass('branchlab_g0.logical_transactions') IS NOT NULL",p),"t");
+}
+
+bool
+bl_generation_operation(const char *op)
+{
+    const char *names[] = {"adopt_transaction","get_transaction","begin_transaction_round",
+        "advance_transaction_repair","record_transaction_output","finish_transaction_repair",
+        "get_candidate_context","build_candidate_core","build_candidate_semantics",
+        "activate_candidate","discard_candidate","cancel_transaction"};
+    int i;
+
+    for (i=0;i<lengthof(names);i++)
+        if (!strcmp(op,names[i]))
+            return true;
+    return false;
+}
+
+void
+bl_generation_guard(const char *op, Jsonb *p)
+{
+    const char *diagnostics[] = {"snapshot","get_private_write_set","get_node",
+        "get_execution_record","get_event","get_edge","incoming","outgoing","find_data"};
+    int i;
+
+    for (i=0;i<lengthof(diagnostics);i++)
+        if (!strcmp(op,diagnostics[i]))
+            return;
+    if (available(p))
+        bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.transaction_generations "
+                          "WHERE graph=$1->>'graph')",p,"managed graph requires logical transaction API");
+}
+
+static Jsonb *
+graph_payload(Jsonb *p, const char *field)
+{
+    return bl_repair_parse(psprintf("{\"graph\":%s}",bl_repair_json(bl_repair_field(p,field))));
+}
+
+static void
+lock_graph(Jsonb *p)
+{
+    bl_repair_query("SELECT 1 FROM branchlab_g0.graphs WHERE id=$1->>'graph' AND owner=session_user "
+        "AND backend=pg_backend_pid() AND backend_start=(SELECT backend_start FROM pg_stat_activity "
+        "WHERE pid=pg_backend_pid()) FOR UPDATE",p);
+    if (SPI_processed!=1)
+        elog(ERROR,"graph missing or belongs to another session");
+}
+
+static void
+require_committed(const char *sql, Jsonb *p, const char *message)
+{
+    bool is_null;
+    Datum xmin;
+
+    bl_repair_query(sql,p);
+    if (SPI_processed!=1)
+        elog(ERROR,"%s",message);
+    xmin = SPI_getbinval(SPI_tuptable->vals[0],SPI_tuptable->tupdesc,1,&is_null);
+    if (is_null || TransactionIdIsCurrentTransactionId(DatumGetTransactionId(xmin)))
+        elog(ERROR,"%s",message);
+}
+
+static char *
+status(Jsonb *p)
+{
+    return bl_repair_one(
+        "SELECT jsonb_build_object('transaction_id',t.id,'active_graph',t.active_graph,'generation',t.generation,"
+        "'authoritative_for_commit',false,'attempts_started',t.attempts_started,'max_repairs',t.max_repairs,"
+        "'strategy',CASE WHEN t.eager THEN 'eager' ELSE 'conditional' END,"
+        "'active_pws',jsonb_build_object('graph',t.active_graph,'intent_count',"
+        "(SELECT count(*) FROM branchlab_g0.private_write_set WHERE graph=t.active_graph)),"
+        "'generations',(SELECT jsonb_agg(jsonb_build_object('graph',g.graph,'generation',g.generation,"
+        "'state',g.state,'stage',g.stage,'parent_graph',g.parent,'attempt_id',g.attempt,"
+        "'validation_id',a.report->'validation_id','snapshot',a.report->'snapshot') ORDER BY g.generation) "
+        "FROM branchlab_g0.transaction_generations g LEFT JOIN branchlab_g0.repair_attempts a ON a.id=g.attempt "
+        "WHERE g.transaction_id=t.id)) FROM branchlab_g0.logical_transactions t WHERE t.id=($1->>'transaction_id')::uuid",p);
+}
+
+static char *
+adopt(Jsonb *p)
+{
+    bl_pws_keys(p,",graph,max_repairs,task,strategy,");
+    lock_graph(p);
+    bl_repair_require("SELECT (NOT($1 ? 'max_repairs') OR jsonb_typeof($1->'max_repairs')='number' "
+        "AND ($1->>'max_repairs') ~ '^(10|[1-9])$') AND (NOT($1 ? 'strategy') OR "
+        "$1->>'strategy' IN ('eager','conditional')) AND (NOT($1 ? 'task') OR jsonb_typeof($1->'task') IN ('object','string'))",
+        p,"invalid transaction configuration");
+    bl_generation_guard("adopt_transaction",p);
+    bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.repair_attempts "
+        "WHERE source=$1->>'graph' OR scratch=$1->>'graph')",p,"resolve standalone attempts before adoption");
+    require_committed("SELECT s.xmin FROM branchlab_g0.semantic_graphs s JOIN branchlab_g0.graphs g ON g.id=s.graph "
+        "JOIN branchlab_g0.core_graphs c ON c.graph=g.id JOIN branchlab_g0.semantic_plans n ON n.graph=g.id "
+        "WHERE g.id=$1->>'graph' AND g.sealed",p,"adoption requires committed complete G2");
+    bl_repair_check_source(p);
+    bl_pws_validate_history(p);
+    p = bl_repair_merge(p,bl_repair_one(
+        "INSERT INTO branchlab_g0.logical_transactions(active_graph,backend_start,max_repairs,task,eager) "
+        "SELECT id,backend_start,coalesce(($1->>'max_repairs')::int,3),coalesce($1->'task','{}'),"
+        "coalesce($1->>'strategy'='eager',false) FROM branchlab_g0.graphs WHERE id=$1->>'graph' "
+        "RETURNING jsonb_build_object('transaction_id',id)",p));
+    bl_repair_query("INSERT INTO branchlab_g0.transaction_generations(transaction_id,graph,generation,state,stage) "
+        "VALUES(($1->>'transaction_id')::uuid,$1->>'graph',0,'ACTIVE','G2_READY')",p);
+    return status(p);
+}
+
+static Jsonb *
+load_transaction(Jsonb *p)
+{
+    return bl_repair_merge(p,bl_repair_one(
+        "SELECT jsonb_build_object('graph',t.active_graph,'generation',t.generation,'task',t.task,'eager',t.eager,"
+        "'budget',t.attempts_started<t.max_repairs) FROM branchlab_g0.logical_transactions t "
+        "JOIN branchlab_g0.transaction_generations g ON g.transaction_id=t.id AND g.graph=t.active_graph "
+        "AND g.generation=t.generation AND g.state='ACTIVE' "
+        "WHERE t.id=($1->>'transaction_id')::uuid AND t.owner=session_user AND t.backend=pg_backend_pid() "
+        "AND t.backend_start=(SELECT backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()) FOR UPDATE OF t",p));
+}
+
+static char *
+begin_round(Jsonb *p)
+{
+    char *result;
+    Jsonb *source = graph_payload(p,"graph");
+
+    require_committed("SELECT xmin FROM branchlab_g0.transaction_generations WHERE graph=$1->>'graph'",
+                      p,"round requires committed active generation");
+    bl_repair_require("SELECT last_round_xid IS DISTINCT FROM pg_current_xact_id() "
+        "FROM branchlab_g0.logical_transactions WHERE id=($1->>'transaction_id')::uuid",
+        p,"round already observed in this transaction");
+    bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.transaction_generations "
+        "WHERE transaction_id=($1->>'transaction_id')::uuid AND state IN ('BUILDING','READY'))",
+        p,"discard or activate the pending candidate first");
+    result = bl_repair_observe(source);
+    bl_repair_query("UPDATE branchlab_g0.logical_transactions SET last_round_xid=pg_current_xact_id() "
+        "WHERE id=($1->>'transaction_id')::uuid",p);
+    p = bl_repair_merge(p,psprintf("{\"report\":%s}",result));
+    bl_repair_require("SELECT $1->'report'->'invalid_node_ids'<>'[]' OR "
+        "$1->'report'->'pending_node_ids'<>'[]' OR "
+        "$1->'report'->'validation_report'->'effective_unverifiable_data_node_ids'='[]'",
+        p,"all-valid report contains effective unverifiable observations");
+    if (!strcmp(bl_repair_one(
+        "SELECT EXISTS(SELECT 1 FROM jsonb_array_elements($1->'report'->'validation_report'->'private_write_observations') o "
+        "WHERE o->>'key_status'='KEY_COLLISION') OR "
+        "($1->'report'->'invalid_node_ids'='[]' AND $1->'report'->'pending_node_ids'='[]') OR NOT ($1->>'budget')::boolean",p),"t"))
+        return bl_repair_one(
+            "SELECT jsonb_build_object('status',CASE WHEN EXISTS(SELECT 1 FROM "
+            "jsonb_array_elements($1->'report'->'validation_report'->'private_write_observations') o "
+            "WHERE o->>'key_status'='KEY_COLLISION') THEN 'WRITE_BLOCKED' "
+            "WHEN $1->'report'->'invalid_node_ids'='[]' AND $1->'report'->'pending_node_ids'='[]' "
+            "THEN 'NO_REPAIR_NEEDED' ELSE 'REPAIR_LIMIT' END,'report',$1->'report',"
+            "'active_graph',$1->'graph','generation',$1->'generation','authoritative_for_commit',false)",p);
+    p = bl_repair_merge(p,bl_repair_start(source,bl_repair_field(p,"eager")->val.boolean,result));
+    bl_repair_query("INSERT INTO branchlab_g0.transaction_generations(transaction_id,graph,generation,parent,attempt,state,stage) "
+        "VALUES(($1->>'transaction_id')::uuid,$1->>'scratch_graph',($1->>'generation')::int+1,$1->>'graph',"
+        "($1->>'attempt_id')::uuid,'BUILDING','REPLAYING')",p);
+    bl_repair_query("UPDATE branchlab_g0.logical_transactions SET attempts_started=attempts_started+1 "
+        "WHERE id=($1->>'transaction_id')::uuid",p);
+    return bl_repair_one("SELECT jsonb_build_object('status','REPAIR_STARTED','attempt_id',$1->'attempt_id',"
+        "'report',$1->'report','active_graph',$1->'graph','scratch_graph',$1->'scratch_graph',"
+        "'generation',$1->'generation','authoritative_for_commit',false)",p);
+}
+
+/* Hash each row before aggregating to keep the canonical G0 witness compact. */
+static char *
+fingerprint(Jsonb *p)
+{
+    return bl_repair_one(
+        "WITH hashes AS ("
+        "SELECT 'node:'||n.id k,sha256(convert_to(to_jsonb(n)::text,'UTF8')) v FROM branchlab_g0.nodes n WHERE n.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'edge:'||e.id,sha256(convert_to(to_jsonb(e)::text,'UTF8')) FROM branchlab_g0.edges e WHERE e.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'intent:'||w.intent_id,sha256(convert_to(to_jsonb(w)::text,'UTF8')) FROM branchlab_g0.private_write_set w WHERE w.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'relation:'||r.relid,sha256(convert_to(to_jsonb(r)::text,'UTF8')) FROM branchlab_g0.relations r WHERE r.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'step:'||s.original,sha256(convert_to(to_jsonb(s)::text,'UTF8')) FROM branchlab_g0.repair_steps s WHERE s.attempt=($1->>'attempt_id')::uuid) "
+        "SELECT encode(sha256(convert_to(coalesce(string_agg(encode(v,'hex'),'' ORDER BY k COLLATE \"C\"),''),'UTF8')),'hex') FROM hashes",p);
+}
+
+static Jsonb *
+candidate(Jsonb *p)
+{
+    Jsonb *args = bl_repair_merge(p,bl_repair_one(
+        "SELECT jsonb_build_object('scratch',g.graph,'stage',g.stage,'state',g.state,'digest',g.g0_digest,"
+        "'old_core_plan',g.core_plan,'old_semantic_plan',g.semantic_plan) "
+        "FROM branchlab_g0.transaction_generations g JOIN branchlab_g0.repair_attempts a ON a.id=g.attempt "
+        "WHERE g.transaction_id=($1->>'transaction_id')::uuid AND g.parent=$1->>'graph' "
+        "AND g.generation=($1->>'generation')::int+1 AND g.state IN ('BUILDING','READY') "
+        "AND a.id=($1->>'attempt_id')::uuid AND a.source=g.parent AND a.scratch=g.graph FOR UPDATE OF g",p));
+
+    lock_graph(graph_payload(args,"scratch"));
+    bl_repair_query("SELECT 1 FROM branchlab_g0.repair_attempts WHERE id=($1->>'attempt_id')::uuid FOR UPDATE",args);
+    return args;
+}
+
+static void
+check_frozen(Jsonb *p, Jsonb *scratch)
+{
+    char *expected = bl_repair_one("SELECT coalesce($1->>'digest','')",p);
+
+    require_committed("SELECT a.xmin FROM branchlab_g0.repair_attempts a JOIN branchlab_g0.graphs g ON g.id=a.scratch "
+        "WHERE a.id=($1->>'attempt_id')::uuid AND a.finished AND g.sealed",p,"candidate requires committed finished G0");
+    if (strcmp(expected,fingerprint(p)))
+        elog(ERROR,"candidate G0 or replay mapping changed after finish");
+    bl_pws_validate_history(scratch);
+    bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.repair_attempts a,"
+        "jsonb_array_elements(a.report->'validation_report'->'private_write_observations') o "
+        "WHERE a.id=($1->>'attempt_id')::uuid AND o->>'key_status'='KEY_COLLISION')",
+        p,"candidate has write collision evidence");
+}
+
+static char *
+replay(const char *op, Jsonb *p, Jsonb *source)
+{
+    bool record = !strcmp(op,"record_transaction_output");
+    bool finish = !strcmp(op,"finish_transaction_repair");
+    char *result;
+
+    bl_repair_require("SELECT $1->>'stage'='REPLAYING'",p,"candidate replay already finished");
+    source = bl_repair_merge(source,bl_repair_one(record ?
+        "SELECT jsonb_build_object('attempt_id',$1->'attempt_id','step_token',$1->'step_token','output',$1->'output')" :
+        "SELECT jsonb_build_object('attempt_id',$1->'attempt_id')",p));
+    result = bl_repair_call(record ? "record_repair_output" : finish ? "finish_repair" : "advance_repair",source);
+    if (finish)
+    {
+        p = bl_repair_merge(p,psprintf("{\"fingerprint\":\"%s\"}",fingerprint(p)));
+        bl_repair_query("UPDATE branchlab_g0.transaction_generations SET stage='G0_READY',g0_digest=$1->>'fingerprint' "
+            "WHERE graph=$1->>'scratch'",p);
+    }
+    return result;
+}
+
+static char *
+context(Jsonb *p, Jsonb *scratch)
+{
+    bool core = !strcmp(bl_repair_one("SELECT coalesce($1->>'phase','')",p),"core");
+    char *base;
+
+    bl_repair_require(core ? "SELECT $1->>'stage'='G0_READY'" :
+        "SELECT $1->>'phase'='semantics' AND $1->>'stage'='G1_READY'",p,"invalid candidate context phase");
+    base = core ? bl_pruning_call("get_pruning_context",scratch) : bl_semantic_call("get_semantic_context",scratch);
+    p = bl_repair_merge(p,psprintf("{\"context\":%s,\"pws\":%s}",base,bl_pws_get(scratch)));
+    return bl_repair_one(
+        "SELECT $1->'context' || jsonb_build_object('task',$1->'task','private_write_set',$1->'pws',"
+        "'input_edges',(SELECT coalesce(jsonb_agg(to_jsonb(e)-'graph' ORDER BY e.id),'[]') FROM branchlab_g0.edges e "
+        "WHERE e.graph=$1->>'scratch' AND type IN ('DATA_FLOW','OUTPUT','CONTROL')))",p);
+}
+
+static char *
+build_core(Jsonb *p, Jsonb *scratch)
+{
+    char *request = bl_repair_one("SELECT jsonb_build_object('plan',$1->'plan','origin',$1->'origin')",p);
+    Jsonb *args = bl_repair_merge(p,psprintf("{\"requested\":%s}",request));
+
+    if (strcmp(bl_repair_one("SELECT $1->>'stage'",p),"G0_READY"))
+    {
+        bl_repair_require("SELECT $1->'requested'=$1->'old_core_plan'",args,"different candidate core plan already installed");
+        return "{\"status\":\"G1_READY\",\"duplicate\":true}";
+    }
+    bl_sets_call("init_effective_sets",scratch);
+    bl_pruning_call("apply_pruning_plan",bl_repair_merge(scratch,bl_repair_one(
+        "SELECT jsonb_build_object('plan',$1->'plan')",p)));
+    bl_core_call("build_core_graph",bl_repair_merge(scratch,bl_repair_one(
+        "SELECT jsonb_build_object('internal_sql_ids',coalesce(jsonb_agg(s.candidate ORDER BY s.candidate),'[]')) "
+        "FROM branchlab_g0.core_graphs c JOIN branchlab_g0.repair_steps s "
+        "ON s.original=ANY(c.internal_sql_ids) AND s.attempt=($1->>'attempt_id')::uuid "
+        "WHERE c.graph=$1->>'graph'",p)));
+    bl_repair_query("UPDATE branchlab_g0.transaction_generations SET stage='G1_READY',core_plan=$1->'requested' "
+        "WHERE graph=$1->>'scratch'",args);
+    return "{\"status\":\"G1_READY\"}";
+}
+
+static char *
+derived_fingerprint(Jsonb *p)
+{
+    return bl_repair_one(
+        "WITH rows AS ("
+        "SELECT 'core' k,to_jsonb(c) v FROM branchlab_g0.core_graphs c WHERE c.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'sets:'||e.edge_id,to_jsonb(e) FROM branchlab_g0.edge_effective_sets e WHERE e.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'svn_plan',to_jsonb(s) FROM branchlab_g0.semantic_plans s WHERE s.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'svn:'||s.svn_id,to_jsonb(s) FROM branchlab_g0.semantic_nodes s WHERE s.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'overlay',to_jsonb(s) FROM branchlab_g0.semantic_graphs s WHERE s.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'coverage:'||s.data_node_id||':'||s.edge_id||':'||s.svn_id,to_jsonb(s) "
+        "FROM branchlab_g0.semantic_route_coverage s WHERE s.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'reuse',to_jsonb(r) FROM branchlab_g0.reuse_plans r WHERE r.graph=$1->>'scratch') "
+        "SELECT encode(sha256(convert_to(coalesce(string_agg(encode(sha256(convert_to(v::text,'UTF8')),'hex'),"
+        "'' ORDER BY k COLLATE \"C\"),''),'UTF8')),'hex') FROM rows",p);
+}
+
+static char *
+build_semantics(Jsonb *p, Jsonb *scratch)
+{
+    Jsonb *args = bl_repair_merge(p,bl_repair_one(
+        "SELECT jsonb_build_object('requested',jsonb_build_object('svn_plan',$1->'svn_plan',"
+        "'reuse_plan',$1->'reuse_plan','origin',$1->'origin'))",p));
+
+    if (!strcmp(bl_repair_one("SELECT $1->>'stage'",p),"G2_READY"))
+    {
+        bl_repair_require("SELECT $1->'requested'=$1->'old_semantic_plan'",args,"different candidate semantic plan already installed");
+        return "{\"status\":\"READY\",\"duplicate\":true}";
+    }
+    bl_repair_require("SELECT $1->>'stage'='G1_READY'",p,"candidate requires frozen G1");
+    bl_semantic_call("install_semantic_nodes",bl_repair_merge(scratch,bl_repair_one(
+        "SELECT jsonb_build_object('plan',$1->'svn_plan')",p)));
+    bl_semantic_graph_call("build_semantic_graph",scratch);
+    bl_reuse_plan(bl_repair_merge(scratch,bl_repair_one("SELECT jsonb_build_object('plan',$1->'reuse_plan')",p)),true);
+    args = bl_repair_merge(args,psprintf("{\"derived\":\"%s\"}",derived_fingerprint(p)));
+    bl_repair_query("UPDATE branchlab_g0.transaction_generations SET stage='G2_READY',state='READY',semantic_plan=$1->'requested',"
+        "derived_digest=$1->>'derived' "
+        "WHERE graph=$1->>'scratch'",args);
+    return "{\"status\":\"READY\"}";
+}
+
+static char *
+activate(Jsonb *p)
+{
+    char *digest;
+
+    bl_repair_require("SELECT $1->>'state'='READY' AND $1->>'stage'='G2_READY' AND EXISTS("
+        "SELECT 1 FROM branchlab_g0.core_graphs c JOIN branchlab_g0.semantic_graphs g USING(graph) "
+        "JOIN branchlab_g0.semantic_plans s USING(graph) JOIN branchlab_g0.reuse_plans r USING(graph) "
+        "WHERE c.graph=$1->>'scratch' AND r.plan=$1->'old_semantic_plan'->'reuse_plan')",
+        p,"candidate activation requires complete G2 and reuse plan");
+    require_committed("SELECT xmin FROM branchlab_g0.semantic_graphs WHERE graph=$1->>'scratch'",
+                      p,"activation requires committed candidate G2");
+    digest = bl_repair_one("SELECT derived_digest FROM branchlab_g0.transaction_generations "
+                           "WHERE graph=$1->>'scratch'",p);
+    if (strcmp(digest,derived_fingerprint(p)))
+        elog(ERROR,"candidate derived evidence changed after build");
+    bl_repair_query("UPDATE branchlab_g0.transaction_generations SET state='RETIRED' WHERE graph=$1->>'graph'",p);
+    bl_repair_query("UPDATE branchlab_g0.transaction_generations SET state='ACTIVE' WHERE graph=$1->>'scratch'",p);
+    bl_repair_query("UPDATE branchlab_g0.logical_transactions SET active_graph=$1->>'scratch',generation=generation+1 "
+        "WHERE id=($1->>'transaction_id')::uuid",p);
+    return status(p);
+}
+
+char *
+bl_generation_call(const char *op, Jsonb *p)
+{
+    const char *fields = ",transaction_id,expected_generation,attempt_id,";
+    Jsonb *source, *scratch;
+
+    if (!available(p))
+        elog(ERROR,"logical transactions require extension 1.9");
+    if (!strcmp(op,"adopt_transaction"))
+        return adopt(p);
+    if (!strcmp(op,"get_transaction"))
+        fields = ",transaction_id,";
+    else if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"cancel_transaction"))
+        fields = ",transaction_id,expected_generation,";
+    else if (!strcmp(op,"record_transaction_output"))
+        fields = ",transaction_id,expected_generation,attempt_id,step_token,output,";
+    else if (!strcmp(op,"get_candidate_context"))
+        fields = ",transaction_id,expected_generation,attempt_id,phase,";
+    else if (!strcmp(op,"build_candidate_core"))
+        fields = ",transaction_id,expected_generation,attempt_id,plan,origin,";
+    else if (!strcmp(op,"build_candidate_semantics"))
+        fields = ",transaction_id,expected_generation,attempt_id,svn_plan,reuse_plan,origin,";
+    bl_pws_keys(p,fields);
+    p = load_transaction(p);
+    if (!strcmp(op,"get_transaction"))
+        return status(p);
+    bl_repair_require("SELECT $1->'expected_generation'=$1->'generation'",p,"stale expected generation");
+    source = graph_payload(p,"graph");
+    lock_graph(source);
+    if (!strcmp(op,"begin_transaction_round"))
+        return begin_round(p);
+    if (!strcmp(op,"cancel_transaction"))
+    {
+        p = bl_repair_merge(p,bl_repair_one(
+            "SELECT jsonb_build_object('members',jsonb_agg(graph)) FROM branchlab_g0.transaction_generations "
+            "WHERE transaction_id=($1->>'transaction_id')::uuid",p));
+        bl_repair_query("DELETE FROM branchlab_g0.logical_transactions WHERE id=($1->>'transaction_id')::uuid",p);
+        bl_repair_query("DELETE FROM branchlab_g0.graphs WHERE id IN (SELECT jsonb_array_elements_text($1->'members'))",p);
+        return "{\"status\":\"CANCELLED\"}";
+    }
+    p = candidate(p);
+    if (!strcmp(op,"discard_candidate"))
+    {
+        bl_repair_query("DELETE FROM branchlab_g0.transaction_generations WHERE graph=$1->>'scratch'",p);
+        bl_repair_query("DELETE FROM branchlab_g0.graphs WHERE id=$1->>'scratch'",p);
+        return "{\"status\":\"DISCARDED\"}";
+    }
+    if (!strcmp(op,"advance_transaction_repair") || !strcmp(op,"record_transaction_output") ||
+        !strcmp(op,"finish_transaction_repair"))
+    {
+        if (!strcmp(op,"record_transaction_output"))
+            bl_repair_require("SELECT $1 ? 'output' AND jsonb_typeof($1->'step_token')='string'",p,"missing model output or step token");
+        return replay(op,p,source);
+    }
+    scratch = graph_payload(p,"scratch");
+    check_frozen(p,scratch);
+    if (!strcmp(op,"get_candidate_context"))
+        return context(p,scratch);
+    if (!strcmp(op,"activate_candidate"))
+        return activate(p);
+    bl_repair_require("SELECT $1->>'origin' IN ('model','stub','conservative')",p,"provide candidate plan origin");
+    if (!strcmp(op,"build_candidate_core"))
+        return build_core(p,scratch);
+    return build_semantics(p,scratch);
+}

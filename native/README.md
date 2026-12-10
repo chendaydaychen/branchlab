@@ -561,3 +561,10 @@ python3 -m examples.local_reexecution
 python3 -m pytest -q -rs
 python3 -m benchmarks.local_reexecution --repetitions 5 --output /tmp/repair_benchmark.json
 ```
+## 任务 09C 图版本与多轮修复（扩展 1.9）
+
+构建并提交初始 staged G2 后，用 `LogicalTransaction.adopt(graph, task=task)` 创建逻辑事务。服务端维护单一活跃图、父子版本和修复预算。managed 图的普通入口仅用于 G0/PWS 诊断。生命周期操作通过事务 ID，并使用 expected_generation 和 attempt_id 校验版本。
+
+`repair_until_observed_valid` 在空闲 autocommit 连接上驱动独立 RR、候选 G0 COMMIT、C1/G1、SVN/G2 和复用契约重建、原子激活及后续 RR。模型收到真实候选上下文，候选规则使用新的节点与边。省略规则回调可使用空计划。成功结束状态为 NO_REPAIR_NEEDED，碰撞和超限分别返回 WRITE_BLOCKED 和 REPAIR_LIMIT。
+
+`discard_candidate` 清理未激活版本。`cancel_transaction` 清理所有关联版本、尝试和 PWS。任务 10 接管业务发布。复现实验使用 `python3 -m examples.graph_generations` 和 `python3 -m benchmarks.graph_generations --output /tmp/graph_generations.json`。

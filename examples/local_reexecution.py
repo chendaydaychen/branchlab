@@ -26,14 +26,20 @@ def build_order(g):
 
 
 def order_plan(g, history, events, *, omit_output=False):
+    records = {event: g.record(node) for event, node in events.items() if event in ("Q1", "Q2")}
+    return order_contract(history["edges"], events, records, omit_output=omit_output)
+
+
+def order_contract(input_edges, events, records, *, omit_output=False):
     q1, q2, l1, l2 = (events[e] for e in ("Q1", "Q2", "L1", "L2"))
 
     def binding(name, source, column, component):
-        table = g.record(source)["logical_dependencies"][0]["table_id"]
+        record = records["Q1" if source == q1 else "Q2"]
+        table = record["logical_dependencies"][0]["table_id"]
         return dict(name=name, source_sql_id=source, table_id=table,
                     column_id=column, row_key={"id": component})
 
-    edges = [e["id"] for e in history["edges"] if e["dst"] == l2 and
+    edges = [e["id"] for e in input_edges if e["dst"] == l2 and
              e["type"] in ("DATA_FLOW", "OUTPUT") and not (omit_output and e["type"] == "OUTPUT")]
     return dict(version=1, contracts=[
         dict(contract_id="logistics", protected_result_id=l2, output_field="logistics",

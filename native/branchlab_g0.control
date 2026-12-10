@@ -1,4 +1,4 @@
 comment = 'BranchLab conservative physical dependency graph (G0)'
-default_version = '1.8'
+default_version = '1.9'
 module_pathname = '$libdir/branchlab_g0'
 relocatable = false

@@ -200,26 +200,31 @@ check_relations(Jsonb *p)
     }
 }
 
-static char *
-begin_repair(Jsonb *p, bool eager)
+void
+bl_repair_check_source(Jsonb *p)
 {
-    Jsonb *setup;
-    char *report;
-    char *created;
-
-    bl_pws_keys(p,",graph,");
-    require_rr();
     if (!bl_pws_is_staged(p))
         elog(ERROR,"repair requires a staged source graph");
-    bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.repair_attempts "
-                      "WHERE source=$1->>'graph' AND NOT finished)",p,"source has an active repair attempt");
     bl_repair_require("SELECT count(*) BETWEEN 1 AND 1000 FROM branchlab_g0.nodes "
                       "WHERE graph=$1->>'graph' AND kind IN ('SQL','LLM')",p,"repair supports 1 to 1000 execution steps");
     check_templates(p);
     check_relations(p);
-    report = bl_propagate_invalidations(p);
-    setup = bl_repair_merge(p,psprintf("{\"report\":%s,\"eager\":%s}",report,eager?"true":"false"));
-    created = bl_repair_one(
+}
+
+char *
+bl_repair_observe(Jsonb *p)
+{
+    require_rr();
+    bl_repair_check_source(p);
+    return bl_propagate_invalidations(p);
+}
+
+char *
+bl_repair_start(Jsonb *p, bool eager, const char *report)
+{
+    Jsonb *setup = bl_repair_merge(p,psprintf("{\"report\":%s,\"eager\":%s}",report,eager?"true":"false"));
+
+    return bl_repair_one(
         "WITH scratch AS (INSERT INTO branchlab_g0.graphs(id,backend_start,execution_mode) "
         "SELECT 'repair_'||gen_random_uuid()::text,backend_start,'staged' FROM branchlab_g0.graphs WHERE id=$1->>'graph' RETURNING id),"
         "a AS (INSERT INTO branchlab_g0.repair_attempts(id,source,scratch,report,eager) "
@@ -230,7 +235,16 @@ begin_repair(Jsonb *p, bool eager)
         "SELECT a.scratch,r.relid,r.pk,r.signature FROM a,branchlab_g0.relations r WHERE r.graph=$1->>'graph' RETURNING relid) "
         "SELECT jsonb_build_object('attempt_id',id,'scratch_graph',scratch,'status','STARTED',"
         "'report',$1->'report','authoritative_for_commit',false) FROM a",setup);
-    return created;
+}
+
+static char *
+begin_repair(Jsonb *p, bool eager)
+{
+    bl_pws_keys(p,",graph,");
+    require_rr();
+    bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.repair_attempts "
+                      "WHERE source=$1->>'graph' AND NOT finished)",p,"source has an active repair attempt");
+    return bl_repair_start(p,eager,bl_repair_observe(p));
 }
 
 static Jsonb *

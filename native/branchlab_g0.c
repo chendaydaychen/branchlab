@@ -23,6 +23,7 @@
 #include "invalidation_propagation.h"
 #include "private_write_set.h"
 #include "repair_internal.h"
+#include "graph_generations.h"
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
@@ -732,7 +733,9 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
     if (!JB_ROOT_IS_OBJECT(p))
         elog(ERROR, "payload must be an object");
     SPI_connect();
-    if (!strcmp(op,"create_staged_graph"))
+    if (bl_generation_operation(op))
+        out=bl_generation_call(op,p);
+    else if (!strcmp(op,"create_staged_graph"))
     {
         bl_pws_keys(p,",graph,"); field(p,"graph",true);
         if (strcmp(scalar("SELECT to_regclass('branchlab_g0.private_write_set') IS NOT NULL",p),"t")) elog(ERROR,"staged graphs require extension 1.7");
@@ -753,6 +756,7 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         bool mutate = !strcmp(op,"register") || !strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert") ||
                       !strcmp(op,"llm") || !strcmp(op,"add_edge");
         check_graph(p, mutate);
+        bl_generation_guard(op,p);
         bl_repair_guard(op,p);
         if (bl_repair_operation(op))
             out=bl_repair_call(op,p);
