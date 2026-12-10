@@ -352,13 +352,30 @@ capture_row(Jsonb *p, const char *sqlnode, const char *oid,
         quote_literal_cstr(r->version), write ? sqlnode : r->producer ? r->producer : "NULL::bigint",
         r->intent ? psprintf("|| jsonb_build_object('version_source','private_intent','intent_id',%s)",quote_literal_cstr(r->intent)) : "",
         quote_literal_cstr(r->value)), p);
-    /* Each column still gets an edge in DataNode ID order. A single insert
-     * per row avoids planning and running revision triggers per column. */
+    /* Each READ still gets an edge in DataNode ID order. Preserve the
+     * existing statement boundaries of staged WRITE edges. */
+    if (write)
+    {
+        uint64 count,i;
+        char **ids;
+
+        run(psprintf("SELECT id FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
+                     "AND kind='Data' AND body->>'table_id'=%s AND body->'row_id'=%s::jsonb "
+                     "AND body->>'version_ref'=%s ORDER BY id",quote_literal_cstr(oid),
+                     quote_literal_cstr(r->key),quote_literal_cstr(r->version)),p);
+        count=SPI_processed;
+        ids=palloc(sizeof(char *)*Max(count,1));
+        for (i=0;i<count;i++)
+            ids[i]=cell(i,1);
+        for (i=0;i<count;i++)
+            edge(p,sqlnode,ids[i],"WRITE",NULL);
+        return;
+    }
     run(psprintf("INSERT INTO branchlab_g0.edges(graph,src,dst,type) "
-                 "SELECT $1->>'graph',%s,%s,%s FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
+                 "SELECT $1->>'graph',id,%s,'READ' FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
                  "AND kind='Data' AND body->>'table_id'=%s AND body->'row_id'=%s::jsonb "
                  "AND body->>'version_ref'=%s ORDER BY id ON CONFLICT(graph,src,dst,type) DO UPDATE SET data_set=NULL",
-                 write ? sqlnode : "id",write ? "id" : sqlnode,write ? "'WRITE'" : "'READ'",quote_literal_cstr(oid),
+                 sqlnode,quote_literal_cstr(oid),
                  quote_literal_cstr(r->key), quote_literal_cstr(r->version)), p);
     if (!write)
     {
