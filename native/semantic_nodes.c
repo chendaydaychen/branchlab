@@ -7,6 +7,7 @@
 #include "lib/stringinfo.h"
 #include "utils/builtins.h"
 #include "utils/jsonb.h"
+#include "utils/memutils.h"
 #include "utils/numeric.h"
 #include "catalog/pg_type_d.h"
 #include "semantic_nodes.h"
@@ -51,6 +52,11 @@ typedef struct Compiled
     Binding bindings[MAX_BINDINGS];
     SemExpr *root;
 } Compiled;
+
+struct FrozenSvnSet
+{
+    Compiled *rules[MAX_RULES];
+};
 
 typedef struct Value
 {
@@ -529,17 +535,39 @@ compile_plan(Jsonb *p,bool install)
     appendStringInfoString(&out,"]}"); return out.data;
 }
 
+static Compiled *
+decode_definition(Jsonb *definition)
+{
+    Jsonb *bindings=array(get(definition,"bindings",true),MAX_BINDINGS);
+    JsonbIterator *it=JsonbIteratorInit(&bindings->root);
+    JsonbIteratorToken token;
+    JsonbValue item;
+    Compiled *r=palloc0(sizeof(Compiled));
+
+    r->rule_id=string(get(definition,"rule_id",true));
+    while ((token=JsonbIteratorNext(&it,&item,true))!=WJB_DONE)
+        if (token==WJB_ELEM)
+        {
+            Jsonb *b=object(&item);
+            Binding *slot=&r->bindings[r->nbindings++];
+            slot->name=string(get(b,"name",true)); slot->oid=(Oid)integer(get(b,"type_oid",true));
+            slot->historical=number(string(get(b,"historical_value",true)));
+        }
+    r->root=compile_expr(get(definition,"predicate",true),r,1);
+    if (!r->root->boolean) elog(ERROR,"invalid stored semantic AST");
+    return r;
+}
+
 static char *
-evaluate_node(Jsonb *p,bool current)
+evaluate_node(Jsonb *p,bool current,const Compiled *r)
 {
     int64 id=integer(get(p,"svn_id",true));
     char *mode=string(get(p,"mode",true));
     bool historical=!strcmp(mode,"historical");
-    Jsonb *definition,*bindings,*values=NULL;
+    Jsonb *values=NULL;
     JsonbIterator *it;
     JsonbIteratorToken token;
     JsonbValue item;
-    Compiled *r=palloc0(sizeof(Compiled));
     Numeric frame[MAX_BINDINGS];
     const char *reason=NULL;
     Value result;
@@ -553,20 +581,8 @@ evaluate_node(Jsonb *p,bool current)
         if (strlen(json(get(p,"values",true)))>MAX_BYTES) elog(ERROR,"semantic frame exceeds 1 MiB");
     }
     if (id<=0 || id>MAX_RULES) elog(ERROR,"invalid SVN ID");
-    definition=parse(one(psprintf("SELECT definition FROM branchlab_g0.semantic_nodes WHERE graph=$1->>'graph' AND svn_id=" INT64_FORMAT,id),p));
-    r->rule_id=string(get(definition,"rule_id",true));
-    bindings=array(get(definition,"bindings",true),MAX_BINDINGS);
-    it=JsonbIteratorInit(&bindings->root);
-    while ((token=JsonbIteratorNext(&it,&item,true))!=WJB_DONE)
-        if (token==WJB_ELEM)
-        {
-            Jsonb *b=object(&item);
-            Binding *slot=&r->bindings[r->nbindings++];
-            slot->name=string(get(b,"name",true)); slot->oid=(Oid)integer(get(b,"type_oid",true));
-            slot->historical=number(string(get(b,"historical_value",true)));
-        }
-    r->root=compile_expr(get(definition,"predicate",true),r,1);
-    if (!r->root->boolean) elog(ERROR,"invalid stored semantic AST");
+    if (!r)
+        r=decode_definition(parse(one(psprintf("SELECT definition FROM branchlab_g0.semantic_nodes WHERE graph=$1->>'graph' AND svn_id=" INT64_FORMAT,id),p)));
     if (values)
     {
         it=JsonbIteratorInit(&values->root);
@@ -613,6 +629,40 @@ evaluate_node(Jsonb *p,bool current)
     return psprintf("{\"svn_id\":" INT64_FORMAT ",\"rule_id\":\"%s\",\"input_source\":\"%s\",\"result\":\"%s\",\"reason\":\"%s\"}",
         id,r->rule_id,current ? "current_database_snapshot" : mode,!result.known ? "UNKNOWN" : result.boolean ? "TRUE" : "FALSE",
         !result.known ? result.reason : result.boolean ? "predicate_true" : "predicate_false");
+}
+
+FrozenSvnSet *
+bl_compile_frozen_svns(Jsonb *p, int *compiled_count)
+{
+    MemoryContext destination=CurrentMemoryContext;
+    FrozenSvnSet *set=palloc0(sizeof(*set));
+    uint64 row;
+
+    query("SELECT svn_id,definition FROM branchlab_g0.semantic_nodes WHERE graph=$1->>'graph' ORDER BY svn_id",p);
+    /* SPI restores its procedure context. Decode every owned pointer in the
+     * caller's explicitly selected long-lived context. */
+    MemoryContextSwitchTo(destination);
+    if (SPI_processed>MAX_RULES)
+        elog(ERROR,"too many frozen semantic rules");
+    for (row=0;row<SPI_processed;row++)
+    {
+        int id=pg_strtoint32(cell(row,1));
+
+        if (id!=row+1)
+            elog(ERROR,"invalid frozen SVN order");
+        set->rules[id-1]=decode_definition(parse(cell(row,2)));
+        (*compiled_count)++;
+    }
+    return set;
+}
+
+char *
+bl_eval_frozen_svn(const FrozenSvnSet *set, int64 id, Jsonb *p)
+{
+    if (id<1 || id>MAX_RULES || !set->rules[id-1] || integer(get(p,"svn_id",true))!=id ||
+        strcmp(string(get(p,"mode",true)),"supplied"))
+        elog(ERROR,"invalid frozen SVN evaluation identity");
+    return evaluate_node(p,true,set->rules[id-1]);
 }
 
 static char *
@@ -675,7 +725,7 @@ char *
 bl_semantic_evaluate_current(Jsonb *p)
 {
     if (strcmp(string(get(p,"mode",true)),"supplied")) elog(ERROR,"internal current frame required");
-    return evaluate_node(p,true);
+    return evaluate_node(p,true,NULL);
 }
 
 char *
@@ -688,7 +738,7 @@ bl_semantic_call(const char *op,Jsonb *p)
         elog(ERROR,"semantic nodes require frozen G1");
     if (!strcmp(op,"get_semantic_context")) return context(p);
     if (!strcmp(op,"compile_semantic_plan") || !strcmp(op,"install_semantic_nodes")) return compile_plan(p,!strcmp(op,"install_semantic_nodes"));
-    if (!strcmp(op,"evaluate_semantic_node")) return evaluate_node(p,false);
+    if (!strcmp(op,"evaluate_semantic_node")) return evaluate_node(p,false,NULL);
     keys(p,",graph,");
     return nodes(p);
 }

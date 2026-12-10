@@ -18,6 +18,7 @@
 #include "semantic_nodes.h"
 #include "semantic_graph.h"
 #include "private_write_set.h"
+#include "frozen_graph_runtime.h"
 
 #define MAX_ROWS 10000
 #define MAX_READS 100000
@@ -319,26 +320,50 @@ append_observed_row(StringInfo out, Oid oid, const char *key,
     bounded(out->len);
 }
 
+static const char *
+static_selector(FrozenUse *frozen, unsigned slot, Oid relid, const char *sql, Jsonb *p)
+{
+    const char *saved=bl_frozen_static(frozen,slot,relid,NULL);
+    const char *result;
+
+    if (saved)
+    {
+#ifdef BRANCHLAB_FROZEN_COMPARE
+        if (strcmp(saved,one(sql,p)))
+            elog(ERROR,"frozen selector differs from reference");
+#endif
+        return saved;
+    }
+    result=one(sql,p);
+    bounded(strlen(result));
+    frozen->selectors++;
+    return bl_frozen_static(frozen,slot,relid,result);
+}
+
 static void
 fetch_effective(Jsonb *p, const Source *source, Jsonb *types, const char *key_sql,
-                StringInfo frame, IncrementalObservation *obs)
+                StringInfo frame, IncrementalObservation *obs, FrozenUse *frozen)
 {
     Jsonb *plan,*keys,*columns;
     StringInfoData definitions, equality, converted;
     char *projected;
     int i, start, nkeys, ncols;
 
-    plan=parse(one(psprintf(
+    const char *selector=static_selector(frozen,2,source->oid,psprintf(
         "WITH reads AS MATERIALIZED (SELECT n.body->'row_id' key,n.body->>'column_id' col "
         "FROM branchlab_g0.core_graphs c CROSS JOIN LATERAL unnest(c.physical_data_nodes) e(id) "
         "JOIN branchlab_g0.nodes n ON n.graph=c.graph AND n.id=e.id "
-        "WHERE c.graph=$1->>'graph' AND (n.body->>'table_id')::oid=%u AND n.body->>'producer' IS NULL),"
-        "wanted AS (SELECT key,true body FROM reads UNION ALL "
+        "WHERE c.graph=$1->>'graph' AND (n.body->>'table_id')::oid=%u AND n.body->>'producer' IS NULL) "
+        "SELECT jsonb_build_object('keys',(SELECT coalesce(jsonb_agg(DISTINCT key ORDER BY key),'[]') FROM reads),"
+        "'columns',(SELECT coalesce(jsonb_agg(DISTINCT col ORDER BY col),'[]') FROM reads))",source->oid),p);
+
+    plan=parse(one(psprintf(
+        "WITH wanted AS (SELECT key,true body FROM jsonb_array_elements($1->'selector'->'keys') key UNION ALL "
         "SELECT row_id,false FROM branchlab_g0.private_write_set WHERE graph=$1->>'graph' AND relid=%u),"
         "unique_keys AS (SELECT key,bool_or(body) body FROM wanted GROUP BY key) "
         "SELECT jsonb_build_object('keys',(SELECT coalesce(jsonb_agg(jsonb_build_object('key',key,'body',body) ORDER BY key),'[]') FROM unique_keys),"
-        "'columns',(SELECT coalesce(jsonb_agg(DISTINCT col ORDER BY col),'[]') FROM reads))",
-        source->oid,source->oid),p));
+        "'columns',$1->'selector'->'columns')",
+        source->oid),payload(p,psprintf("\"selector\":%s",selector))));
     bounded(VARSIZE_ANY(plan));
     keys=JsonbValueToJsonb(get(plan,"keys"));
     columns=JsonbValueToJsonb(get(plan,"columns"));
@@ -413,9 +438,9 @@ fetch_effective(Jsonb *p, const Source *source, Jsonb *types, const char *key_sq
 
 static void
 collect_ranges(Jsonb *p, const Source *source, const char *key_sql,
-               StringInfo matches, IncrementalObservation *obs)
+               StringInfo matches, IncrementalObservation *obs, FrozenUse *frozen)
 {
-    Jsonb *ranges=parse(one(psprintf(
+    Jsonb *ranges=parse(static_selector(frozen,3,source->oid,psprintf(
         "WITH r AS (SELECT signature FROM branchlab_g0.relations WHERE graph=$1->>'graph' AND relid=%u),"
         "d AS (SELECT DISTINCT coalesce(dep->'filter','{}') AS filter,coalesce(dep->'predicates','[]') AS predicates "
         "FROM branchlab_g0.nodes q CROSS JOIN LATERAL jsonb_array_elements(q.body->'logical_dependencies') dep "
@@ -461,7 +486,8 @@ collect_ranges(Jsonb *p, const Source *source, const char *key_sql,
 }
 
 static void
-observe_incremental(Jsonb *p, Source *sources, int n, int *rows, IncrementalObservation *obs)
+observe_incremental(Jsonb *p, Source *sources, int n, int *rows, IncrementalObservation *obs,
+                    FrozenUse *frozen)
 {
     StringInfoData inventory,frame,matches;
     Jsonb **types=palloc0(sizeof(Jsonb *)*Max(n,1));
@@ -470,7 +496,21 @@ observe_incremental(Jsonb *p, Source *sources, int n, int *rows, IncrementalObse
     int i;
 
     INSTR_TIME_SET_CURRENT(phase);
-    obs->static_counts=incremental_counts(p);
+    {
+        const char *counts=bl_frozen_static(frozen,1,InvalidOid,NULL);
+
+        if (!counts)
+        {
+            counts=incremental_counts(p);
+            frozen->selectors++;
+            bl_frozen_static(frozen,1,InvalidOid,counts);
+        }
+#ifdef BRANCHLAB_FROZEN_COMPARE
+        else if (strcmp(counts,incremental_counts(p)))
+            elog(ERROR,"frozen ERS counts differ from reference");
+#endif
+        obs->static_counts=(char *)counts;
+    }
     {
         Jsonb *counts=parse(obs->static_counts);
         int64 external=integer(get(counts,"external_read_data_node_count"));
@@ -481,6 +521,7 @@ observe_incremental(Jsonb *p, Source *sources, int n, int *rows, IncrementalObse
         if (external>=1024 && effective==external)
         {
             obs->fallback="dense_effective_external_reads";
+            bl_frozen_finish_selectors(frozen);
             return;
         }
     }
@@ -532,7 +573,7 @@ observe_incremental(Jsonb *p, Source *sources, int n, int *rows, IncrementalObse
     check_keys(p,inventory.data);
     obs->key_scan_ms=elapsed(&phase);
     for (i=0;i<n;i++)
-        fetch_effective(p,&sources[i],types[i],keys[i],&frame,obs);
+        fetch_effective(p,&sources[i],types[i],keys[i],&frame,obs,frozen);
     appendStringInfoChar(&frame,']');
     require_true(
         "WITH expected AS (SELECT (n.body->>'table_id')::oid rel,n.body->'row_id' key,n.body->>'column_id' col "
@@ -550,13 +591,14 @@ observe_incremental(Jsonb *p, Source *sources, int n, int *rows, IncrementalObse
         "incremental physical observation coverage mismatch");
     obs->fetch_ms=elapsed(&phase);
     for (i=0;i<n;i++)
-        collect_ranges(p,&sources[i],keys[i],&matches,obs);
+        collect_ranges(p,&sources[i],keys[i],&matches,obs,frozen);
     appendStringInfoChar(&matches,']');
     obs->range_ms=elapsed(&phase);
     bounded((Size)inventory.len+frame.len+matches.len);
     obs->inventory=inventory.data;
     obs->frame=frame.data;
     obs->matches=matches.data;
+    bl_frozen_finish_selectors(frozen);
 }
 
 static char *
@@ -695,7 +737,8 @@ find_observation(Observation *rows,int count,int64 id)
 }
 
 static char *
-evaluate_affected(Jsonb *p,Jsonb *nodes,Observation *rows,int count,char **results,int *evaluated)
+evaluate_affected(Jsonb *p,Jsonb *nodes,Observation *rows,int count,char **results,int *evaluated,
+                  FrozenUse *frozen)
 {
     JsonbIterator *it=JsonbIteratorInit(&nodes->root);
     JsonbValue v;
@@ -737,7 +780,7 @@ evaluate_affected(Jsonb *p,Jsonb *nodes,Observation *rows,int count,char **resul
                 else elog(ERROR,"non-numeric trusted SVN frame");
             }
             appendStringInfoChar(&values,'}'); appendStringInfoChar(&observed,']');
-            evaluation=parse(bl_semantic_evaluate_current(payload(p,psprintf("\"svn_id\":" INT64_FORMAT
+            evaluation=parse(bl_frozen_evaluate(frozen,id,payload(p,psprintf("\"svn_id\":" INT64_FORMAT
                 ",\"mode\":\"supplied\",\"values\":%s",id,values.data))));
             if (bad && strcmp(string(get(evaluation,"result")),"UNKNOWN")) elog(ERROR,"unreliable current binding escaped UNKNOWN");
             appendStringInfo(&out,"%s{\"svn_id\":" INT64_FORMAT ",\"rule_id\":%s,\"result\":%s,\"reason\":%s,"
@@ -825,6 +868,7 @@ bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
     bool staged,sparse;
     Source *sources;
     IncrementalObservation observation={0};
+    FrozenUse frozen={0};
     Jsonb *scope;
     instr_time phase,total;
     double frame_ms,compare_ms,filter_ms,reverse_ms,evaluate_ms,gate_ms,logical_ms,total_ms;
@@ -851,11 +895,13 @@ bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
     identity=one("SELECT jsonb_build_object('validation_id',gen_random_uuid(),'snapshot',pg_current_snapshot()::text,"
         "'snapshot_scope','repeatable_read_transaction','input_source','current_database_snapshot','authoritative_for_commit',false,"
         "'snapshot_note','caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence')",p);
+    if (incremental)
+        bl_frozen_prepare(p,false,true,&frozen);
     sources=lock_sources(p,staged,incremental && staged,&tables);
     if (incremental)
     {
         if (staged)
-            observe_incremental(p,sources,tables,&rows,&observation);
+            observe_incremental(p,sources,tables,&rows,&observation,&frozen);
         else
             observation.fallback="legacy_execution";
     }
@@ -872,7 +918,7 @@ bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
     filtered=filter_observations(q); filters=parse(filtered); versions=version_changes(q); filter_ms=elapsed(&phase);
     q=payload(p,psprintf("\"data_node_ids\":%s",json(get(filters,"trigger_ids"))));
     svns=bl_semantic_graph_call("get_affected_semantic_nodes",q); reverse_ms=elapsed(&phase);
-    evaluations=evaluate_affected(p,parse(svns),observations,count,&results,&evaluated); evaluate_ms=elapsed(&phase);
+    evaluations=evaluate_affected(p,parse(svns),observations,count,&results,&evaluated,incremental ? &frozen : NULL); evaluate_ms=elapsed(&phase);
     gates=bl_semantic_graph_resolve_current(payload(p,psprintf("\"data_node_ids\":%s,\"validation_results\":%s",
         json(get(filters,"trigger_ids")),results))); gate_ms=elapsed(&phase);
     logical=logical_checks(payload(p,sparse ?
@@ -931,14 +977,14 @@ bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
             "SELECT coalesce(jsonb_agg(x ORDER BY (x->>'data_node_id')::bigint),'[]') "
             "FROM jsonb_array_elements($1->'observations') x WHERE (x->>'in_ers')::bool",
             payload(p,psprintf("\"observations\":%s",json(get(filters,"unverifiable_observations")))));
-        scope=payload(p,psprintf("\"report\":%s,\"effective_versions\":%s,\"effective_u\":%s,"
+        scope=payload(p,psprintf("\"report\":%s,\"effective_versions\":%s,\"effective_u\":%s,\"runtime\":%s,"
             "\"static\":%s,\"fallback\":%s,\"stats\":{"
             "\"physical_requested_keys\":%d,\"physical_found_keys\":%d,\"physical_missing_keys\":%d,"
             "\"physical_projected_cells\":%d,\"physical_projected_bytes\":%d,\"physical_query_count\":%d,"
             "\"key_scan_rows\":%d,\"key_scan_query_count\":%d,\"key_inventory_bytes\":%zu,"
             "\"logical_query_count\":%d,\"logical_matching_key_rows\":%d,"
             "\"plan_ms\":%.6f,\"key_scan_ms\":%.6f,\"physical_fetch_ms\":%.6f,\"logical_query_ms\":%.6f}",
-            report,effective_versions,effective_u,sparse ? observation.static_counts : "null",
+            report,effective_versions,effective_u,bl_frozen_metrics(&frozen),sparse ? observation.static_counts : "null",
             observation.fallback ? json(&(JsonbValue){.type=jbvString,.val.string={.val=(char *)observation.fallback,
                 .len=(int)strlen(observation.fallback)}}) : "null",
             observation.requested,observation.found,observation.requested-observation.found,observation.cells,
@@ -948,7 +994,8 @@ bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
             observation.fetch_ms,observation.range_ms));
         report=one(
             "SELECT ($1->'report') || jsonb_build_object('requested_mode','ers_incremental',"
-            "'effective_version_changes',$1->'effective_versions','effective_unverifiable_observations',$1->'effective_u') || "
+            "'effective_version_changes',$1->'effective_versions','effective_unverifiable_observations',$1->'effective_u',"
+            "'frozen_runtime',$1->'runtime') || "
             "CASE WHEN $1->'fallback'<>'null' THEN jsonb_build_object('observation_mode','full_diagnostic',"
             "'physical_diagnostic_scope','all_external','full_physical_diagnostics_available',true,'fallback_reason',$1->'fallback') "
             "ELSE jsonb_build_object('observation_mode','ers_incremental','physical_diagnostic_scope','effective_external_only',"

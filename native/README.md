@@ -614,3 +614,9 @@ python3 -m benchmarks.semantic_commit --repetitions 5 --output /tmp/branchlab11-
 `validate_conflicts_incremental` 和 `propagate_invalidations_incremental` 接收冻结图 ID。两者需要显式的读写 RR 事务。增量路径按有效外部键批量读取必要列和真实行版本，同时独立构造全表主键清单及逻辑匹配键集，并核对全部私有写入键。全局物理诊断在增量结果中为 JSON `null`。全量回退报告会给出实际模式和原因。
 
 托管修复可以调用 `begin_transaction_round_incremental`。刷新会继续提供完整业务帧给任务 12B 的认证器。`BRANCHLAB_CERTIFICATION=compare` 构建会在记录增量托管轮之前比对同一快照下的全量传播决策。1.13 到 1.14 的升级无目录 DDL。
+
+## 任务 12C2 冻结图认证复用（扩展 1.15）
+
+执行 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.15'` 会为已有 G2 目录回填受保护的 UUID 版本标记。原生后端在顶层事务提交后保留一个已审核的冻结图。后续托管增量轮可复用有效读集和过滤模板，最终语义认证可复用同一图的静态审核和已编译规则。每次观察仍读取业务值并重新求值。最终语义提交在业务锁前以 `FOR SHARE` 保护版本标记。
+
+PGXS 默认使用缓存。`BRANCHLAB_FROZEN_RUNTIME=reference` 禁用复用，`BRANCHLAB_FROZEN_RUNTIME=compare` 重跑静态检查并比对运行时值的求值结果。可与 `BRANCHLAB_CERTIFICATION=compare` 一起编译。更换构建选项前执行 `make clean`。

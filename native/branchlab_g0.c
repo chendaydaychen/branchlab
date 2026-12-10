@@ -24,6 +24,7 @@
 #include "private_write_set.h"
 #include "repair_internal.h"
 #include "graph_generations.h"
+#include "frozen_graph_runtime.h"
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
@@ -800,6 +801,7 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         else if (!strcmp(op,"release"))
         {
             run("DELETE FROM branchlab_g0.graphs WHERE id=$1->>'graph'", p);
+            bl_frozen_invalidate();
             out = "{\"released\":true}";
         }
         else if (!strcmp(op,"get_node") || !strcmp(op,"get_execution_record"))

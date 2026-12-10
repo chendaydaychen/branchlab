@@ -10,6 +10,7 @@
 #include "repair_internal.h"
 #include "semantic_commit.h"
 #include "semantic_nodes.h"
+#include "frozen_graph_runtime.h"
 
 static double
 milliseconds_since(instr_time start)
@@ -63,14 +64,16 @@ struct FinalAuthorityWitness
     FullTransactionId xid;
     char *identity;
     char *timings;
+    Jsonb *source;
+    FrozenUse frozen;
     bool consumed;
 };
 
 static const char *identity_sql =
     "SELECT jsonb_build_array($1->'transaction_id',$1->'graph',$1->'generation',$1->'mode')::text";
 
-static char *
-check_authority(Jsonb *p)
+char *
+bl_check_frozen_authority(Jsonb *p)
 {
     char *compiled;
     Jsonb *plan;
@@ -158,11 +161,12 @@ static const char *path_sql =
     "'representation_only',EXISTS(SELECT 1 FROM diff WHERE old_cell=new_cell AND jsonb_typeof(old_cell)='number'))";
 
 static char *
-evaluate_guards(Jsonb *p)
+evaluate_guards(Jsonb *p, FrozenUse *frozen)
 {
     StringInfoData out;
     uint64 i, count;
     char **requests;
+    int *ids;
 
     bl_repair_query(
         "WITH active AS (SELECT DISTINCT (r->>'target_id')::bigint target FROM jsonb_array_elements($1->'paths') r),"
@@ -180,18 +184,22 @@ evaluate_guards(Jsonb *p)
         "'values',jsonb_object_agg(b->>'name',CASE WHEN matched AND jsonb_typeof(current_value)='number' "
         "THEN jsonb_build_object('type','numeric','value',current_value::text) ELSE 'null' END),"
         "'binding_observations',jsonb_agg(b || jsonb_build_object('matched',matched,'current_token',new_token,"
-        "'current_value',current_value) ORDER BY ord)) FROM bindings GROUP BY svn_id,definition ORDER BY svn_id",p);
+        "'current_value',current_value) ORDER BY ord)),svn_id FROM bindings GROUP BY svn_id,definition ORDER BY svn_id",p);
     count = SPI_processed;
     requests = palloc(sizeof(char *)*Max(count,1));
+    ids = palloc(sizeof(int)*Max(count,1));
     for (i=0;i<count;i++)
+    {
         requests[i] = bl_repair_cell(i,1);
+        ids[i] = pg_strtoint32(bl_repair_cell(i,2));
+    }
     initStringInfo(&out);
     appendStringInfoChar(&out,'[');
     for (i=0;i<count;i++)
     {
         Jsonb *request = bl_repair_parse(requests[i]);
         Jsonb *args = bl_repair_parse(bl_repair_one("SELECT $1-'definition'-'binding_observations'",request));
-        char *evaluation = bl_semantic_evaluate_current(args);
+        char *evaluation = bl_frozen_evaluate(frozen,ids[i],args);
 
         request = bl_repair_merge(request,psprintf("{\"evaluation\":%s}",evaluation));
         appendStringInfo(&out,"%s%s",i?",":"",bl_repair_one("SELECT $1-'graph'-'mode'-'values'",request));
@@ -207,16 +215,37 @@ bl_prepare_final_authority(Jsonb *identity, Jsonb *source)
 {
     FinalAuthorityWitness *witness = palloc0(sizeof(*witness));
     instr_time started;
-    char *details;
+    const char *details;
 
     INSTR_TIME_SET_CURRENT(started);
-    details=check_authority(source);
+    bl_frozen_prepare(source,true,false,&witness->frozen);
+    details=witness->frozen.audit_details;
+    if (!witness->frozen.entry)
+    {
+        details=bl_check_frozen_authority(source);
+        witness->frozen.audits++;
+    }
+    if (!details)
+        details="{\"compile_calls\":0}";
     witness->timings=bl_repair_one(psprintf("SELECT %s::jsonb || jsonb_build_object("
         "'authority_ms',%.6f,'audit_version',1,'audit_location','prelock')",
         quote_literal_cstr(details),milliseconds_since(started)),source);
     witness->identity = bl_repair_one(identity_sql,identity);
     witness->xid = GetTopFullTransactionId();
+    witness->source=source;
     return witness;
+}
+
+int
+bl_final_authority_audits(const FinalAuthorityWitness *witness)
+{
+    return witness ? witness->frozen.audits : 0;
+}
+
+char *
+bl_final_frozen_metrics(const FinalAuthorityWitness *witness)
+{
+    return witness ? bl_frozen_metrics(&witness->frozen) : "null";
 }
 
 char *
@@ -238,6 +267,7 @@ bl_certify_semantic(Jsonb *identity, Jsonb *p, FinalAuthorityWitness *witness)
         strcmp(witness->identity,bl_repair_one(identity_sql,identity)))
         elog(ERROR,"missing or mismatched final authority witness");
     witness->consumed=true;
+    bl_frozen_check_final(witness->source,&witness->frozen);
     p = bl_repair_merge(p,"{\"semantic_contract_version\":\"joint_sufficiency_v1\"}");
     if (!strcmp(status,"WRITE_BLOCKED") || !strcmp(status,"UNVERIFIABLE"))
         return p;
@@ -250,7 +280,7 @@ bl_certify_semantic(Jsonb *identity, Jsonb *p, FinalAuthorityWitness *witness)
     p = bl_repair_merge(p,evidence);
     route_ms = milliseconds_since(phase);
     INSTR_TIME_SET_CURRENT(phase);
-    evidence = evaluate_guards(p);
+    evidence = evaluate_guards(p,&witness->frozen);
     ast_ms = milliseconds_since(phase);
     p = bl_repair_merge(p,psprintf("{\"guard_evaluations\":%s,\"semantic_timings_ms\":%s}",
         evidence,bl_repair_one(psprintf("SELECT %s::jsonb || jsonb_build_object('routes_ms',%.6f,'bindings_and_ast_ms',%.6f)",

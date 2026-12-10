@@ -7,6 +7,7 @@
 #include "effective_sets.h"
 #include "graph_generations.h"
 #include "final_commit.h"
+#include "frozen_graph_runtime.h"
 #include "private_write_set.h"
 #include "pruning_rules.h"
 #include "repair_internal.h"
@@ -460,6 +461,7 @@ bl_generation_call(const char *op, Jsonb *p)
             "WHERE transaction_id=($1->>'transaction_id')::uuid",p));
         bl_repair_query("DELETE FROM branchlab_g0.logical_transactions WHERE id=($1->>'transaction_id')::uuid",p);
         bl_repair_query("DELETE FROM branchlab_g0.graphs WHERE id IN (SELECT jsonb_array_elements_text($1->'members'))",p);
+        bl_frozen_invalidate();
         return "{\"status\":\"CANCELLED\"}";
     }
     p = candidate(p);
@@ -481,7 +483,12 @@ bl_generation_call(const char *op, Jsonb *p)
     if (!strcmp(op,"get_candidate_context"))
         return context(p,scratch);
     if (!strcmp(op,"activate_candidate"))
-        return activate(p);
+    {
+        char *result=activate(p);
+
+        bl_frozen_invalidate();
+        return result;
+    }
     bl_repair_require("SELECT $1->>'origin' IN ('model','stub','conservative')",p,"provide candidate plan origin");
     if (!strcmp(op,"build_candidate_core"))
         return build_core(p,scratch);

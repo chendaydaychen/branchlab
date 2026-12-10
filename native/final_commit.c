@@ -11,6 +11,7 @@
 #include "final_commit.h"
 #include "exact_observation.h"
 #include "semantic_commit.h"
+#include "frozen_graph_runtime.h"
 
 typedef struct FinalRelation
 {
@@ -455,10 +456,10 @@ bl_final_commit(Jsonb *p, Jsonb *source)
         "{\"preflight_ms\":%.6f,\"committable_ms\":%.6f,\"exact_reuse_audit_ms\":%.6f,"
         "\"authority_prelock_ms\":%.6f,\"authority_locked_ms\":0,\"authority_audit_count\":%d,"
         "\"authority_audit\":%s,\"lock_and_catalog_ms\":%.6f,\"lock_acquisition_ms\":%.6f,"
-        "\"frame_ms\":%.6f,\"certification_ms\":%.6f,\"semantic_certification_ms\":%.6f,\"native_runtime\":%s}",
-        preflight_ms,committable_ms,exact_reuse_ms,authority_ms,witness ? 1:0,
+        "\"frame_ms\":%.6f,\"certification_ms\":%.6f,\"semantic_certification_ms\":%.6f,\"native_runtime\":%s,\"frozen_runtime\":%s}",
+        preflight_ms,committable_ms,exact_reuse_ms,authority_ms,bl_final_authority_audits(witness),
         witness ? bl_final_authority_timings(witness):"null",lock_ms,acquire_ms,frame_ms,certify_ms,semantic_ms,
-        runtime_metrics ? runtime_metrics:"null"));
+        runtime_metrics ? runtime_metrics:"null",bl_final_frozen_metrics(witness)));
     if (strcmp(bl_repair_one("SELECT ($1->>'status' IN ('CERTIFIED','CERTIFIED_SEMANTIC'))",certificate),"t"))
     {
         timings=bl_repair_merge(timings,psprintf(
@@ -485,5 +486,6 @@ bl_final_commit(Jsonb *p, Jsonb *source)
         "SELECT ($1->>'transaction_id')::uuid,$1->>'graph',($1->>'generation')::int,$1->>'mode',$1->>'snapshot',"
         "$1->'certificate',$1->'publication',encode(sha256(convert_to(jsonb_build_array($1->'certificate',$1->'publication')::text,'UTF8')),'hex'),"
         "$1->'timings'",p);
+    bl_frozen_invalidate();
     return bl_commit_receipt(p);
 }
