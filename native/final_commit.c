@@ -9,6 +9,8 @@
 #include "private_write_set.h"
 #include "repair_internal.h"
 #include "final_commit.h"
+#include "exact_observation.h"
+#include "semantic_commit.h"
 
 typedef struct FinalRelation
 {
@@ -56,10 +58,11 @@ bl_commit_receipt(Jsonb *p)
 }
 
 static FinalRelation *
-lock_relations(Jsonb *source, uint64 *count)
+lock_relations(Jsonb *source, uint64 *count, double *acquire_ms)
 {
     FinalRelation *relations;
     uint64 i;
+    instr_time acquire;
 
     bl_repair_query(
         "SELECT r.relid::text,format('%I.%I',n.nspname,c.relname),r.pk::text,"
@@ -79,9 +82,11 @@ lock_relations(Jsonb *source, uint64 *count)
     }
     bl_repair_require(psprintf("SELECT count(*)=" UINT64_FORMAT " FROM branchlab_g0.relations "
         "WHERE graph=$1->>'graph'",*count),source,"registered final relation is missing");
+    INSTR_TIME_SET_CURRENT(acquire);
     for (i=0;i<*count;i++)
         bl_g0_run_source(psprintf("LOCK TABLE ONLY %s IN %s MODE",relations[i].name,
             relations[i].target ? "SHARE ROW EXCLUSIVE":"SHARE"),source,false);
+    *acquire_ms=elapsed(&acquire);
     for (i=0;i<*count;i++)
     {
         FinalRelation *r = &relations[i];
@@ -176,17 +181,22 @@ bl_certify_frame(Jsonb *p, const char *frame)
         "AND q.body->'visible_intent_refs' @> jsonb_build_array(w.intent_id::text)),"
         "pairs AS MATERIALIZED (SELECT coalesce(h.sql_id,c.sql_id) sql_id,coalesce(h.row_id,c.row_id) row_id,"
         "coalesce(h.own,c.own) own,h.version_ref old_token,c.version_ref new_token,h.data_ids,"
-        "h.value old_value,c.value new_value,h.value::text IS NOT DISTINCT FROM c.value::text equal_value "
+        "h.value old_value,c.value new_value," BL_EXACT_JSON("h.value") " IS NOT DISTINCT FROM "
+        BL_EXACT_JSON("c.value") " equal_value "
         "FROM h FULL JOIN cur c ON h.sql_id=c.sql_id AND h.row_id=c.row_id AND h.own=c.own),"
         "checks AS MATERIALIZED (SELECT q.id, q.relid, q.body->'visible_intent_refs' refs,"
         "(q.body->'pre_read_keys')::text historical_keys,"
         "(SELECT coalesce(jsonb_agg(v.row_id ORDER BY v.row_id),'[]') FROM cur v WHERE v.sql_id=q.id)::text new_keys,"
-        "q.writing OR (q.body->'result_ref')::text IS NOT DISTINCT FROM (SELECT "
-        "coalesce(jsonb_agg(v.value ORDER BY v.row_id),'[]') FROM cur v WHERE v.sql_id=q.id AND %s)::text result_equal,"
+        "q.writing OR " BL_EXACT_JSON("q.body->'result_ref'") " IS NOT DISTINCT FROM (SELECT "
+        BL_EXACT_JSON("coalesce(jsonb_agg(v.value ORDER BY v.row_id),'[]')") " FROM cur v WHERE v.sql_id=q.id AND %s) result_equal,"
+        "CASE WHEN $1->>'mode'='semantic_commit' AND NOT q.writing THEN (SELECT "
+        "coalesce(jsonb_agg(v.row_id ORDER BY v.row_id),'[]') FROM cur v WHERE v.sql_id=q.id AND %s) END matched_keys,"
+        "CASE WHEN $1->>'mode'='semantic_commit' AND NOT q.writing THEN (SELECT "
+        "coalesce(jsonb_agg(v.row_id ORDER BY v.row_id),'[]') FROM h v WHERE v.sql_id=q.id AND %s) END old_matched_keys,"
         "(SELECT count(*) FROM cur v WHERE v.sql_id=q.id) current_rows,"
         "(SELECT coalesce(jsonb_agg(h.row_id ORDER BY h.row_id),'[]') FROM h WHERE h.sql_id=q.id)::text reconstructed_keys,"
-        "q.writing OR (q.body->'result_ref')::text IS NOT DISTINCT FROM (SELECT "
-        "coalesce(jsonb_agg(v.value ORDER BY v.row_id),'[]') FROM h v WHERE v.sql_id=q.id AND %s)::text historical_result_valid "
+        "q.writing OR " BL_EXACT_JSON("q.body->'result_ref'") " IS NOT DISTINCT FROM (SELECT "
+        BL_EXACT_JSON("coalesce(jsonb_agg(v.value ORDER BY v.row_id),'[]')") " FROM h v WHERE v.sql_id=q.id AND %s) historical_result_valid "
         "FROM q),"
         "write_checks AS MATERIALIZED (SELECT w.intent_id,w.producer_sql_id,w.relid,w.row_id,f.version_ref "
         "FROM w LEFT JOIN f ON f.table_id=w.relid AND f.row_id=w.row_id),"
@@ -230,7 +240,9 @@ bl_certify_frame(Jsonb *p, const char *frame)
         "'generation',$1->'generation','snapshot',$1->'snapshot','locks',$1->'locks','raw_cell_count',(SELECT count(*) FROM raw),"
         "'per_sql',(SELECT coalesce(jsonb_agg(jsonb_build_object('sql_id',id,'table_id',relid::bigint,'own_prefix',refs,"
         "'full_key_set_equal',historical_keys IS NOT DISTINCT FROM new_keys,'query_result_equal',result_equal,"
-        "'current_rows',current_rows) ORDER BY id),'[]') FROM checks),"
+        "'current_rows',current_rows) || CASE WHEN $1->>'mode'='semantic_commit' THEN jsonb_build_object("
+        "'matched_keys',matched_keys,'historical_matched_keys',old_matched_keys,'matched_keys_equal',"
+        BL_EXACT_JSON("matched_keys") " IS NOT DISTINCT FROM " BL_EXACT_JSON("old_matched_keys") ") ELSE '{}' END ORDER BY id),'[]') FROM checks),"
         "'write_checks',(SELECT coalesce(jsonb_agg(to_jsonb(wc) ORDER BY producer_sql_id),'[]') FROM write_checks wc),"
         "'external_row_evidence',(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY sql_id,row_id),'[]') FROM pairs e WHERE NOT own),"
         "'version_repair_entries',(SELECT coalesce(jsonb_agg(jsonb_build_object('sql_id',sql_id,'row_id',row_id,"
@@ -238,7 +250,7 @@ bl_certify_frame(Jsonb *p, const char *frame)
         "FROM pairs WHERE NOT own AND old_token IS DISTINCT FROM new_token AND equal_value AND NOT changed AND NOT malformed "
         "AND NOT collision AND $1->>'mode'='exact_refresh'),"
         "'certified_under_locks',NOT(collision OR malformed OR changed) AND ($1 ? 'locks'),"
-        "'authoritative_for_commit',false) FROM flags",match,match),p);
+        "'authoritative_for_commit',false) FROM flags",match,match,match,match),p);
 }
 
 static char *
@@ -279,7 +291,7 @@ publish(Jsonb *p, const FinalRelation *relations, uint64 relation_count)
             elog(ERROR,"publication must return exactly one row");
         returned = bl_repair_cell(0,1);
         w = bl_repair_merge(w,psprintf("{\"returned\":%s}",returned));
-        bl_repair_require("SELECT ($1->'row_value')::text IS NOT DISTINCT FROM ($1->'returned'->'row')::text "
+        bl_repair_require("SELECT " BL_EXACT_JSON("$1->'row_value'") " IS NOT DISTINCT FROM " BL_EXACT_JSON("$1->'returned'->'row'") " "
             "AND $1->'row_id' IS NOT DISTINCT FROM $1->'returned'->'row_id' "
             "AND $1->'relid'=$1->'returned'->'table_id'",w,"published row differs from certified intent");
         appendStringInfo(&out,"%s%s",i?",":"",returned);
@@ -316,8 +328,8 @@ check_intent_values(Jsonb *source, const FinalRelation *relations, uint64 relati
             elog(ERROR,"intent target is not registered");
         normalized = bl_pws_normalize(intent,relations[r].name,oid);
         intent = bl_repair_merge(intent,psprintf("{\"normalized\":%s}",normalized));
-        bl_repair_require("SELECT ($1->'normalized')::text=($1->'value')::text AND "
-            "(jsonb_build_array($1->'normalized'))::text=($1->'result')::text",
+        bl_repair_require("SELECT " BL_EXACT_JSON("$1->'normalized'") "=" BL_EXACT_JSON("$1->'value'") " AND "
+            BL_EXACT_JSON("jsonb_build_array($1->'normalized')") "=" BL_EXACT_JSON("$1->'result'"),
             intent,"intent no longer matches normalized historical parameters");
     }
 }
@@ -326,7 +338,7 @@ char *
 bl_final_commit(Jsonb *p, Jsonb *source)
 {
     instr_time phase;
-    double lock_ms, frame_ms, certify_ms, dml_ms, assembly_ms;
+    double lock_ms, acquire_ms, frame_ms, certify_ms, semantic_ms=0, dml_ms, assembly_ms;
     uint64 relation_count;
     FinalRelation *relations;
     Jsonb *observed, *certificate;
@@ -345,7 +357,7 @@ bl_final_commit(Jsonb *p, Jsonb *source)
         return "{\"status\":\"CANDIDATE_PENDING\",\"authoritative_for_commit\":false}";
     bl_generation_check_committable(p,source);
     INSTR_TIME_SET_CURRENT(phase);
-    relations = lock_relations(source,&relation_count);
+    relations = lock_relations(source,&relation_count,&acquire_ms);
     bl_repair_require(
         "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.nodes n WHERE n.graph=$1->>'graph' AND n.kind='SQL' "
         "AND to_regclass(n.body->'parameters'->>'relation')::oid IS DISTINCT FROM "
@@ -358,9 +370,21 @@ bl_final_commit(Jsonb *p, Jsonb *source)
     check_intent_values(source,relations,relation_count);
     certificate = bl_repair_parse(bl_certify_frame(p,bl_repair_json(bl_repair_field(observed,"frame"))));
     certify_ms = elapsed(&phase);
-    if (strcmp(bl_repair_one("SELECT $1->>'status'",certificate),"CERTIFIED"))
-        return bl_repair_one("SELECT jsonb_build_object('status',$1->'status','final_read_certificate',$1,"
-            "'authoritative_for_commit',false)",certificate);
+    if (!strcmp(bl_repair_one("SELECT $1->>'mode'",p),"semantic_commit"))
+    {
+        certificate = bl_certify_semantic(source,certificate);
+        semantic_ms = elapsed(&phase);
+    }
+    if (strcmp(bl_repair_one("SELECT ($1->>'status' IN ('CERTIFIED','CERTIFIED_SEMANTIC'))",certificate),"t"))
+    {
+        Jsonb *refusal = bl_repair_merge(p,psprintf(
+            "{\"certificate\":%s,\"timings\":{\"lock_and_catalog_ms\":%.6f,\"lock_acquisition_ms\":%.6f,"
+            "\"frame_ms\":%.6f,\"certification_ms\":%.6f,\"semantic_certification_ms\":%.6f}}",
+            JsonbToCString(NULL,&certificate->root,0),lock_ms,acquire_ms,frame_ms,certify_ms,semantic_ms));
+
+        return bl_repair_one("SELECT jsonb_build_object('status',$1->'certificate'->'status',"
+            "'final_read_certificate',$1->'certificate','timings',$1->'timings','authoritative_for_commit',false)",refusal);
+    }
     publication = publish(p,relations,relation_count);
     dml_ms = elapsed(&phase);
     p = bl_repair_merge(p,psprintf("{\"certificate\":%s,\"publication\":%s}",
@@ -370,7 +394,8 @@ bl_final_commit(Jsonb *p, Jsonb *source)
         "INSERT INTO branchlab_g0.commit_receipts(transaction_id,graph,generation,mode,snapshot,certificate,publication,digest,timings) "
         "SELECT ($1->>'transaction_id')::uuid,$1->>'graph',($1->>'generation')::int,$1->>'mode',$1->>'snapshot',"
         "$1->'certificate',$1->'publication',encode(sha256(convert_to(jsonb_build_array($1->'certificate',$1->'publication')::text,'UTF8')),'hex'),"
-        "jsonb_build_object('lock_and_catalog_ms',%.6f,'frame_ms',%.6f,'certification_ms',%.6f,"
-        "'dml_ms',%.6f,'receipt_assembly_ms',%.6f)",lock_ms,frame_ms,certify_ms,dml_ms,assembly_ms),p);
+        "jsonb_build_object('lock_and_catalog_ms',%.6f,'lock_acquisition_ms',%.6f,'frame_ms',%.6f,"
+        "'certification_ms',%.6f,'semantic_certification_ms',%.6f,"
+        "'dml_ms',%.6f,'receipt_assembly_ms',%.6f)",lock_ms,acquire_ms,frame_ms,certify_ms,semantic_ms,dml_ms,assembly_ms),p);
     return bl_commit_receipt(p);
 }

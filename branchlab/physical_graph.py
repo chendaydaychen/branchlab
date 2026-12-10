@@ -58,19 +58,19 @@ class PhysicalGraph:
         complete event, including context, references and recorded output.
         """
         inputs, controls = list(inputs), list(controls)
-        previous = self.call("get_event", event=event)
+        previous = self.call_exact("get_event", event=event)
         if previous is None:
             materialized = []
             for node in inputs:
-                record = self.record(node)
+                record = self.call_exact("get_execution_record", node=node)["record"]
                 value = record.get("result_ref", record.get("output_ref"))
                 materialized.append({"node": node, "value": value})
             output = model({"context": context, "inputs": materialized,
-                            "controls": [{"node": n, "value": self.record(n)["output_ref"]}
+                            "controls": [{"node": n, "value": self.call_exact("get_execution_record", node=n)["record"]["output_ref"]}
                                          for n in controls]})
         else:
             output = previous["record"].get("output_ref")
-        return self.call("llm", event=event, context=context, inputs=inputs,
+        return self.call_exact("llm", event=event, context=context, inputs=inputs,
                          controls=controls, output=output)["node"]
 
     def snapshot(self):

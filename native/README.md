@@ -584,3 +584,17 @@ python3 -m examples.final_commit
 python3 -m pytest -q -rs
 python3 -m benchmarks.final_commit --repetitions 5 --output /tmp/branchlab10-benchmark.json
 ```
+
+## 任务 11 语义提交与正确性（扩展 1.11）
+
+可信调用者通过 `commit_once(transaction, mode="semantic_commit")` 选择 `joint_sufficiency_v1`。该契约要求对每一个被保留的模型输出，所有输入边的剪枝条件、保留值和守卫联合成立时，原输出对当前完整输入仍是允许的结果。任务、身份、成员条件与模型输出的外部可见性都在契约范围内。固定拓扑中所有使用必须进入执行边。若任务需要保留每一次 SELECT 的原始结果，使用严格模式。若任务要求确定性模型输出，在此前修复也使用空语义复用计划。
+
+最终检查使用取得全部业务表锁后的一次 READ COMMITTED 快照。直接读和写前读要求完整值相等。每条 SQL 要求完整主键集合与有序匹配键一致。内部读 SQL 的每个变化都按当前图的原始 DATA_FLOW 边逐条核对实际位图。所有受影响结果的固定规则在同一个帧上求值。未保护的保留变化、成员变化、FALSE、UNKNOWN 和 Numeric 表示变化要求刷新。键碰撞返回 WRITE_BLOCKED。成功回执保存逐边证据与当前真实版本。
+
+精确复用使用 PostgreSQL canonical JSONB text 比较模型可见值。数组顺序、重复引用、小数 scale 及 SQL NULL 与 JSON null 的区别纳入比较。JSON 对象键顺序和输入空白由 PostgreSQL JSONB 归一化。语义提交回查已保留历史里的精确复用，无法满足当前相等规则时拒绝提交。
+
+```bash
+python3 -m examples.semantic_commit
+python3 -m pytest -q -rs
+python3 -m benchmarks.semantic_commit --repetitions 5 --output /tmp/branchlab11-benchmark.json
+```

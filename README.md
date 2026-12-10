@@ -44,6 +44,9 @@ and atomic generation activation. See the [task 09C report](docs/BranchLab_09C_I
 Extension 1.10 certifies every raw read of the active staged generation and
 atomically publishes its private INSERT intents with a commit receipt.
 See the [task 10 report](docs/BranchLab_10_Implementation_Report.md).
+Extension 1.11 adds opt-in semantic commit under a joint sufficiency contract
+and exact observation comparison across repair and final certification.
+See the [task 11 report](docs/BranchLab_11_Implementation_Report.md).
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

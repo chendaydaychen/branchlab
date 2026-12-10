@@ -151,8 +151,8 @@ bl_core_validate_data_ids(Jsonb *p)
     validate_ids(p,ids,count,"Data");
 }
 
-static void
-validate_history(Jsonb *p)
+void
+bl_core_validate_history(Jsonb *p)
 {
     bl_pws_validate_history(p);
     require_true(
@@ -266,7 +266,7 @@ build(Jsonb *p)
         return status(p);
     }
     validate_ids(p,internal,n,"SQL");
-    validate_history(p);
+    bl_core_validate_history(p);
     require_true(psprintf(
         "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.nodes q WHERE q.graph=$1->>'graph' AND q.id=ANY(%s) AND ("
         "q.body->'write_set_ref'<>'[]'::jsonb OR NOT EXISTS(SELECT 1 FROM branchlab_g0.edges e WHERE e.graph=q.graph AND e.src=q.id AND e.type='DATA_FLOW') OR "

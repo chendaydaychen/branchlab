@@ -438,7 +438,7 @@ bl_generation_call(const char *op, Jsonb *p)
         if (strcmp(bl_repair_one("SELECT ($1->'expected_generation'=$1->'generation') IS TRUE",p),"t"))
             return "{\"status\":\"STALE_GENERATION\",\"authoritative_for_commit\":false}";
         p = bl_repair_merge(p,bl_repair_one("SELECT jsonb_build_object('mode',coalesce($1->>'mode','strict_version'))",p));
-        bl_repair_require("SELECT $1->>'mode' IN ('strict_version','exact_refresh')",p,"unsupported final certification mode");
+        bl_repair_require("SELECT $1->>'mode' IN ('strict_version','exact_refresh','semantic_commit')",p,"unsupported final certification mode");
         source = graph_payload(p,"graph");
         lock_graph(source);
         return bl_final_commit(p,source);

@@ -4,8 +4,11 @@ OBJS = branchlab_g0.o effective_sets.o pruning_rules.o core_graph.o semantic_nod
 DATA = branchlab_g0--1.0.sql branchlab_g0--1.0--1.1.sql branchlab_g0--1.1--1.2.sql branchlab_g0--1.2--1.3.sql branchlab_g0--1.3--1.4.sql branchlab_g0--1.4--1.5.sql branchlab_g0--1.5--1.6.sql branchlab_g0--1.6--1.7.sql
 DATA_built = branchlab_g0--1.1.sql branchlab_g0--1.2.sql branchlab_g0--1.3.sql branchlab_g0--1.4.sql branchlab_g0--1.5.sql branchlab_g0--1.6.sql branchlab_g0--1.7.sql
 OBJS += repair_workspace.o reuse_contracts.o graph_generations.o final_commit.o
+OBJS += semantic_commit.o
 DATA += branchlab_g0--1.7--1.8.sql branchlab_g0--1.8--1.9.sql branchlab_g0--1.9--1.10.sql
 DATA_built += branchlab_g0--1.8.sql branchlab_g0--1.9.sql branchlab_g0--1.10.sql
+DATA += branchlab_g0--1.10--1.11.sql
+DATA_built += branchlab_g0--1.11.sql
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
@@ -44,7 +47,12 @@ branchlab_g0--1.9.sql: branchlab_g0--1.8.sql branchlab_g0--1.8--1.9.sql
 branchlab_g0--1.10.sql: branchlab_g0--1.9.sql branchlab_g0--1.9--1.10.sql
 	cat $^ > $@
 
+branchlab_g0--1.11.sql: branchlab_g0--1.10.sql branchlab_g0--1.10--1.11.sql
+	cat $^ > $@
+
 branchlab_g0.o repair_workspace.o reuse_contracts.o semantic_nodes.o: repair_internal.h
 branchlab_g0.o graph_generations.o: graph_generations.h
 graph_generations.o: repair_internal.h
 graph_generations.o final_commit.o: final_commit.h
+repair_workspace.o final_commit.o semantic_commit.o: exact_observation.h
+final_commit.o semantic_commit.o: semantic_commit.h

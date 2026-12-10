@@ -10,7 +10,7 @@ from branchlab.physical_graph import PhysicalGraph
 
 
 def run(db, *, on_sealed=None, on_released=None, server_predicates=None, staged=False,
-        b_weight=20, y_capacity=10, logistics_filter=None, managed=False):
+        b_weight=20, y_capacity=10, logistics_filter=None, managed=False, extra_servers=0):
     schema = "g0_demo_" + uuid4().hex
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
     servers, logistics, orders = (f"{schema}.{name}" for name in ("servers", "logistics", "orders"))
@@ -18,6 +18,9 @@ def run(db, *, on_sealed=None, on_released=None, server_predicates=None, staged=
     db.execute(f"CREATE TABLE {logistics}(id text PRIMARY KEY, max_weight int)")
     db.execute(f"CREATE TABLE {orders}(id int PRIMARY KEY, server_id text, logistics_id text)")
     db.execute(f"INSERT INTO {servers} VALUES ('A',8000,128,15,'BrandA'),('B',7000,64,%s,'BrandB')", (b_weight,))
+    if extra_servers:
+        db.execute(f"INSERT INTO {servers} SELECT 'Z'||i,25000,32,12,'extra' FROM generate_series(1,%s) i",
+                   (extra_servers,))
     db.execute(f"INSERT INTO {logistics} VALUES ('X',30),('Y',%s)", (y_capacity,))
     graph = PhysicalGraph(db, "order_" + uuid4().hex, staged=staged)
     for relation in (servers, logistics, orders):

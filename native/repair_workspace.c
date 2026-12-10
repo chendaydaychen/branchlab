@@ -8,6 +8,7 @@
 #include "invalidation_propagation.h"
 #include "private_write_set.h"
 #include "repair_internal.h"
+#include "exact_observation.h"
 
 #define REPAIR_MAX_BYTES (64 * 1024 * 1024)
 
@@ -136,7 +137,7 @@ bl_repair_check_templates(Jsonb *p)
         "n.body->'original_request'->>'event' IS DISTINCT FROM n.event OR "
         "n.kind='SQL' AND n.body->>'execution_mode' IS DISTINCT FROM 'staged' OR "
         "n.kind='LLM' AND (n.body->'original_request'->'context' IS DISTINCT FROM n.body->'input_context_ref'->'context' "
-        "OR n.body->'original_request'->'output' IS DISTINCT FROM n.body->'output_ref' "
+        "OR " BL_EXACT_JSON("n.body->'original_request'->'output'") " IS DISTINCT FROM " BL_EXACT_JSON("n.body->'output_ref'") " "
         "OR coalesce(n.body->'original_request'->'inputs','[]') IS DISTINCT FROM n.body->'input_context_ref'->'inputs' "
         "OR coalesce(n.body->'original_request'->'controls','[]') IS DISTINCT FROM n.body->'input_context_ref'->'controls'))) ",
         p,"missing or inconsistent original request template");
@@ -168,7 +169,7 @@ bl_repair_check_templates(Jsonb *p)
         char *resolved = bl_repair_resolve_template(original,bl_repair_field(step,"writing")->val.boolean);
 
         step = bl_repair_merge(step,psprintf("{\"rebuilt\":%s}",resolved));
-        bl_repair_require("SELECT $1->'rebuilt' IS NOT DISTINCT FROM $1->'resolved'",
+        bl_repair_require("SELECT " BL_EXACT_JSON("$1->'rebuilt'") " IS NOT DISTINCT FROM " BL_EXACT_JSON("$1->'resolved'"),
                           step,"original SQL template does not reproduce traced parameters");
     }
 }
@@ -289,7 +290,7 @@ static const char *edge_changes =
     "JOIN branchlab_g0.repair_steps rs ON rs.attempt=($1->>'attempt_id')::uuid AND rs.original=e.src "
     "JOIN branchlab_g0.nodes cur ON cur.graph=$1->>'scratch' AND cur.id=rs.candidate "
     "WHERE e.graph=$1->>'graph' AND e.dst=($1->>'original')::bigint AND e.type IN ('DATA_FLOW','OUTPUT','CONTROL')),"
-    "compared AS (SELECT *,old_value IS DISTINCT FROM current_value changed,"
+    "compared AS (SELECT *," BL_EXACT_JSON("old_value") " IS DISTINCT FROM " BL_EXACT_JSON("current_value") " changed,"
     "(old_value IS NULL OR current_value IS NULL OR (kind='SQL' AND (body ? 'intent_id' OR "
     "EXISTS(SELECT 1 FROM branchlab_g0.repair_attempts a,"
     "jsonb_array_elements(a.report->'validation_report'->'unverifiable_observations') u "
@@ -407,7 +408,7 @@ record_output(Jsonb *p)
     bl_repair_require("SELECT $1 ? 'output'",p,"model output is required");
     p = bl_repair_merge(p,bl_repair_one(
         "SELECT jsonb_build_object('original',s.original,'candidate',s.candidate,'evidence',s.evidence,"
-        "'is_same',s.model_output=$1->'output') FROM branchlab_g0.repair_steps s "
+        "'is_same'," BL_EXACT_JSON("s.model_output") "=" BL_EXACT_JSON("$1->'output'") ") FROM branchlab_g0.repair_steps s "
         "WHERE s.attempt=($1->>'attempt_id')::uuid AND s.step_token=($1->>'step_token')::uuid AND s.decision='REEXECUTE'",p));
     if (!strcmp(bl_repair_one("SELECT ($1->'candidate'<>'null'::jsonb)::text",p),"true"))
     {

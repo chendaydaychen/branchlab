@@ -1,0 +1,228 @@
+/* Semantic certification consumes only the checked post-lock observation. */
+#include "postgres.h"
+#include "executor/spi.h"
+#include "portability/instr_time.h"
+#include "utils/builtins.h"
+#include "core_graph.h"
+#include "effective_sets.h"
+#include "exact_observation.h"
+#include "repair_internal.h"
+#include "semantic_commit.h"
+#include "semantic_nodes.h"
+
+static double
+milliseconds_since(instr_time start)
+{
+    instr_time end;
+
+    INSTR_TIME_SET_CURRENT(end);
+    INSTR_TIME_SUBTRACT(end,start);
+    return INSTR_TIME_GET_MILLISEC(end);
+}
+
+/* Audit old exact reuse, including ancestors of reused outputs. Event and
+ * kind supply identity across graph generations, never numeric node IDs. */
+static bool
+exact_reuse_history_valid(Jsonb *p)
+{
+    return !strcmp(bl_repair_one(
+        "WITH RECURSIVE lineage(graph) AS (SELECT $1->>'graph' UNION "
+        "SELECT g.parent FROM lineage l JOIN branchlab_g0.transaction_generations g ON g.graph=l.graph WHERE g.parent IS NOT NULL),"
+        "reused AS (SELECT n.graph,n.id,n.body cur,n.event,old.body prev,old.graph old_graph,old.event old_event "
+        "FROM lineage l JOIN branchlab_g0.nodes n ON n.graph=l.graph AND n.kind='LLM' "
+        "LEFT JOIN branchlab_g0.nodes old ON old.graph=n.body->>'source_graph' "
+        "AND old.id=(n.body->>'source_node')::bigint AND old.kind='LLM' "
+        "WHERE n.body->>'execution_origin'='reused_exact') "
+        "SELECT NOT EXISTS(SELECT 1 FROM reused r WHERE old_graph IS NULL OR event IS DISTINCT FROM old_event "
+        "OR " BL_EXACT_JSON("cur->'output_ref'") " IS DISTINCT FROM " BL_EXACT_JSON("prev->'output_ref'") " "
+        "OR " BL_EXACT_JSON("cur->'input_context_ref'->'context'") " IS DISTINCT FROM "
+        BL_EXACT_JSON("prev->'input_context_ref'->'context'") " "
+        "OR NOT EXISTS(SELECT 1 FROM branchlab_g0.repair_attempts a JOIN branchlab_g0.repair_steps s ON s.attempt=a.id "
+        "WHERE a.scratch=r.graph AND a.source=r.old_graph AND a.finished AND s.candidate=r.id "
+        "AND s.original=(r.cur->>'source_node')::bigint AND s.decision='REUSE_EXACT') "
+        "OR EXISTS(SELECT 1 FROM (VALUES('inputs'),('controls')) types(field) WHERE "
+        "(SELECT jsonb_agg(jsonb_build_array(n.event,n.kind,coalesce(n.body->'result_ref',n.body->'output_ref')) ORDER BY ord) "
+        "FROM jsonb_array_elements_text(r.cur->'input_context_ref'->field) WITH ORDINALITY a(id,ord) "
+        "LEFT JOIN branchlab_g0.nodes n ON n.graph=r.graph AND n.id=a.id::bigint)::text COLLATE \"C\" "
+        "IS DISTINCT FROM "
+        "(SELECT jsonb_agg(jsonb_build_array(n.event,n.kind,coalesce(n.body->'result_ref',n.body->'output_ref')) ORDER BY ord) "
+        "FROM jsonb_array_elements_text(r.prev->'input_context_ref'->field) WITH ORDINALITY a(id,ord) "
+        "LEFT JOIN branchlab_g0.nodes n ON n.graph=r.old_graph AND n.id=a.id::bigint)::text COLLATE \"C\"))",p),"t");
+}
+
+static void
+check_authority(Jsonb *p)
+{
+    char *compiled;
+    Jsonb *plan;
+    uint64 i;
+
+    bl_core_validate_history(p);
+    bl_repair_query("SELECT u.size,encode(x.mask,'hex') FROM branchlab_g0.edge_effective_sets x "
+        "JOIN branchlab_g0.shared_sets u ON u.graph=x.graph AND u.id=x.universe_id WHERE x.graph=$1->>'graph'",p);
+    for (i=0;i<SPI_processed;i++)
+        bl_bitmap_decode(pg_strtoint32(bl_repair_cell(i,1)),bl_repair_cell(i,2));
+    bl_repair_require(
+        "WITH c AS (SELECT * FROM branchlab_g0.core_graphs WHERE graph=$1->>'graph'),"
+        "effective AS (SELECT p.data_node_id id FROM branchlab_g0.edge_effective_sets x "
+        "JOIN branchlab_g0.set_positions p ON p.graph=x.graph AND p.universe_id=x.universe_id "
+        "WHERE x.graph=$1->>'graph' AND get_bit(x.mask,p.position)=1 "
+        "UNION SELECT e.src FROM c JOIN branchlab_g0.edges e ON e.graph=c.graph AND e.type='READ' "
+        "WHERE NOT(e.dst=ANY(c.internal_sql_ids))) "
+        "SELECT NOT EXISTS(SELECT 1 FROM c,unnest(c.internal_sql_ids) a(id) "
+        "LEFT JOIN branchlab_g0.nodes n ON n.id=a.id AND n.graph=$1->>'graph' WHERE n.kind IS DISTINCT FROM 'SQL' "
+        "OR n.body->'write_set_ref' IS DISTINCT FROM '[]' OR n.body ? 'intent_id' "
+        "OR NOT EXISTS(SELECT 1 FROM branchlab_g0.edges e WHERE e.graph=n.graph AND e.src=n.id AND e.type='DATA_FLOW') "
+        "OR EXISTS(SELECT 1 FROM branchlab_g0.edges e WHERE e.graph=n.graph AND e.src=n.id AND e.type<>'DATA_FLOW')) "
+        "AND c.physical_data_nodes=ARRAY(SELECT id FROM effective ORDER BY id) "
+        "AND NOT EXISTS(SELECT 1 FROM branchlab_g0.edges e WHERE e.graph=c.graph AND e.type='READ_OWN_WRITE' "
+        "AND NOT EXISTS(SELECT 1 FROM branchlab_g0.edges r JOIN branchlab_g0.nodes n ON n.graph=r.graph AND n.id=r.src "
+        "WHERE r.graph=e.graph AND r.dst=e.dst AND r.type='READ' AND (n.body->>'producer')::bigint=e.src)) FROM c",
+        p,"inconsistent G1 authority, internal SQL declaration or RAW edge");
+    plan = bl_repair_parse(bl_repair_one("SELECT jsonb_build_object('graph',graph,'plan',plan) "
+        "FROM branchlab_g0.semantic_plans WHERE graph=$1->>'graph'",p));
+    compiled = bl_semantic_call("compile_semantic_plan",plan);
+    p = bl_repair_merge(p,psprintf("{\"compiled\":%s}",compiled));
+    bl_repair_require(
+        "WITH expected AS (SELECT ord::int svn_id,d definition FROM jsonb_array_elements($1->'compiled'->'rules') "
+        "WITH ORDINALITY a(d,ord)),"
+        "paths AS (SELECT (r->>'data_node_id')::bigint data_node_id,(r->>'via_sql_id')::bigint via_sql_id,"
+        "(r->>'edge_id')::bigint edge_id,(r->>'target_id')::bigint target_id,svn_id "
+        "FROM expected CROSS JOIN LATERAL jsonb_array_elements(definition->'covered_routes') r),"
+        "actual AS (SELECT data_node_id,via_sql_id,edge_id,target_id,svn_id "
+        "FROM branchlab_g0.semantic_route_coverage WHERE graph=$1->>'graph') "
+        "SELECT $1->'compiled'->'rules' IS NOT DISTINCT FROM "
+        "(SELECT coalesce(jsonb_agg(definition ORDER BY svn_id),'[]') FROM branchlab_g0.semantic_nodes WHERE graph=$1->>'graph') "
+        "AND NOT EXISTS(SELECT 1 FROM branchlab_g0.semantic_nodes n WHERE n.graph=$1->>'graph' "
+        "AND NOT EXISTS(SELECT 1 FROM expected e WHERE e.svn_id=n.svn_id AND e.definition->>'rule_id'=n.rule_id)) "
+        "AND NOT EXISTS((SELECT * FROM paths EXCEPT SELECT * FROM actual) UNION ALL "
+        "(SELECT * FROM actual EXCEPT SELECT * FROM paths))",p,"inconsistent installed semantic definition or route coverage");
+}
+
+static const char *path_sql =
+    "WITH pairs AS (SELECT * FROM jsonb_to_recordset($1->'external_row_evidence') "
+    "AS r(sql_id bigint,row_id jsonb,old_token text,new_token text,data_ids jsonb,old_value jsonb,new_value jsonb)),"
+    "diff AS MATERIALIZED (SELECT p.*,n.id data_node_id,(n.body->>'table_id')::bigint table_id,n.body->>'column_id' col,"
+    "p.old_value->(n.body->>'column_id') old_cell,p.new_value->(n.body->>'column_id') new_cell "
+    "FROM pairs p,jsonb_array_elements_text(p.data_ids) d JOIN branchlab_g0.nodes n ON n.graph=$1->>'graph' AND n.id=d::bigint "
+    "WHERE " BL_EXACT_JSON("p.old_value->(n.body->>'column_id')") " IS DISTINCT FROM "
+    BL_EXACT_JSON("p.new_value->(n.body->>'column_id')") "),"
+    "paths AS (SELECT d.sql_id,d.data_node_id,e.id edge_id,e.dst target_id,x.universe_id,m.position,"
+    "CASE WHEN e.id IS NULL THEN 'REQUIRED_READ' WHEN get_bit(x.mask,m.position)=0 THEN 'PRUNED_BY_C1' "
+    "WHEN g.guards='[]' THEN 'RETAINED_DIRECT' ELSE 'RETAINED_GUARDED' END classification,g.guards "
+    "FROM diff d JOIN branchlab_g0.core_graphs c ON c.graph=$1->>'graph' "
+    "LEFT JOIN branchlab_g0.edges e ON e.graph=c.graph AND e.type='DATA_FLOW' AND e.src=d.sql_id AND d.sql_id=ANY(c.internal_sql_ids) "
+    "LEFT JOIN branchlab_g0.edge_effective_sets x ON x.graph=e.graph AND x.edge_id=e.id "
+    "LEFT JOIN branchlab_g0.set_positions m ON m.graph=x.graph AND m.universe_id=x.universe_id AND m.data_node_id=d.data_node_id "
+    "LEFT JOIN LATERAL (SELECT coalesce(jsonb_agg(s.svn_id ORDER BY s.svn_id),'[]') guards "
+    "FROM branchlab_g0.semantic_route_coverage s WHERE s.graph=e.graph AND s.edge_id=e.id AND s.data_node_id=d.data_node_id) g ON true) "
+    "SELECT jsonb_build_object('changed_occurrences',(SELECT coalesce(jsonb_agg(jsonb_build_object('sql_id',sql_id,"
+    "'data_node_id',data_node_id,'table_id',table_id,'row_id',row_id,'column_id',col,'old_token',old_token,'new_token',new_token,"
+    "'old_value',old_cell,'new_value',new_cell) ORDER BY sql_id,data_node_id),'[]') FROM diff),"
+    "'paths',(SELECT coalesce(jsonb_agg(to_jsonb(paths) ORDER BY sql_id,data_node_id,edge_id),'[]') FROM paths),"
+    "'representation_only',EXISTS(SELECT 1 FROM diff WHERE old_cell=new_cell AND jsonb_typeof(old_cell)='number'))";
+
+static char *
+evaluate_guards(Jsonb *p)
+{
+    StringInfoData out;
+    uint64 i, count;
+    char **requests;
+
+    bl_repair_query(
+        "WITH active AS (SELECT DISTINCT (r->>'target_id')::bigint target FROM jsonb_array_elements($1->'paths') r),"
+        "rows AS (SELECT * FROM jsonb_to_recordset($1->'external_row_evidence') "
+        "AS r(sql_id bigint,row_id jsonb,old_token text,new_token text,new_value jsonb,data_ids jsonb)),"
+        "checks AS (SELECT * FROM jsonb_to_recordset($1->'per_sql') AS c(sql_id bigint,matched_keys jsonb)),"
+        "bindings AS (SELECT n.svn_id,n.definition,b,ord,r.new_token,r.new_value->(b->>'column_id') current_value,"
+        "coalesce(c.matched_keys @> jsonb_build_array(b->'row_id'),false) matched "
+        "FROM branchlab_g0.semantic_nodes n JOIN active a ON a.target=(n.definition->>'protected_result_id')::bigint "
+        "CROSS JOIN LATERAL jsonb_array_elements(n.definition->'bindings') WITH ORDINALITY it(b,ord) "
+        "LEFT JOIN rows r ON r.sql_id=(b->>'source_sql_id')::bigint AND r.row_id=b->'row_id' "
+        "AND r.data_ids @> jsonb_build_array(b->'data_node_id') LEFT JOIN checks c ON c.sql_id=(b->>'source_sql_id')::bigint "
+        "WHERE n.graph=$1->>'graph') "
+        "SELECT jsonb_build_object('graph',$1->'graph','svn_id',svn_id,'mode','supplied','definition',definition,"
+        "'values',jsonb_object_agg(b->>'name',CASE WHEN matched AND jsonb_typeof(current_value)='number' "
+        "THEN jsonb_build_object('type','numeric','value',current_value::text) ELSE 'null' END),"
+        "'binding_observations',jsonb_agg(b || jsonb_build_object('matched',matched,'current_token',new_token,"
+        "'current_value',current_value) ORDER BY ord)) FROM bindings GROUP BY svn_id,definition ORDER BY svn_id",p);
+    count = SPI_processed;
+    requests = palloc(sizeof(char *)*Max(count,1));
+    for (i=0;i<count;i++)
+        requests[i] = bl_repair_cell(i,1);
+    initStringInfo(&out);
+    appendStringInfoChar(&out,'[');
+    for (i=0;i<count;i++)
+    {
+        Jsonb *request = bl_repair_parse(requests[i]);
+        Jsonb *args = bl_repair_parse(bl_repair_one("SELECT $1-'definition'-'binding_observations'",request));
+        char *evaluation = bl_semantic_evaluate_current(args);
+
+        request = bl_repair_merge(request,psprintf("{\"evaluation\":%s}",evaluation));
+        appendStringInfo(&out,"%s%s",i?",":"",bl_repair_one("SELECT $1-'graph'-'mode'-'values'",request));
+        if (out.len>64*1024*1024)
+            elog(ERROR,"final semantic evidence exceeds 64 MiB");
+    }
+    appendStringInfoChar(&out,']');
+    return out.data;
+}
+
+Jsonb *
+bl_certify_semantic(Jsonb *source, Jsonb *p)
+{
+    instr_time phase;
+    double authority_ms, route_ms, ast_ms;
+    char *evidence;
+    char *status = bl_repair_one("SELECT $1->>'status'",p);
+
+    p = bl_repair_merge(p,"{\"semantic_contract_version\":\"joint_sufficiency_v1\"}");
+    if (!strcmp(status,"WRITE_BLOCKED") || !strcmp(status,"UNVERIFIABLE"))
+        return p;
+    if (!exact_reuse_history_valid(source))
+        return bl_repair_merge(p,"{\"status\":\"UNVERIFIABLE\",\"certified_under_locks\":false,"
+                                 "\"semantic_reason\":\"invalid_historical_exact_reuse\"}");
+    if (!strcmp(bl_repair_one("SELECT EXISTS(SELECT 1 FROM jsonb_array_elements($1->'per_sql') q "
+        "WHERE NOT((q->>'full_key_set_equal')::boolean AND (q->>'matched_keys_equal')::boolean))",p),"t"))
+        return bl_repair_merge(p,"{\"status\":\"REFRESH_REQUIRED\",\"certified_under_locks\":false,"
+                                 "\"semantic_reason\":\"raw_or_matched_key_sequence_changed\"}");
+    INSTR_TIME_SET_CURRENT(phase);
+    check_authority(source);
+    authority_ms = milliseconds_since(phase);
+    INSTR_TIME_SET_CURRENT(phase);
+    evidence = bl_repair_one(path_sql,p);
+    p = bl_repair_merge(p,evidence);
+    route_ms = milliseconds_since(phase);
+    INSTR_TIME_SET_CURRENT(phase);
+    evidence = evaluate_guards(p);
+    ast_ms = milliseconds_since(phase);
+    p = bl_repair_merge(p,psprintf("{\"guard_evaluations\":%s,\"semantic_timings_ms\":"
+        "{\"authority_ms\":%.6f,\"routes_ms\":%.6f,\"bindings_and_ast_ms\":%.6f}}",
+        evidence,authority_ms,route_ms,ast_ms));
+    return bl_repair_parse(bl_repair_one(
+        "WITH paths AS (SELECT r FROM jsonb_array_elements($1->'paths') r),"
+        "guards AS (SELECT g FROM jsonb_array_elements($1->'guard_evaluations') g),"
+        "decision AS (SELECT CASE WHEN ($1->>'representation_only')::boolean THEN 'numeric_representation_changed' "
+        "WHEN EXISTS(SELECT 1 FROM paths WHERE r->>'classification' IN ('REQUIRED_READ','RETAINED_DIRECT')) THEN 'unguarded_change' "
+        "WHEN EXISTS(SELECT 1 FROM guards WHERE g->'evaluation'->>'result' IS DISTINCT FROM 'TRUE') THEN 'guard_not_true' "
+        "ELSE 'joint_dependency_certificate' END reason),"
+        "versions AS (SELECT e FROM jsonb_array_elements($1->'external_row_evidence') e "
+        "WHERE e->>'old_token' IS DISTINCT FROM e->>'new_token') "
+        "SELECT $1 || jsonb_build_object('status',CASE WHEN reason='joint_dependency_certificate' THEN "
+        "'CERTIFIED_SEMANTIC' ELSE 'REFRESH_REQUIRED' END,'semantic_reason',reason,"
+        "'certified_under_locks',reason='joint_dependency_certificate','version_repair_entries',"
+        "CASE WHEN reason='joint_dependency_certificate' THEN (SELECT coalesce(jsonb_agg(e-'old_value'-'new_value' "
+        "|| jsonb_build_object('reason',CASE WHEN (e->>'equal_value')::boolean THEN 'exact_full_frame' "
+        "ELSE 'semantic_dependency_certificate' END,'path_refs',(SELECT coalesce(jsonb_agg(r ORDER BY r->'data_node_id',r->'edge_id'),'[]') "
+        "FROM paths WHERE r->'sql_id'=e->'sql_id' AND e->'data_ids' @> jsonb_build_array(r->'data_node_id'))) "
+        "ORDER BY e->'sql_id',e->'row_id'),'[]') FROM versions) ELSE '[]' END,"
+        "'logical_llm_outputs',(SELECT coalesce(jsonb_agg(jsonb_build_object('node_id',n.id,'output',n.body->'output_ref',"
+        "'ordered_context',n.body->'input_context_ref','disposition',CASE WHEN EXISTS(SELECT 1 FROM paths WHERE r->'target_id'=to_jsonb(n.id)) "
+        "THEN 'SEMANTIC_PRESERVED' ELSE 'EXACT_INPUTS' END) ORDER BY n.id),'[]') FROM branchlab_g0.nodes n "
+        "WHERE n.graph=$1->>'graph' AND n.kind='LLM'),"
+        "'semantic_counts',jsonb_build_object('version_rows',(SELECT count(*) FROM versions),"
+        "'changed_cells',jsonb_array_length($1->'changed_occurrences'),"
+        "'pruned_paths',(SELECT count(*) FROM paths WHERE r->>'classification'='PRUNED_BY_C1'),"
+        "'guarded_paths',(SELECT count(*) FROM paths WHERE r->>'classification'='RETAINED_GUARDED'),"
+        "'unguarded_paths',(SELECT count(*) FROM paths WHERE r->>'classification' IN ('REQUIRED_READ','RETAINED_DIRECT')),"
+        "'evaluated_rules',(SELECT count(*) FROM guards))) FROM decision",p));
+}
