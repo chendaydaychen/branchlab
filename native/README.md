@@ -604,3 +604,7 @@ python3 -m benchmarks.semantic_commit --repetitions 5 --output /tmp/branchlab11-
 三种模式在请求业务表强锁前核对历史精确复用。语义提交在同一原生调用内预先核对冻结图的结构。一次性 C 对象绑定逻辑事务、活跃图、代数、模式和顶层 xid。托管图的事务行锁和图锁贯穿调用，扩展目录的并发修改限于受控入口。
 
 业务表强锁获取后，最终步骤检查当前目录、权限和约束，再用一条查询取得新快照。最终证据继续记录逐边守卫、原始读取和真实行版本。计时字段区分预检、锁获取命令和从取得全部业务锁到生成回执的区间。配置 WSL 环境后，运行 `python3 -m pytest -q -rs` 和 `python3 -m benchmarks.commit_preflight_optimization --output /tmp/branchlab12a.json`。
+
+## 任务 12B 原生图与批量原始认证（扩展 1.13）
+
+最终提交在业务表强锁前通过四次 SPI 查询装载关系、节点、边和私有意图。C 重建历史 READ 行，并在锁后用真实当前帧核对每次读取。RR 刷新也使用同一原生认证器。事务、图和顶层 xid 绑定调用内运行时，处理结束即释放。生产构建默认使用原生路径。需要重现同帧差分时，先清理 PGXS 编译产物，再以 BRANCHLAB_CERTIFICATION=compare 编译。该构建在一份观测上运行两个认证器，逐字段比较规范证书。

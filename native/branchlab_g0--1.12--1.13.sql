@@ -1,0 +1,1 @@
+-- Raw certification now uses a call-local native graph. No catalog changes.

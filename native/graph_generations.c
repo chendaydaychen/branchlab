@@ -157,9 +157,10 @@ begin_round(Jsonb *p, bool refresh)
     if (refresh)
     {
         Jsonb *check = bl_repair_merge(p,"{\"mode\":\"strict_version\"}");
-        char *certificate = bl_certify_frame(check,frame);
+        GraphRuntime *runtime = bl_prepare_raw_certification(check);
+        Jsonb *certificate = bl_certify_frame(runtime,check,bl_repair_parse(frame),NULL);
 
-        p = bl_repair_merge(p,psprintf("{\"raw_check\":%s}",certificate));
+        p = bl_repair_merge(p,psprintf("{\"raw_check\":%s}",JsonbToCString(NULL,&certificate->root,0)));
     }
     bl_repair_require("SELECT $1->'report'->'invalid_node_ids'<>'[]' OR "
         "$1->'report'->'pending_node_ids'<>'[]' OR "

@@ -157,13 +157,14 @@ scan_locked(Jsonb *source, const FinalRelation *relations, uint64 count)
  * cardinality and column checks precede any acceptance of a reconstructed
  * result. cur contains that SQL's exact historical private prefix.
  */
-char *
-bl_certify_frame(Jsonb *p, const char *frame)
+#if defined(BRANCHLAB_COMPARE_CERTIFICATION) || defined(BRANCHLAB_REFERENCE_CERTIFICATION)
+static Jsonb *
+bl_certify_frame_reference(Jsonb *p, Jsonb *frame)
 {
     const char *match = bl_g0_match_expression("v.value","q.dep->'filter'","q.dep->'predicates'");
 
-    p = bl_repair_merge(p,psprintf("{\"frame\":%s}",frame));
-    return bl_repair_one(psprintf(
+    p = bl_repair_merge(p,psprintf("{\"frame\":%s}",JsonbToCString(NULL,&frame->root,0)));
+    return bl_repair_parse(bl_repair_one(psprintf(
         "WITH f AS MATERIALIZED (SELECT * FROM jsonb_to_recordset($1->'frame') "
         "AS x(table_id oid,row_id jsonb,value jsonb,version_ref text)),"
         "w AS MATERIALIZED (SELECT * FROM branchlab_g0.private_write_set WHERE graph=$1->>'graph'),"
@@ -253,7 +254,55 @@ bl_certify_frame(Jsonb *p, const char *frame)
         "FROM pairs WHERE NOT own AND old_token IS DISTINCT FROM new_token AND equal_value AND NOT changed AND NOT malformed "
         "AND NOT collision AND $1->>'mode'='exact_refresh'),"
         "'certified_under_locks',NOT(collision OR malformed OR changed) AND ($1 ? 'locks'),"
-        "'authoritative_for_commit',false) FROM flags",match,match,match,match),p);
+        "'authoritative_for_commit',false) FROM flags",match,match,match,match),p));
+}
+#endif
+
+GraphRuntime *
+bl_prepare_raw_certification(Jsonb *p)
+{
+#ifdef BRANCHLAB_REFERENCE_CERTIFICATION
+    return NULL;
+#else
+    return bl_graph_runtime_load(p);
+#endif
+}
+
+Jsonb *
+bl_certify_frame(GraphRuntime *runtime,Jsonb *p,Jsonb *frame,char **metrics)
+{
+#ifdef BRANCHLAB_REFERENCE_CERTIFICATION
+    return bl_certify_frame_reference(p,frame);
+#else
+    Jsonb *native = bl_graph_runtime_certify(runtime,p,frame,metrics);
+
+#ifdef BRANCHLAB_COMPARE_CERTIFICATION
+    Jsonb *reference = bl_certify_frame_reference(p,frame);
+    char *left = JsonbToCString(NULL,&native->root,0);
+    char *right = JsonbToCString(NULL,&reference->root,0);
+
+    if (strcmp(left,right))
+    {
+        JsonbIterator *iter=JsonbIteratorInit(&native->root);
+        JsonbIteratorToken token;
+        JsonbValue item;
+
+        while ((token=JsonbIteratorNext(&iter,&item,true))!=WJB_DONE)
+            if (token==WJB_KEY)
+            {
+                char *key=pnstrdup(item.val.string.val,item.val.string.len);
+                char *actual=bl_repair_json(bl_repair_field(native,key));
+                char *expected=bl_repair_json(bl_repair_field(reference,key));
+
+                if (strcmp(actual,expected))
+                    ereport(ERROR,(errmsg("native/reference certification differs in %s",key),
+                        errdetail("Native %.500s; reference %.500s",actual,expected)));
+            }
+        elog(ERROR,"native/reference certification differs");
+    }
+#endif
+    return native;
+#endif
 }
 
 static char *
@@ -349,6 +398,8 @@ bl_final_commit(Jsonb *p, Jsonb *source)
     char *publication;
     Jsonb *timings;
     FinalAuthorityWitness *witness=NULL;
+    GraphRuntime *runtime;
+    char *runtime_metrics=NULL;
     bool exact_valid;
 
     if (!IsTransactionBlock() || XactIsoLevel!=XACT_READ_COMMITTED || XactReadOnly || IsSubTransaction())
@@ -379,6 +430,7 @@ bl_final_commit(Jsonb *p, Jsonb *source)
         witness=bl_prepare_final_authority(p,source);
         authority_ms=elapsed(&phase);
     }
+    runtime=bl_prepare_raw_certification(p);
     preflight_ms=elapsed(&preflight);
     INSTR_TIME_SET_CURRENT(phase);
     relations = lock_relations(source,&relation_count,&acquire_ms,&first_request,&all_acquired);
@@ -392,7 +444,7 @@ bl_final_commit(Jsonb *p, Jsonb *source)
     frame_ms = elapsed(&phase);
     p = bl_repair_merge(p,bl_repair_one("SELECT $1-'frame'-'max_rows'",observed));
     check_intent_values(source,relations,relation_count);
-    certificate = bl_repair_parse(bl_certify_frame(p,bl_repair_json(bl_repair_field(observed,"frame"))));
+    certificate = bl_certify_frame(runtime,p,JsonbValueToJsonb(bl_repair_field(observed,"frame")),&runtime_metrics);
     certify_ms = elapsed(&phase);
     if (witness)
     {
@@ -403,9 +455,10 @@ bl_final_commit(Jsonb *p, Jsonb *source)
         "{\"preflight_ms\":%.6f,\"committable_ms\":%.6f,\"exact_reuse_audit_ms\":%.6f,"
         "\"authority_prelock_ms\":%.6f,\"authority_locked_ms\":0,\"authority_audit_count\":%d,"
         "\"authority_audit\":%s,\"lock_and_catalog_ms\":%.6f,\"lock_acquisition_ms\":%.6f,"
-        "\"frame_ms\":%.6f,\"certification_ms\":%.6f,\"semantic_certification_ms\":%.6f}",
+        "\"frame_ms\":%.6f,\"certification_ms\":%.6f,\"semantic_certification_ms\":%.6f,\"native_runtime\":%s}",
         preflight_ms,committable_ms,exact_reuse_ms,authority_ms,witness ? 1:0,
-        witness ? bl_final_authority_timings(witness):"null",lock_ms,acquire_ms,frame_ms,certify_ms,semantic_ms));
+        witness ? bl_final_authority_timings(witness):"null",lock_ms,acquire_ms,frame_ms,certify_ms,semantic_ms,
+        runtime_metrics ? runtime_metrics:"null"));
     if (strcmp(bl_repair_one("SELECT ($1->>'status' IN ('CERTIFIED','CERTIFIED_SEMANTIC'))",certificate),"t"))
     {
         timings=bl_repair_merge(timings,psprintf(
