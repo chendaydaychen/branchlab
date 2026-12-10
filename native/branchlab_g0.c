@@ -374,7 +374,8 @@ capture_row(Jsonb *p, const char *sqlnode, const char *oid,
     run(psprintf("INSERT INTO branchlab_g0.edges(graph,src,dst,type) "
                  "SELECT $1->>'graph',id,%s,'READ' FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
                  "AND kind='Data' AND body->>'table_id'=%s AND body->'row_id'=%s::jsonb "
-                 "AND body->>'version_ref'=%s ORDER BY id ON CONFLICT(graph,src,dst,type) DO UPDATE SET data_set=NULL",
+                 "AND body->>'version_ref'=%s ORDER BY id "
+                 "ON CONFLICT(graph,src,dst,type) DO UPDATE SET data_set=branchlab_g0.edges.data_set",
                  sqlnode,quote_literal_cstr(oid),
                  quote_literal_cstr(r->key), quote_literal_cstr(r->version)), p);
     if (!write)
