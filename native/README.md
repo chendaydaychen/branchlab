@@ -620,3 +620,5 @@ python3 -m benchmarks.semantic_commit --repetitions 5 --output /tmp/branchlab11-
 执行 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.15'` 会为已有 G2 目录回填受保护的 UUID 版本标记。原生后端在顶层事务提交后保留一个已审核的冻结图。后续托管增量轮可复用有效读集和过滤模板，最终语义认证可复用同一图的静态审核和已编译规则。每次观察仍读取业务值并重新求值。最终语义提交在业务锁前以 `FOR SHARE` 保护版本标记。
 
 PGXS 默认使用缓存。`BRANCHLAB_FROZEN_RUNTIME=reference` 禁用复用，`BRANCHLAB_FROZEN_RUNTIME=compare` 重跑静态检查并比对运行时值的求值结果。可与 `BRANCHLAB_CERTIFICATION=compare` 一起编译。更换构建选项前执行 `make clean`。
+
+扩展 1.16 为语义上下文、稀疏物理观测和传播的边端点检查限定了连接顺序。升级会更新现有版本标记。首次创建标记会更新图根行，使持旧 RR 快照的元数据写入者遇到序列化冲突。 [12C2F 实验报告](../docs/BranchLab_12C2F_Implementation_Report.md)
