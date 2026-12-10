@@ -1,6 +1,6 @@
 # BranchLab G0 服务端扩展
 
-任务范围：`G0 → C1 → C2 → C3` 中的 G0、共享集合/位图、C1 v1 规则编译/剪枝、任务 04 的冻结 G1/ERS/有效首跳，以及任务 05 的 C2 基础 SVN 定义与原生求值。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。尚无 G2 路径门控、C3、冲突检测或失效传播调度。
+任务范围：`G0 → C1 → C2 → C3` 中的 G0、共享集合/位图、C1 v1 规则编译/剪枝、任务 04 的冻结 G1/ERS、任务 05 的原生 SVN，以及任务 06 的不可变 G2 覆盖层与纯合取门控。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。尚无 C3、真实冲突检测或失效传播调度。
 
 ## 构建与运行
 
@@ -24,7 +24,7 @@ python3 -m examples.physical_dependency_graph
 python3 -m examples.grouped_cleaning
 ```
 
-扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.3**；PGXS 从 1.0 和三个增量脚本生成完整的 1.1/1.2/1.3 安装文件。保留原升级路径；已有 1.2 库可 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.3'`，只创建空的 semantic_plans/semantic_nodes。升级不改写旧 G0/G1、ERS 或掩码，不自动安装 SVN。实验推荐创建独立新数据库，不删除原实验库。二进制更新不会为已加载旧库的 backend 热更新函数；跨会话接管旧图仍未实现，新连接应创建新图。升级测试验证同一会话在新二进制、旧 catalog 下的 SQL 升级兼容性。
+扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.4**；PGXS 从 1.0 和四个增量脚本生成完整的 1.1/1.2/1.3/1.4 安装文件。保留原升级路径；已有 1.3 库可 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.4'`，只创建空的 semantic_graphs/semantic_route_coverage 及其索引。升级不改写旧 G0/G1、ERS、掩码或 SVN，不自动构建 G2。实验推荐创建独立新数据库，不删除原实验库。二进制更新不会为已加载旧库的 backend 热更新函数；跨会话接管旧图仍未实现，新连接应创建新图。升级测试验证同一会话在新二进制、旧 catalog 下的 SQL 升级兼容性。
 
 ## 客户端入口
 
@@ -329,3 +329,62 @@ python3 -m benchmarks.semantic_nodes --repetitions 5 --output /tmp/semantic_node
 ```
 
 benchmark 独立记录 G0/G1 单次准备、模型桩、context、compile/bind、回滚后的首次 install、historical/supplied 单节点求值；深度 2/8/16、绑定 1/4/16/32、规则 1/8/32/256。除 setup 外一次 warm-up + 五次样本，含序列化/SPI/客户端往返，原始 median/p95 见任务 05 报告和 JSON。这些计时不是纯 AST 指令成本，也不表示冲突率或提交率变化。
+
+## 任务 06：G2 稀疏覆盖与合取门控（扩展 1.4）
+
+G2 是冻结 G1 上的独立、不可变覆盖层，要求已安装任务 05 计划（空计划与未安装区分）。不再调用模型，不重新求值历史谓词，不改 G0/G1、SVN、ERS、WS、mask 或业务表。所有入口仍验证图会话身份并持有 graph 行锁。
+
+| operation | graph 以外的字段 | 结果 |
+| --- | --- | --- |
+| `build_semantic_graph` | 无 | graph/built/frozen/stats；重复 build 幂等 |
+| `get_semantic_graph` | 无 | 压缩 G2 描述、coverage、svn_refs、继承依赖及统计 |
+| `get_semantic_affected_routes` | data_node_ids | direct_routes、guarded_routes、affected_svn_ids |
+| `get_affected_semantic_nodes` | data_node_ids | 去重 SVN 数组，含 svn_id/rule_id/protected_result_id/完整历史 bindings |
+| `resolve_semantic_gates` | data_node_ids、validation_results | 原路由分区、逐路径门控、保守目标分类及实验来源标志 |
+
+只允许 build 入口创建 G2；所有查询要求已构建。data_node_ids 与 G1 完全相同：最多 100000 个正整数 JSON 历史 DataNode ID，空输入合法、重复去重，未知/非 Data/跨图拒绝。已剪且无其他读取义务的数据可返回空物理路由；逻辑依赖仍独立保留。
+
+`semantic_graphs` 每图一行 marker/stats，外键依赖 semantic_plans。`semantic_route_coverage` 只保存 Covered 的 `(graph,data_node_id,via_sql_id,edge_id,target_id,svn_id)`；主键 `(graph,data_node_id,edge_id,svn_id)` 同时提供数据→SVN 反向索引，另建 `(graph,svn_id)` 索引。SVN 和历史端点都有图内外键；端点外键使用级联删除，避免 release 时多层级联先后顺序阻塞清理。edge 的完整类型和端点由服务端对照权威 G1 校验。PUBLIC 无表权限。没有持久物化全量 N×K 的 Residual 路由。
+
+首次 build 按 svn_id 顺序读取定义一次，批量验证计划/定义对应、图内 LLM、所有绑定的真实历史 DataNode/版本/值/注册类型及精确 covered_routes；拒绝空/重复/不完整覆盖和非 TRUE 历史标记。一次调用 G1 权威物理路由验证相关数据（SVN 协议上限至多 8192 个绑定，低于既有 100000 输入限额），在 C 按 edge/data 排序合并；不按每个绑定重复扫描整个 G1。全部验证完成后同一事务发布 marker 和批量 coverage。失败及事务/SAVEPOINT 回滚撤销全部写入，跨 COMMIT 同会话保留，release 级联删除。
+
+对于每条原路径 `r=(data_node_id,via_sql_id,edge_id,target_id,route_type)`，有覆盖的 MASKED_DATA_FLOW 仅返回一次 guarded route：`{"route": 原G1路由, "required_svn_ids": [升序去重ID]}`，绝不同时返回为 direct。其他路径原样放入 direct_routes，包括 REQUIRED_READ 和 producer_sql_id。一个 SVN 多个输入只有一个本体和一个逻辑条件输出关系；其路径映射可有多条。跨规则重叠保留全部 memberships，distinct covered route 只计一次。affected_svn_ids 为所有本次 guarded memberships 的并集，按 SVN ID 去重；反向查询返回该 SVN 的全部输入，不只返回变化的那个绑定。
+
+路由查询一次 G1 批量查询加一次覆盖索引查询，在 C 线性合并排序结果；反向查询复用 G1 的 ID 类型/存在性校验后直接查稀疏索引，不物化 G1 路由。所有路由按 edge_id/data_node_id，规则按 svn_id 排序。G2 描述中的 `g1_provenance_only` 仅为来源和冻结掩码引用，不能当作 G2 直接路由；`residual_representation` 明确说明 G1 路由减去稀疏覆盖的解释。
+
+G1 旧 `get_affected_routes/get_logical_routes/get_core_graph` 保持原语义。**C2 生效后的未来 C3 必须使用 G2 物理路由入口，不能混用旧 G1 直接路由传播失效。** `inherited_dependencies` 逐项保留 G1 的 logical_reads/writes/execution_edges/required_read；逻辑范围/存在性/插入约束和 OUTPUT/CONTROL/READ_OWN_WRITE/WRITE 仍需 C3 独立处理。via_sql_id 是原路径上下文，不能据此恢复 READ 广播或自动使 SQL 失效。ERS_phys/ERS_logical/WS 与 G1 相同。
+
+门控输入 `validation_results=[{"svn_id":1,"result":"TRUE"}, ...]` 必须是数组（≤256），仅接受本次受影响的本图 SVN 及 TRUE/FALSE/UNKNOWN，拒绝重复/无关/非法 ID、状态和字段。缺失结果是 UNCHECKED，不从历史 TRUE 补齐。逐 guarded 路径按以下优先级给出 gate_state：
+
+| 条件 | gate_state |
+| --- | --- |
+| 任一必要规则 FALSE | OPEN_FALSE |
+| 否则任一 UNKNOWN | OPEN_UNKNOWN |
+| 否则任一未提供 | PENDING |
+| 全部 TRUE | BLOCKED |
+
+无覆盖的 residual 始终直接保留，不用空合取将其阻断。每个 guarded 输出 rule_results，缺失结果明确为 UNCHECKED。目标分类数组互斥且升序：至少一条 direct/open 路径进入 `unblocked_target_ids`；否则至少一条 PENDING 进入 `pending_target_ids`；仅本次该目标所有相关物理路径都 BLOCKED 才进入 `blocked_physical_target_ids`。这些均不是全局有效性判断，不包含逻辑、写冲突或其他执行依赖。输出始终有 `input_source: supplied_results`、`authoritative_for_commit: false`。
+
+```python
+g.build_semantic_graph()
+routing = g.semantic_affected_routes(changed_historical_ids)
+svns = g.affected_semantic_nodes(changed_historical_ids)
+# 实验帧：先为每个受影响 SVN 显式提供完整输入，结果只用于演示纯门控。
+ev = g.evaluate_semantic_node(1, mode="supplied", values={
+    "price": {"type": "numeric", "value": "9000"}})
+gates = g.resolve_semantic_gates(changed_historical_ids,
+    [{"svn_id": ev["svn_id"], "result": ev["result"]}])
+```
+
+门控入口不调用 evaluator、不读当前源表、不缓存/更新状态，不证明各结果属于同一轮或一致快照。未来 C3 需聚合所有变化、为每个 SVN 从一致快照获取全部输入、每轮最多求值一次，并独立处理逻辑及执行依赖。旧 A/X 固定绑定不会随 L1 重选 B 自动重绑。
+
+```bash
+# WSL，独立 UTF8 1.4 库；设置普通角色 G0/TASK DSN 与管理员故障注入 DSN。
+python3 -m pytest tests/test_semantic_graph.py -q
+python3 -m pytest -q
+python3 -m examples.semantic_graph
+python3 -m examples.grouped_cleaning
+python3 -m benchmarks.semantic_graph --repetitions 5 --output /tmp/semantic_graph_benchmark.json
+```
+
+benchmark 选择 N=100/1000、K=2/10/30、SVN=0/1/8/32/256、1/2/4 绑定和重叠/分散覆盖组合。G0/G1/SVN 准备单独记录；首次 G2 build 每样本回滚，正式 build 后对同图同输入测 G1/G2 路由、反向索引及纯门控。每项 1 warm-up+5 样本，保存 median/p95/raw、路径统计、覆盖行 live tuple 大小及表/索引关系分配；分配值包含回滚死元组/旧案例空页，不能当作当前图精确空间。没有吞吐/真实并发/提交率对照。

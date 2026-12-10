@@ -1,0 +1,2381 @@
+{
+  "environment": {
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "postgresql": "PostgreSQL 16.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit",
+    "extension": "1.4"
+  },
+  "cases": [
+    {
+      "N": 100,
+      "K": 2,
+      "svn_count": 0,
+      "bindings_per_svn": 1,
+      "overlap": false,
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          53.662683
+        ],
+        "note": "single actual setup observation"
+      },
+      "g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          14.960426
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_compile": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.223563
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.69505
+        ],
+        "note": "single actual setup observation"
+      },
+      "first_g2_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.712779,
+        "p95_ms": 2.744702,
+        "samples_ms": [
+          2.730597,
+          2.586332,
+          2.744702,
+          2.562767,
+          2.712779
+        ]
+      },
+      "routing": {
+        "single": {
+          "input_count": 1,
+          "g1_route_count": 2,
+          "direct_count": 2,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.640824,
+            "p95_ms": 3.750397,
+            "samples_ms": [
+              3.750397,
+              3.592975,
+              3.59632,
+              3.733067,
+              3.640824
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.84085,
+            "p95_ms": 4.010347,
+            "samples_ms": [
+              3.84085,
+              4.010347,
+              3.817672,
+              3.714878,
+              3.915406
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.581298,
+            "p95_ms": 2.7976,
+            "samples_ms": [
+              2.780582,
+              2.580925,
+              2.7976,
+              2.581298,
+              2.413151
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.872969,
+            "p95_ms": 4.146506,
+            "samples_ms": [
+              3.872969,
+              4.146506,
+              3.894573,
+              3.70558,
+              3.821589
+            ]
+          }
+        },
+        "multi_binding": {
+          "input_count": 4,
+          "g1_route_count": 8,
+          "direct_count": 8,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.533763,
+            "p95_ms": 3.707298,
+            "samples_ms": [
+              3.533763,
+              3.413607,
+              3.465172,
+              3.570027,
+              3.707298
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.840886,
+            "p95_ms": 3.903906,
+            "samples_ms": [
+              3.903906,
+              3.836185,
+              3.715742,
+              3.840886,
+              3.888329
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.460284,
+            "p95_ms": 2.547722,
+            "samples_ms": [
+              2.460284,
+              2.418706,
+              2.547722,
+              2.401268,
+              2.529777
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.983894,
+            "p95_ms": 4.521144,
+            "samples_ms": [
+              4.403511,
+              4.521144,
+              3.93092,
+              3.77241,
+              3.983894
+            ]
+          }
+        },
+        "batch": {
+          "input_count": 32,
+          "g1_route_count": 64,
+          "direct_count": 64,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.194583,
+            "p95_ms": 5.152363,
+            "samples_ms": [
+              4.137692,
+              3.969825,
+              5.152363,
+              4.620068,
+              4.194583
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.416189,
+            "p95_ms": 4.568567,
+            "samples_ms": [
+              4.462837,
+              4.568567,
+              4.288831,
+              4.416189,
+              4.176392
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.395528,
+            "p95_ms": 2.758854,
+            "samples_ms": [
+              2.375729,
+              2.397153,
+              2.758854,
+              2.395528,
+              2.349134
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.576303,
+            "p95_ms": 4.613627,
+            "samples_ms": [
+              4.603998,
+              4.487183,
+              4.388846,
+              4.576303,
+              4.613627
+            ]
+          }
+        },
+        "uncovered": {
+          "input_count": 1,
+          "g1_route_count": 2,
+          "direct_count": 2,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.598123,
+            "p95_ms": 3.721321,
+            "samples_ms": [
+              3.619315,
+              3.423525,
+              3.721321,
+              3.598123,
+              3.432891
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.884347,
+            "p95_ms": 3.967442,
+            "samples_ms": [
+              3.929005,
+              3.884347,
+              3.542117,
+              3.855795,
+              3.967442
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.694566,
+            "p95_ms": 2.747659,
+            "samples_ms": [
+              2.740267,
+              2.605553,
+              2.694566,
+              2.747659,
+              2.67418
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.875358,
+            "p95_ms": 4.256499,
+            "samples_ms": [
+              4.256499,
+              3.796266,
+              3.9275,
+              3.798896,
+              3.875358
+            ]
+          }
+        }
+      },
+      "stats": {
+        "svn_count": 0,
+        "svn_input_count": 0,
+        "inherited_g1_stats": {
+          "write_edge_count": 0,
+          "logical_sql_count": 1,
+          "internal_sql_count": 1,
+          "data_flow_edge_count": 2,
+          "ers_physical_node_count": 100,
+          "required_read_sql_count": 0,
+          "logical_dependency_count": 1,
+          "original_read_edge_count": 100,
+          "required_read_edge_count": 0,
+          "distinct_write_node_count": 0,
+          "self_produced_read_node_count": 0,
+          "original_distinct_read_node_count": 100,
+          "effective_data_flow_data_reference_count": 200
+        },
+        "covered_route_count": 0,
+        "residual_route_count": 200,
+        "g1_physical_route_count": 200,
+        "conditional_output_count": 0,
+        "coverage_membership_count": 0
+      },
+      "live_coverage_rows": 0,
+      "live_coverage_tuple_bytes": 0,
+      "live_marker_tuple_bytes": 870,
+      "allocated_before": {
+        "semantic_graphs": {
+          "heap": 8192,
+          "indexes": 16384,
+          "total": 49152
+        },
+        "semantic_route_coverage": {
+          "heap": 16384,
+          "indexes": 81920,
+          "total": 131072
+        }
+      },
+      "allocated_after": {
+        "semantic_graphs": {
+          "heap": 8192,
+          "indexes": 16384,
+          "total": 49152
+        },
+        "semantic_route_coverage": {
+          "heap": 16384,
+          "indexes": 81920,
+          "total": 131072
+        }
+      }
+    },
+    {
+      "N": 100,
+      "K": 2,
+      "svn_count": 1,
+      "bindings_per_svn": 1,
+      "overlap": false,
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          44.172451
+        ],
+        "note": "single actual setup observation"
+      },
+      "g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          14.420671
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_compile": {
+        "repetitions": 1,
+        "samples_ms": [
+          5.352237
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          5.771559
+        ],
+        "note": "single actual setup observation"
+      },
+      "first_g2_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 3.076961,
+        "p95_ms": 3.600326,
+        "samples_ms": [
+          3.076961,
+          2.959309,
+          3.600326,
+          3.443287,
+          3.002653
+        ]
+      },
+      "routing": {
+        "single": {
+          "input_count": 1,
+          "g1_route_count": 2,
+          "direct_count": 1,
+          "guarded_count": 1,
+          "affected_svn_count": 1,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.757409,
+            "p95_ms": 3.812275,
+            "samples_ms": [
+              3.569318,
+              3.812275,
+              3.606621,
+              3.757409,
+              3.801098
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.764284,
+            "p95_ms": 4.128183,
+            "samples_ms": [
+              3.764284,
+              3.728401,
+              3.552764,
+              4.128183,
+              4.054055
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.504117,
+            "p95_ms": 2.561256,
+            "samples_ms": [
+              2.561256,
+              2.462577,
+              2.504117,
+              2.527659,
+              2.480469
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.836608,
+            "p95_ms": 4.08176,
+            "samples_ms": [
+              3.592378,
+              4.038994,
+              4.08176,
+              3.836608,
+              3.815874
+            ]
+          }
+        },
+        "multi_binding": {
+          "input_count": 4,
+          "g1_route_count": 8,
+          "direct_count": 7,
+          "guarded_count": 1,
+          "affected_svn_count": 1,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.313328,
+            "p95_ms": 4.884886,
+            "samples_ms": [
+              3.884494,
+              3.764976,
+              4.884886,
+              4.813367,
+              4.313328
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.128813,
+            "p95_ms": 4.378997,
+            "samples_ms": [
+              4.378997,
+              4.128813,
+              4.181497,
+              3.882377,
+              4.054376
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.514308,
+            "p95_ms": 2.658667,
+            "samples_ms": [
+              2.514308,
+              2.537891,
+              2.451005,
+              2.46538,
+              2.658667
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.317509,
+            "p95_ms": 5.295307,
+            "samples_ms": [
+              5.295307,
+              4.317509,
+              4.565034,
+              4.206935,
+              3.979187
+            ]
+          }
+        },
+        "batch": {
+          "input_count": 32,
+          "g1_route_count": 64,
+          "direct_count": 64,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.578935,
+            "p95_ms": 7.633041,
+            "samples_ms": [
+              4.495598,
+              4.578935,
+              7.633041,
+              4.799729,
+              4.352109
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.337982,
+            "p95_ms": 4.47368,
+            "samples_ms": [
+              4.47368,
+              4.413678,
+              4.307125,
+              4.246709,
+              4.337982
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.974957,
+            "p95_ms": 3.80984,
+            "samples_ms": [
+              2.337915,
+              3.80984,
+              3.696268,
+              2.784168,
+              2.974957
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 5.220059,
+            "p95_ms": 6.205443,
+            "samples_ms": [
+              5.879835,
+              5.220059,
+              6.205443,
+              5.014513,
+              4.724185
+            ]
+          }
+        },
+        "uncovered": {
+          "input_count": 1,
+          "g1_route_count": 2,
+          "direct_count": 2,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.368154,
+            "p95_ms": 5.633146,
+            "samples_ms": [
+              4.081321,
+              4.627782,
+              4.368154,
+              5.633146,
+              4.110649
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.299673,
+            "p95_ms": 4.660317,
+            "samples_ms": [
+              4.660317,
+              4.1647,
+              4.299673,
+              4.393562,
+              4.205323
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.099321,
+            "p95_ms": 3.789321,
+            "samples_ms": [
+              2.8888,
+              3.5938,
+              3.02757,
+              3.099321,
+              3.789321
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.326129,
+            "p95_ms": 4.682606,
+            "samples_ms": [
+              4.682606,
+              4.621542,
+              3.97408,
+              4.326129,
+              4.159146
+            ]
+          }
+        }
+      },
+      "stats": {
+        "svn_count": 1,
+        "svn_input_count": 1,
+        "inherited_g1_stats": {
+          "write_edge_count": 0,
+          "logical_sql_count": 1,
+          "internal_sql_count": 1,
+          "data_flow_edge_count": 2,
+          "ers_physical_node_count": 100,
+          "required_read_sql_count": 0,
+          "logical_dependency_count": 1,
+          "original_read_edge_count": 100,
+          "required_read_edge_count": 0,
+          "distinct_write_node_count": 0,
+          "self_produced_read_node_count": 0,
+          "original_distinct_read_node_count": 100,
+          "effective_data_flow_data_reference_count": 200
+        },
+        "covered_route_count": 1,
+        "residual_route_count": 199,
+        "g1_physical_route_count": 200,
+        "conditional_output_count": 1,
+        "coverage_membership_count": 1
+      },
+      "live_coverage_rows": 1,
+      "live_coverage_tuple_bytes": 97,
+      "live_marker_tuple_bytes": 872,
+      "allocated_before": {
+        "semantic_graphs": {
+          "heap": 8192,
+          "indexes": 16384,
+          "total": 49152
+        },
+        "semantic_route_coverage": {
+          "heap": 16384,
+          "indexes": 81920,
+          "total": 131072
+        }
+      },
+      "allocated_after": {
+        "semantic_graphs": {
+          "heap": 8192,
+          "indexes": 16384,
+          "total": 49152
+        },
+        "semantic_route_coverage": {
+          "heap": 16384,
+          "indexes": 81920,
+          "total": 131072
+        }
+      }
+    },
+    {
+      "N": 100,
+      "K": 2,
+      "svn_count": 8,
+      "bindings_per_svn": 2,
+      "overlap": false,
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          46.727811
+        ],
+        "note": "single actual setup observation"
+      },
+      "g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          13.103757
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_compile": {
+        "repetitions": 1,
+        "samples_ms": [
+          50.595711
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          52.525835
+        ],
+        "note": "single actual setup observation"
+      },
+      "first_g2_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.296462,
+        "p95_ms": 4.456955,
+        "samples_ms": [
+          4.401223,
+          4.282154,
+          4.456955,
+          4.296462,
+          4.248402
+        ]
+      },
+      "routing": {
+        "single": {
+          "input_count": 1,
+          "g1_route_count": 2,
+          "direct_count": 0,
+          "guarded_count": 2,
+          "affected_svn_count": 2,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.861084,
+            "p95_ms": 3.944701,
+            "samples_ms": [
+              3.933273,
+              3.944701,
+              3.833967,
+              3.861084,
+              3.842666
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.297305,
+            "p95_ms": 4.347361,
+            "samples_ms": [
+              4.179132,
+              4.001316,
+              4.297305,
+              4.297693,
+              4.347361
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.722497,
+            "p95_ms": 3.133514,
+            "samples_ms": [
+              2.722497,
+              3.133514,
+              2.817644,
+              2.67947,
+              2.583098
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.080925,
+            "p95_ms": 4.202252,
+            "samples_ms": [
+              4.080925,
+              3.999456,
+              4.055196,
+              4.179749,
+              4.202252
+            ]
+          }
+        },
+        "multi_binding": {
+          "input_count": 8,
+          "g1_route_count": 16,
+          "direct_count": 0,
+          "guarded_count": 16,
+          "affected_svn_count": 8,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.043717,
+            "p95_ms": 4.782061,
+            "samples_ms": [
+              3.817924,
+              4.037903,
+              4.043717,
+              4.224422,
+              4.782061
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.132897,
+            "p95_ms": 4.31552,
+            "samples_ms": [
+              4.31552,
+              4.153437,
+              4.132897,
+              4.030145,
+              3.984807
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.8064,
+            "p95_ms": 3.004029,
+            "samples_ms": [
+              2.964063,
+              3.004029,
+              2.8064,
+              2.663371,
+              2.622704
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.687576,
+            "p95_ms": 5.805727,
+            "samples_ms": [
+              4.558433,
+              4.687576,
+              4.539586,
+              5.805727,
+              4.761699
+            ]
+          }
+        },
+        "batch": {
+          "input_count": 32,
+          "g1_route_count": 64,
+          "direct_count": 56,
+          "guarded_count": 8,
+          "affected_svn_count": 6,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.298009,
+            "p95_ms": 4.394382,
+            "samples_ms": [
+              4.394382,
+              4.298009,
+              4.282056,
+              4.239652,
+              4.313225
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.736964,
+            "p95_ms": 4.900916,
+            "samples_ms": [
+              4.558675,
+              4.900916,
+              4.741488,
+              4.677429,
+              4.736964
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.826667,
+            "p95_ms": 2.859274,
+            "samples_ms": [
+              2.839072,
+              2.859274,
+              2.770187,
+              2.826667,
+              2.657289
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.573608,
+            "p95_ms": 5.58118,
+            "samples_ms": [
+              4.558345,
+              4.83041,
+              4.573608,
+              4.508307,
+              5.58118
+            ]
+          }
+        },
+        "uncovered": {
+          "input_count": 1,
+          "g1_route_count": 2,
+          "direct_count": 2,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.785315,
+            "p95_ms": 4.163562,
+            "samples_ms": [
+              4.163562,
+              3.785315,
+              3.802912,
+              3.700138,
+              3.679953
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.804589,
+            "p95_ms": 4.161485,
+            "samples_ms": [
+              4.161485,
+              4.034836,
+              3.791775,
+              3.789189,
+              3.804589
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.436865,
+            "p95_ms": 2.62735,
+            "samples_ms": [
+              2.489165,
+              2.433845,
+              2.382883,
+              2.436865,
+              2.62735
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.880109,
+            "p95_ms": 4.05799,
+            "samples_ms": [
+              4.05799,
+              4.046446,
+              3.859782,
+              3.880109,
+              3.878255
+            ]
+          }
+        }
+      },
+      "stats": {
+        "svn_count": 8,
+        "svn_input_count": 16,
+        "inherited_g1_stats": {
+          "write_edge_count": 0,
+          "logical_sql_count": 1,
+          "internal_sql_count": 1,
+          "data_flow_edge_count": 2,
+          "ers_physical_node_count": 100,
+          "required_read_sql_count": 0,
+          "logical_dependency_count": 1,
+          "original_read_edge_count": 100,
+          "required_read_edge_count": 0,
+          "distinct_write_node_count": 0,
+          "self_produced_read_node_count": 0,
+          "original_distinct_read_node_count": 100,
+          "effective_data_flow_data_reference_count": 200
+        },
+        "covered_route_count": 16,
+        "residual_route_count": 184,
+        "g1_physical_route_count": 200,
+        "conditional_output_count": 8,
+        "coverage_membership_count": 16
+      },
+      "live_coverage_rows": 16,
+      "live_coverage_tuple_bytes": 1597,
+      "live_marker_tuple_bytes": 872,
+      "allocated_before": {
+        "semantic_graphs": {
+          "heap": 8192,
+          "indexes": 16384,
+          "total": 49152
+        },
+        "semantic_route_coverage": {
+          "heap": 16384,
+          "indexes": 81920,
+          "total": 131072
+        }
+      },
+      "allocated_after": {
+        "semantic_graphs": {
+          "heap": 16384,
+          "indexes": 16384,
+          "total": 65536
+        },
+        "semantic_route_coverage": {
+          "heap": 24576,
+          "indexes": 106496,
+          "total": 163840
+        }
+      }
+    },
+    {
+      "N": 100,
+      "K": 10,
+      "svn_count": 32,
+      "bindings_per_svn": 4,
+      "overlap": true,
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          110.001785
+        ],
+        "note": "single actual setup observation"
+      },
+      "g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          15.649582
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_compile": {
+        "repetitions": 1,
+        "samples_ms": [
+          491.478607
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          499.342499
+        ],
+        "note": "single actual setup observation"
+      },
+      "first_g2_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 13.143586,
+        "p95_ms": 13.222783,
+        "samples_ms": [
+          13.188959,
+          12.961665,
+          13.113178,
+          13.222783,
+          13.143586
+        ]
+      },
+      "routing": {
+        "single": {
+          "input_count": 1,
+          "g1_route_count": 10,
+          "direct_count": 9,
+          "guarded_count": 1,
+          "affected_svn_count": 32,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.836393,
+            "p95_ms": 5.347461,
+            "samples_ms": [
+              5.05638,
+              4.774013,
+              4.773603,
+              4.836393,
+              5.347461
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 5.077244,
+            "p95_ms": 5.576614,
+            "samples_ms": [
+              5.077244,
+              5.277086,
+              4.990637,
+              4.989424,
+              5.576614
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 5.729116,
+            "p95_ms": 6.594714,
+            "samples_ms": [
+              5.686026,
+              5.568736,
+              6.594714,
+              5.827415,
+              5.729116
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 5.920605,
+            "p95_ms": 9.442041,
+            "samples_ms": [
+              8.957198,
+              5.837154,
+              5.920605,
+              5.55278,
+              9.442041
+            ]
+          }
+        },
+        "multi_binding": {
+          "input_count": 16,
+          "g1_route_count": 160,
+          "direct_count": 156,
+          "guarded_count": 4,
+          "affected_svn_count": 32,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 8.251629,
+            "p95_ms": 10.115503,
+            "samples_ms": [
+              10.115503,
+              8.251629,
+              7.442048,
+              9.452537,
+              7.965746
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 8.411072,
+            "p95_ms": 10.766712,
+            "samples_ms": [
+              8.370138,
+              10.766712,
+              10.591049,
+              8.325834,
+              8.411072
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 6.364446,
+            "p95_ms": 7.546447,
+            "samples_ms": [
+              6.364446,
+              6.000013,
+              6.523135,
+              7.546447,
+              6.251876
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 6.692572,
+            "p95_ms": 6.765649,
+            "samples_ms": [
+              6.765649,
+              6.616043,
+              6.733893,
+              6.515987,
+              6.692572
+            ]
+          }
+        },
+        "batch": {
+          "input_count": 32,
+          "g1_route_count": 320,
+          "direct_count": 319,
+          "guarded_count": 1,
+          "affected_svn_count": 32,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 7.481901,
+            "p95_ms": 7.748227,
+            "samples_ms": [
+              7.748227,
+              7.128624,
+              7.516055,
+              6.945288,
+              7.481901
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 7.977967,
+            "p95_ms": 8.052243,
+            "samples_ms": [
+              8.052243,
+              7.743624,
+              8.021992,
+              7.687055,
+              7.977967
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 5.247434,
+            "p95_ms": 5.339573,
+            "samples_ms": [
+              5.069049,
+              5.290613,
+              5.339573,
+              5.247434,
+              4.970209
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 7.748019,
+            "p95_ms": 7.984141,
+            "samples_ms": [
+              7.738786,
+              7.598295,
+              7.984141,
+              7.839539,
+              7.748019
+            ]
+          }
+        },
+        "uncovered": {
+          "input_count": 1,
+          "g1_route_count": 10,
+          "direct_count": 10,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.948916,
+            "p95_ms": 5.052833,
+            "samples_ms": [
+              4.904088,
+              4.998559,
+              5.052833,
+              4.916499,
+              4.948916
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 5.223535,
+            "p95_ms": 5.600726,
+            "samples_ms": [
+              5.223535,
+              5.600726,
+              5.123387,
+              5.433128,
+              5.147765
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.470615,
+            "p95_ms": 3.605268,
+            "samples_ms": [
+              3.470615,
+              3.44239,
+              3.605268,
+              3.33962,
+              3.5788
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.990418,
+            "p95_ms": 5.068087,
+            "samples_ms": [
+              4.990418,
+              4.949251,
+              4.873788,
+              5.068087,
+              5.029032
+            ]
+          }
+        }
+      },
+      "stats": {
+        "svn_count": 32,
+        "svn_input_count": 128,
+        "inherited_g1_stats": {
+          "write_edge_count": 0,
+          "logical_sql_count": 1,
+          "internal_sql_count": 1,
+          "data_flow_edge_count": 10,
+          "ers_physical_node_count": 100,
+          "required_read_sql_count": 0,
+          "logical_dependency_count": 1,
+          "original_read_edge_count": 100,
+          "required_read_edge_count": 0,
+          "distinct_write_node_count": 0,
+          "self_produced_read_node_count": 0,
+          "original_distinct_read_node_count": 100,
+          "effective_data_flow_data_reference_count": 1000
+        },
+        "covered_route_count": 4,
+        "residual_route_count": 996,
+        "g1_physical_route_count": 1000,
+        "conditional_output_count": 32,
+        "coverage_membership_count": 128
+      },
+      "live_coverage_rows": 128,
+      "live_coverage_tuple_bytes": 12797,
+      "live_marker_tuple_bytes": 872,
+      "allocated_before": {
+        "semantic_graphs": {
+          "heap": 16384,
+          "indexes": 16384,
+          "total": 65536
+        },
+        "semantic_route_coverage": {
+          "heap": 24576,
+          "indexes": 106496,
+          "total": 163840
+        }
+      },
+      "allocated_after": {
+        "semantic_graphs": {
+          "heap": 16384,
+          "indexes": 16384,
+          "total": 65536
+        },
+        "semantic_route_coverage": {
+          "heap": 122880,
+          "indexes": 131072,
+          "total": 286720
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "K": 10,
+      "svn_count": 8,
+      "bindings_per_svn": 4,
+      "overlap": false,
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          290.611019
+        ],
+        "note": "single actual setup observation"
+      },
+      "g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          53.051992
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_compile": {
+        "repetitions": 1,
+        "samples_ms": [
+          517.715277
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          540.82542
+        ],
+        "note": "single actual setup observation"
+      },
+      "first_g2_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 20.61897,
+        "p95_ms": 24.383313,
+        "samples_ms": [
+          19.199386,
+          20.61897,
+          24.244606,
+          24.383313,
+          18.982506
+        ]
+      },
+      "routing": {
+        "single": {
+          "input_count": 1,
+          "g1_route_count": 10,
+          "direct_count": 2,
+          "guarded_count": 8,
+          "affected_svn_count": 8,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 25.533416,
+            "p95_ms": 34.282476,
+            "samples_ms": [
+              23.392583,
+              29.446912,
+              25.533416,
+              23.590055,
+              34.282476
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 20.174248,
+            "p95_ms": 25.465848,
+            "samples_ms": [
+              22.5867,
+              25.465848,
+              20.174248,
+              19.391727,
+              17.618365
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.513804,
+            "p95_ms": 3.881696,
+            "samples_ms": [
+              3.881696,
+              3.509188,
+              3.513804,
+              3.434059,
+              3.630002
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 18.155072,
+            "p95_ms": 19.661893,
+            "samples_ms": [
+              17.321235,
+              17.628245,
+              18.640543,
+              18.155072,
+              19.661893
+            ]
+          }
+        },
+        "multi_binding": {
+          "input_count": 16,
+          "g1_route_count": 160,
+          "direct_count": 128,
+          "guarded_count": 32,
+          "affected_svn_count": 8,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 19.236352,
+            "p95_ms": 21.47206,
+            "samples_ms": [
+              21.47206,
+              19.055695,
+              18.912088,
+              19.564492,
+              19.236352
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 21.33019,
+            "p95_ms": 21.449356,
+            "samples_ms": [
+              21.173666,
+              21.377303,
+              21.449356,
+              21.246766,
+              21.33019
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 4.11262,
+            "p95_ms": 4.287584,
+            "samples_ms": [
+              4.287584,
+              4.11262,
+              3.88234,
+              3.979994,
+              4.166565
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 19.984034,
+            "p95_ms": 20.972975,
+            "samples_ms": [
+              20.736283,
+              20.972975,
+              19.984034,
+              19.805586,
+              19.913917
+            ]
+          }
+        },
+        "batch": {
+          "input_count": 32,
+          "g1_route_count": 320,
+          "direct_count": 312,
+          "guarded_count": 8,
+          "affected_svn_count": 8,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 21.69202,
+            "p95_ms": 24.162603,
+            "samples_ms": [
+              21.070608,
+              24.162603,
+              21.69202,
+              21.696133,
+              20.571802
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 21.761221,
+            "p95_ms": 22.546849,
+            "samples_ms": [
+              21.761221,
+              21.928754,
+              21.74775,
+              21.457476,
+              22.546849
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 3.576191,
+            "p95_ms": 3.899271,
+            "samples_ms": [
+              3.690694,
+              3.899271,
+              3.556539,
+              3.410762,
+              3.576191
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 22.575159,
+            "p95_ms": 23.607802,
+            "samples_ms": [
+              22.575159,
+              22.087261,
+              22.964064,
+              22.411907,
+              23.607802
+            ]
+          }
+        },
+        "uncovered": {
+          "input_count": 1,
+          "g1_route_count": 10,
+          "direct_count": 10,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 17.176321,
+            "p95_ms": 32.482262,
+            "samples_ms": [
+              32.482262,
+              16.922764,
+              16.820779,
+              17.260215,
+              17.176321
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 17.168042,
+            "p95_ms": 17.410788,
+            "samples_ms": [
+              17.410788,
+              17.385564,
+              17.168042,
+              16.894053,
+              16.566452
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 2.840076,
+            "p95_ms": 2.973414,
+            "samples_ms": [
+              2.973414,
+              2.949212,
+              2.840076,
+              2.748316,
+              2.666375
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 17.397071,
+            "p95_ms": 17.7123,
+            "samples_ms": [
+              16.90596,
+              17.7123,
+              17.176351,
+              17.397071,
+              17.70914
+            ]
+          }
+        }
+      },
+      "stats": {
+        "svn_count": 8,
+        "svn_input_count": 32,
+        "inherited_g1_stats": {
+          "write_edge_count": 0,
+          "logical_sql_count": 1,
+          "internal_sql_count": 1,
+          "data_flow_edge_count": 10,
+          "ers_physical_node_count": 1000,
+          "required_read_sql_count": 0,
+          "logical_dependency_count": 1,
+          "original_read_edge_count": 1000,
+          "required_read_edge_count": 0,
+          "distinct_write_node_count": 0,
+          "self_produced_read_node_count": 0,
+          "original_distinct_read_node_count": 1000,
+          "effective_data_flow_data_reference_count": 10000
+        },
+        "covered_route_count": 32,
+        "residual_route_count": 9968,
+        "g1_physical_route_count": 10000,
+        "conditional_output_count": 8,
+        "coverage_membership_count": 32
+      },
+      "live_coverage_rows": 32,
+      "live_coverage_tuple_bytes": 3197,
+      "live_marker_tuple_bytes": 872,
+      "allocated_before": {
+        "semantic_graphs": {
+          "heap": 16384,
+          "indexes": 16384,
+          "total": 65536
+        },
+        "semantic_route_coverage": {
+          "heap": 122880,
+          "indexes": 131072,
+          "total": 286720
+        }
+      },
+      "allocated_after": {
+        "semantic_graphs": {
+          "heap": 16384,
+          "indexes": 16384,
+          "total": 65536
+        },
+        "semantic_route_coverage": {
+          "heap": 147456,
+          "indexes": 131072,
+          "total": 311296
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "K": 30,
+      "svn_count": 32,
+      "bindings_per_svn": 4,
+      "overlap": false,
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          461.087283
+        ],
+        "note": "single actual setup observation"
+      },
+      "g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          78.58452
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_compile": {
+        "repetitions": 1,
+        "samples_ms": [
+          5041.131759
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          4932.849684
+        ],
+        "note": "single actual setup observation"
+      },
+      "first_g2_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 49.141497,
+        "p95_ms": 49.952537,
+        "samples_ms": [
+          47.905728,
+          49.857339,
+          47.976445,
+          49.141497,
+          49.952537
+        ]
+      },
+      "routing": {
+        "single": {
+          "input_count": 1,
+          "g1_route_count": 30,
+          "direct_count": 0,
+          "guarded_count": 30,
+          "affected_svn_count": 30,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 39.544811,
+            "p95_ms": 53.182947,
+            "samples_ms": [
+              53.182947,
+              45.872536,
+              39.254714,
+              39.445773,
+              39.544811
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 39.672011,
+            "p95_ms": 40.62595,
+            "samples_ms": [
+              39.672011,
+              39.486903,
+              40.62595,
+              39.906868,
+              39.229266
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 7.014252,
+            "p95_ms": 7.185716,
+            "samples_ms": [
+              7.103778,
+              6.924094,
+              7.185716,
+              6.794463,
+              7.014252
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 39.703313,
+            "p95_ms": 40.684956,
+            "samples_ms": [
+              39.702672,
+              40.376704,
+              39.703313,
+              40.684956,
+              39.58367
+            ]
+          }
+        },
+        "multi_binding": {
+          "input_count": 16,
+          "g1_route_count": 480,
+          "direct_count": 352,
+          "guarded_count": 128,
+          "affected_svn_count": 32,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 42.864518,
+            "p95_ms": 43.147614,
+            "samples_ms": [
+              42.195598,
+              42.864518,
+              43.02259,
+              43.147614,
+              42.595049
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 46.088009,
+            "p95_ms": 67.150053,
+            "samples_ms": [
+              67.150053,
+              47.311058,
+              43.498035,
+              43.821707,
+              46.088009
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 7.340208,
+            "p95_ms": 7.794841,
+            "samples_ms": [
+              7.340208,
+              7.184305,
+              7.459721,
+              7.794841,
+              7.103323
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 45.736688,
+            "p95_ms": 46.57682,
+            "samples_ms": [
+              45.736688,
+              46.57682,
+              44.870001,
+              46.201307,
+              45.49546
+            ]
+          }
+        },
+        "batch": {
+          "input_count": 32,
+          "g1_route_count": 960,
+          "direct_count": 930,
+          "guarded_count": 30,
+          "affected_svn_count": 30,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 47.74645,
+            "p95_ms": 48.789772,
+            "samples_ms": [
+              46.872392,
+              47.74645,
+              48.789772,
+              47.82912,
+              46.804004
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 49.862121,
+            "p95_ms": 51.491289,
+            "samples_ms": [
+              49.452505,
+              50.012401,
+              51.491289,
+              48.76885,
+              49.862121
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 7.21631,
+            "p95_ms": 7.513144,
+            "samples_ms": [
+              6.982601,
+              7.513144,
+              7.128853,
+              7.389512,
+              7.21631
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 51.041268,
+            "p95_ms": 53.870805,
+            "samples_ms": [
+              51.041268,
+              53.870805,
+              51.207378,
+              50.489951,
+              50.034791
+            ]
+          }
+        },
+        "uncovered": {
+          "input_count": 1,
+          "g1_route_count": 30,
+          "direct_count": 30,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 39.123246,
+            "p95_ms": 42.250363,
+            "samples_ms": [
+              38.551574,
+              38.879424,
+              39.123246,
+              42.250363,
+              39.358416
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 39.569599,
+            "p95_ms": 51.653031,
+            "samples_ms": [
+              39.672118,
+              39.569599,
+              38.983001,
+              39.433428,
+              51.653031
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 10.295027,
+            "p95_ms": 15.6096,
+            "samples_ms": [
+              10.295027,
+              15.6096,
+              8.245458,
+              10.557103,
+              7.420175
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 39.257797,
+            "p95_ms": 40.315659,
+            "samples_ms": [
+              39.697343,
+              39.169161,
+              39.211233,
+              40.315659,
+              39.257797
+            ]
+          }
+        }
+      },
+      "stats": {
+        "svn_count": 32,
+        "svn_input_count": 128,
+        "inherited_g1_stats": {
+          "write_edge_count": 0,
+          "logical_sql_count": 1,
+          "internal_sql_count": 1,
+          "data_flow_edge_count": 30,
+          "ers_physical_node_count": 1000,
+          "required_read_sql_count": 0,
+          "logical_dependency_count": 1,
+          "original_read_edge_count": 1000,
+          "required_read_edge_count": 0,
+          "distinct_write_node_count": 0,
+          "self_produced_read_node_count": 0,
+          "original_distinct_read_node_count": 1000,
+          "effective_data_flow_data_reference_count": 30000
+        },
+        "covered_route_count": 128,
+        "residual_route_count": 29872,
+        "g1_physical_route_count": 30000,
+        "conditional_output_count": 32,
+        "coverage_membership_count": 128
+      },
+      "live_coverage_rows": 128,
+      "live_coverage_tuple_bytes": 12797,
+      "live_marker_tuple_bytes": 876,
+      "allocated_before": {
+        "semantic_graphs": {
+          "heap": 16384,
+          "indexes": 16384,
+          "total": 73728
+        },
+        "semantic_route_coverage": {
+          "heap": 147456,
+          "indexes": 131072,
+          "total": 319488
+        }
+      },
+      "allocated_after": {
+        "semantic_graphs": {
+          "heap": 16384,
+          "indexes": 16384,
+          "total": 73728
+        },
+        "semantic_route_coverage": {
+          "heap": 147456,
+          "indexes": 139264,
+          "total": 327680
+        }
+      }
+    },
+    {
+      "N": 1000,
+      "K": 30,
+      "svn_count": 256,
+      "bindings_per_svn": 1,
+      "overlap": true,
+      "g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          521.605859
+        ],
+        "note": "single actual setup observation"
+      },
+      "g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          225.30794
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_compile": {
+        "repetitions": 1,
+        "samples_ms": [
+          1954.616226
+        ],
+        "note": "single actual setup observation"
+      },
+      "svn_install": {
+        "repetitions": 1,
+        "samples_ms": [
+          1890.160094
+        ],
+        "note": "single actual setup observation"
+      },
+      "first_g2_build": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 35.318388,
+        "p95_ms": 38.952785,
+        "samples_ms": [
+          34.583838,
+          38.952785,
+          36.981717,
+          35.318388,
+          34.383761
+        ]
+      },
+      "routing": {
+        "single": {
+          "input_count": 1,
+          "g1_route_count": 30,
+          "direct_count": 29,
+          "guarded_count": 1,
+          "affected_svn_count": 256,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 7.304778,
+            "p95_ms": 7.841947,
+            "samples_ms": [
+              7.000297,
+              7.757449,
+              7.304778,
+              7.841947,
+              7.219642
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 8.185144,
+            "p95_ms": 8.862943,
+            "samples_ms": [
+              7.916047,
+              8.527595,
+              8.105175,
+              8.862943,
+              8.185144
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 58.507255,
+            "p95_ms": 59.452348,
+            "samples_ms": [
+              59.452348,
+              58.507255,
+              57.955678,
+              58.148473,
+              58.979612
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 8.799228,
+            "p95_ms": 9.352722,
+            "samples_ms": [
+              8.799228,
+              9.352722,
+              8.990164,
+              8.53252,
+              8.498102
+            ]
+          }
+        },
+        "multi_binding": {
+          "input_count": 4,
+          "g1_route_count": 120,
+          "direct_count": 119,
+          "guarded_count": 1,
+          "affected_svn_count": 256,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 17.346681,
+            "p95_ms": 17.525724,
+            "samples_ms": [
+              17.346681,
+              17.525724,
+              17.181163,
+              17.414436,
+              17.095646
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 18.339929,
+            "p95_ms": 19.156559,
+            "samples_ms": [
+              18.231491,
+              18.446573,
+              18.339929,
+              18.231135,
+              19.156559
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 57.633627,
+            "p95_ms": 58.396924,
+            "samples_ms": [
+              57.618482,
+              57.633627,
+              58.396924,
+              57.26493,
+              57.695645
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 18.907082,
+            "p95_ms": 19.862541,
+            "samples_ms": [
+              19.862541,
+              18.909174,
+              18.838671,
+              18.907082,
+              18.828835
+            ]
+          }
+        },
+        "batch": {
+          "input_count": 32,
+          "g1_route_count": 960,
+          "direct_count": 960,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 107.055752,
+            "p95_ms": 112.654075,
+            "samples_ms": [
+              112.654075,
+              107.055752,
+              106.460443,
+              106.631872,
+              107.381321
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 109.112389,
+            "p95_ms": 115.53444,
+            "samples_ms": [
+              110.461303,
+              109.112389,
+              115.53444,
+              108.272737,
+              108.78764
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 100.590906,
+            "p95_ms": 102.112285,
+            "samples_ms": [
+              100.590906,
+              99.96756,
+              102.112285,
+              100.366403,
+              101.961813
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 109.843313,
+            "p95_ms": 111.112178,
+            "samples_ms": [
+              109.843313,
+              109.027468,
+              109.955184,
+              109.824108,
+              111.112178
+            ]
+          }
+        },
+        "uncovered": {
+          "input_count": 1,
+          "g1_route_count": 30,
+          "direct_count": 30,
+          "guarded_count": 0,
+          "affected_svn_count": 0,
+          "g1": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 7.397439,
+            "p95_ms": 7.58568,
+            "samples_ms": [
+              7.397439,
+              7.237759,
+              7.4077,
+              7.330718,
+              7.58568
+            ]
+          },
+          "g2": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 8.022236,
+            "p95_ms": 8.25335,
+            "samples_ms": [
+              7.847995,
+              8.25335,
+              7.769461,
+              8.137466,
+              8.022236
+            ]
+          },
+          "reverse": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 92.008698,
+            "p95_ms": 93.35931,
+            "samples_ms": [
+              91.85005,
+              92.008698,
+              91.198183,
+              93.35931,
+              92.770015
+            ]
+          },
+          "gates": {
+            "repetitions": 5,
+            "warmup": 1,
+            "median_ms": 8.272831,
+            "p95_ms": 8.360116,
+            "samples_ms": [
+              8.293953,
+              8.049236,
+              8.272831,
+              8.131992,
+              8.360116
+            ]
+          }
+        }
+      },
+      "stats": {
+        "svn_count": 256,
+        "svn_input_count": 256,
+        "inherited_g1_stats": {
+          "write_edge_count": 0,
+          "logical_sql_count": 1,
+          "internal_sql_count": 1,
+          "data_flow_edge_count": 30,
+          "ers_physical_node_count": 1000,
+          "required_read_sql_count": 0,
+          "logical_dependency_count": 1,
+          "original_read_edge_count": 1000,
+          "required_read_edge_count": 0,
+          "distinct_write_node_count": 0,
+          "self_produced_read_node_count": 0,
+          "original_distinct_read_node_count": 1000,
+          "effective_data_flow_data_reference_count": 30000
+        },
+        "covered_route_count": 1,
+        "residual_route_count": 29999,
+        "g1_physical_route_count": 30000,
+        "conditional_output_count": 256,
+        "coverage_membership_count": 256
+      },
+      "live_coverage_rows": 256,
+      "live_coverage_tuple_bytes": 25597,
+      "live_marker_tuple_bytes": 876,
+      "allocated_before": {
+        "semantic_graphs": {
+          "heap": 16384,
+          "indexes": 16384,
+          "total": 73728
+        },
+        "semantic_route_coverage": {
+          "heap": 147456,
+          "indexes": 139264,
+          "total": 327680
+        }
+      },
+      "allocated_after": {
+        "semantic_graphs": {
+          "heap": 16384,
+          "indexes": 16384,
+          "total": 73728
+        },
+        "semantic_route_coverage": {
+          "heap": 294912,
+          "indexes": 188416,
+          "total": 524288
+        }
+      }
+    }
+  ],
+  "failures": [],
+  "notes": [
+    "N is distinct historical DataNodes including five columns per row; K consumers share one universe.",
+    "No C1 pruning in these controlled scale cases: all N*K masked routes remain before G2; internal SQL explicitly declared.",
+    "Setup G0/G1/SVN compile/install are separate single observations; table creation/load excluded.",
+    "One warmup and five samples; first G2 build rolled back each sample, never the idempotent return.",
+    "Every query sample includes ownership checks, SPI, client Unix-socket round-trip and serialization.",
+    "G1/G2 use the same graph and inputs but have different output semantics; not a throughput comparison.",
+    "No model/evaluator/current read/conflict/scheduling/commit experiment. Pure supplied TRUE results only.",
+    "Relation allocations include indexes, TOAST, rollback dead tuples and previous cases; live tuple payload is graph-scoped.",
+    "p95 is nearest rank on five samples, a preliminary small-sample statistic."
+  ]
+}

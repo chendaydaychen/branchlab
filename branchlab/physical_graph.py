@@ -134,3 +134,21 @@ class PhysicalGraph:
         if values is not None:
             payload["values"] = values
         return self.call("evaluate_semantic_node", **payload)
+
+    def build_semantic_graph(self):
+        return self.call("build_semantic_graph")
+
+    def semantic_graph(self):
+        return self.call("get_semantic_graph")
+
+    def semantic_affected_routes(self, data_node_ids):
+        """G2 physical first hops; C3 must separately handle logical/execution dependencies."""
+        return self.call("get_semantic_affected_routes", data_node_ids=list(data_node_ids))
+
+    def affected_semantic_nodes(self, data_node_ids):
+        return self.call("get_affected_semantic_nodes", data_node_ids=list(data_node_ids))
+
+    def resolve_semantic_gates(self, data_node_ids, validation_results=()):
+        """Pure supplied-results experiment, without evaluator calls or commit authority."""
+        return self.call("resolve_semantic_gates", data_node_ids=list(data_node_ids),
+                         validation_results=list(validation_results))

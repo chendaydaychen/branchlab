@@ -1,0 +1,1280 @@
+{
+  "status": {
+    "built": true,
+    "graph": "order_f624cab0dcbf4f0aa85007fa30c5305c",
+    "stats": {
+      "svn_count": 3,
+      "svn_input_count": 4,
+      "inherited_g1_stats": {
+        "write_edge_count": 3,
+        "logical_sql_count": 3,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 3,
+        "ers_physical_node_count": 7,
+        "required_read_sql_count": 1,
+        "logical_dependency_count": 4,
+        "original_read_edge_count": 14,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 3,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 14,
+        "effective_data_flow_data_reference_count": 7
+      },
+      "covered_route_count": 4,
+      "residual_route_count": 3,
+      "g1_physical_route_count": 7,
+      "conditional_output_count": 3,
+      "coverage_membership_count": 4
+    },
+    "frozen": true
+  },
+  "g2": {
+    "graph": "order_f624cab0dcbf4f0aa85007fa30c5305c",
+    "stats": {
+      "svn_count": 3,
+      "svn_input_count": 4,
+      "inherited_g1_stats": {
+        "write_edge_count": 3,
+        "logical_sql_count": 3,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 3,
+        "ers_physical_node_count": 7,
+        "required_read_sql_count": 1,
+        "logical_dependency_count": 4,
+        "original_read_edge_count": 14,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 3,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 14,
+        "effective_data_flow_data_reference_count": 7
+      },
+      "covered_route_count": 4,
+      "residual_route_count": 3,
+      "g1_physical_route_count": 7,
+      "conditional_output_count": 3,
+      "coverage_membership_count": 4
+    },
+    "frozen": true,
+    "ers_api": "get_effective_read_set (unchanged from G1)",
+    "coverage": [
+      {
+        "svn_id": 2,
+        "edge_id": 8191,
+        "target_id": 8586,
+        "via_sql_id": 8575,
+        "data_node_id": 8578
+      },
+      {
+        "svn_id": 1,
+        "edge_id": 8191,
+        "target_id": 8586,
+        "via_sql_id": 8575,
+        "data_node_id": 8579
+      },
+      {
+        "svn_id": 3,
+        "edge_id": 8197,
+        "target_id": 8592,
+        "via_sql_id": 8575,
+        "data_node_id": 8580
+      },
+      {
+        "svn_id": 3,
+        "edge_id": 8199,
+        "target_id": 8592,
+        "via_sql_id": 8587,
+        "data_node_id": 8589
+      }
+    ],
+    "svn_refs": [
+      {
+        "svn_id": 1,
+        "protected_result_id": 8586
+      },
+      {
+        "svn_id": 2,
+        "protected_result_id": 8586
+      },
+      {
+        "svn_id": 3,
+        "protected_result_id": 8592
+      }
+    ],
+    "projection": "G2-semantic-overlay-v1",
+    "routing_api": "get_semantic_affected_routes; resolve_semantic_gates",
+    "g1_provenance_only": {
+      "graph": "order_f624cab0dcbf4f0aa85007fa30c5305c",
+      "nodes": {
+        "data_ids": [
+          8578,
+          8579,
+          8580,
+          8588,
+          8589,
+          8590,
+          8591,
+          8594,
+          8595,
+          8596
+        ],
+        "sql_llm_ids": [
+          8575,
+          8586,
+          8587,
+          8592,
+          8593
+        ]
+      },
+      "stats": {
+        "write_edge_count": 3,
+        "logical_sql_count": 3,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 3,
+        "ers_physical_node_count": 7,
+        "required_read_sql_count": 1,
+        "logical_dependency_count": 4,
+        "original_read_edge_count": 14,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 3,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 14,
+        "effective_data_flow_data_reference_count": 7
+      },
+      "frozen": true,
+      "writes": [
+        {
+          "edge_id": 8203,
+          "data_node_id": 8594,
+          "source_sql_id": 8593
+        },
+        {
+          "edge_id": 8204,
+          "data_node_id": 8595,
+          "source_sql_id": 8593
+        },
+        {
+          "edge_id": 8205,
+          "data_node_id": 8596,
+          "source_sql_id": 8593
+        }
+      ],
+      "projection": "G1-effective-first-hop-v1",
+      "routing_api": "get_affected_routes (first hops only; via_sql is context, not automatic SQL invalidation)",
+      "logical_reads": [
+        {
+          "sql_node_id": 8575,
+          "dependencies": [
+            {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 44471,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            }
+          ],
+          "data_flow_consumers": [
+            {
+              "edge_id": 8191,
+              "target_id": 8586,
+              "via_sql_id": 8575
+            },
+            {
+              "edge_id": 8197,
+              "target_id": 8592,
+              "via_sql_id": 8575
+            }
+          ]
+        },
+        {
+          "sql_node_id": 8587,
+          "dependencies": [
+            {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 44478,
+              "predicates": [],
+              "empty_results_retained": true
+            }
+          ],
+          "data_flow_consumers": [
+            {
+              "edge_id": 8199,
+              "target_id": 8592,
+              "via_sql_id": 8587
+            }
+          ]
+        },
+        {
+          "sql_node_id": 8593,
+          "dependencies": [
+            {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 44485,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 44485
+            }
+          ],
+          "data_flow_consumers": []
+        }
+      ],
+      "required_read": [
+        {
+          "type": "REQUIRED_READ",
+          "sql_node_id": 8593,
+          "read_edge_count": 0,
+          "original_read_record_ref": 8593
+        }
+      ],
+      "execution_edges": [
+        {
+          "dst": 8587,
+          "src": 8586,
+          "type": "CONTROL",
+          "edge_id": 8192
+        },
+        {
+          "dst": 8592,
+          "src": 8586,
+          "type": "OUTPUT",
+          "edge_id": 8198
+        },
+        {
+          "dst": 8593,
+          "src": 8586,
+          "type": "OUTPUT",
+          "edge_id": 8200
+        },
+        {
+          "dst": 8593,
+          "src": 8592,
+          "type": "OUTPUT",
+          "edge_id": 8201
+        },
+        {
+          "dst": 8593,
+          "src": 8592,
+          "type": "CONTROL",
+          "edge_id": 8202
+        }
+      ],
+      "internal_sql_ids": [
+        8575,
+        8587
+      ],
+      "masked_data_flow": [
+        {
+          "hex": "0c00",
+          "size": 10,
+          "type": "MASKED_DATA_FLOW",
+          "edge_id": 8191,
+          "target_id": 8586,
+          "via_sql_id": 8575,
+          "universe_id": 424,
+          "logical_reads": [
+            8575
+          ]
+        },
+        {
+          "hex": "1000",
+          "size": 10,
+          "type": "MASKED_DATA_FLOW",
+          "edge_id": 8197,
+          "target_id": 8592,
+          "via_sql_id": 8575,
+          "universe_id": 424,
+          "logical_reads": [
+            8575
+          ]
+        },
+        {
+          "hex": "0f",
+          "size": 4,
+          "type": "MASKED_DATA_FLOW",
+          "edge_id": 8199,
+          "target_id": 8592,
+          "via_sql_id": 8587,
+          "universe_id": 425,
+          "logical_reads": [
+            8587
+          ]
+        }
+      ]
+    },
+    "inherited_dependencies": {
+      "writes": [
+        {
+          "edge_id": 8203,
+          "data_node_id": 8594,
+          "source_sql_id": 8593
+        },
+        {
+          "edge_id": 8204,
+          "data_node_id": 8595,
+          "source_sql_id": 8593
+        },
+        {
+          "edge_id": 8205,
+          "data_node_id": 8596,
+          "source_sql_id": 8593
+        }
+      ],
+      "logical_reads": [
+        {
+          "sql_node_id": 8575,
+          "dependencies": [
+            {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 44471,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            }
+          ],
+          "data_flow_consumers": [
+            {
+              "edge_id": 8191,
+              "target_id": 8586,
+              "via_sql_id": 8575
+            },
+            {
+              "edge_id": 8197,
+              "target_id": 8592,
+              "via_sql_id": 8575
+            }
+          ]
+        },
+        {
+          "sql_node_id": 8587,
+          "dependencies": [
+            {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 44478,
+              "predicates": [],
+              "empty_results_retained": true
+            }
+          ],
+          "data_flow_consumers": [
+            {
+              "edge_id": 8199,
+              "target_id": 8592,
+              "via_sql_id": 8587
+            }
+          ]
+        },
+        {
+          "sql_node_id": 8593,
+          "dependencies": [
+            {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 44485,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 44485
+            }
+          ],
+          "data_flow_consumers": []
+        }
+      ],
+      "required_read": [
+        {
+          "type": "REQUIRED_READ",
+          "sql_node_id": 8593,
+          "read_edge_count": 0,
+          "original_read_record_ref": 8593
+        }
+      ],
+      "execution_edges": [
+        {
+          "dst": 8587,
+          "src": 8586,
+          "type": "CONTROL",
+          "edge_id": 8192
+        },
+        {
+          "dst": 8592,
+          "src": 8586,
+          "type": "OUTPUT",
+          "edge_id": 8198
+        },
+        {
+          "dst": 8593,
+          "src": 8586,
+          "type": "OUTPUT",
+          "edge_id": 8200
+        },
+        {
+          "dst": 8593,
+          "src": 8592,
+          "type": "OUTPUT",
+          "edge_id": 8201
+        },
+        {
+          "dst": 8593,
+          "src": 8592,
+          "type": "CONTROL",
+          "edge_id": 8202
+        }
+      ]
+    },
+    "residual_representation": "G1 authoritative physical routes MINUS sparse coverage; G1 source masks are not G2 direct routes"
+  },
+  "data_labels": {
+    "A.brand": 8576,
+    "A.id": 8577,
+    "A.memory": 8578,
+    "A.price": 8579,
+    "A.weight": 8580,
+    "B.brand": 8581,
+    "B.id": 8582,
+    "B.memory": 8583,
+    "B.price": 8584,
+    "B.weight": 8585,
+    "X.id": 8588,
+    "X.max_weight": 8589,
+    "Y.id": 8590,
+    "Y.max_weight": 8591,
+    "1.id": 8594,
+    "1.logistics_id": 8595,
+    "1.server_id": 8596
+  },
+  "all_effective_routes": {
+    "direct_routes": [
+      {
+        "edge_id": 8199,
+        "target_id": 8592,
+        "route_type": "MASKED_DATA_FLOW",
+        "via_sql_id": 8587,
+        "data_node_id": 8588,
+        "producer_sql_id": null
+      },
+      {
+        "edge_id": 8199,
+        "target_id": 8592,
+        "route_type": "MASKED_DATA_FLOW",
+        "via_sql_id": 8587,
+        "data_node_id": 8590,
+        "producer_sql_id": null
+      },
+      {
+        "edge_id": 8199,
+        "target_id": 8592,
+        "route_type": "MASKED_DATA_FLOW",
+        "via_sql_id": 8587,
+        "data_node_id": 8591,
+        "producer_sql_id": null
+      }
+    ],
+    "guarded_routes": [
+      {
+        "route": {
+          "edge_id": 8191,
+          "target_id": 8586,
+          "route_type": "MASKED_DATA_FLOW",
+          "via_sql_id": 8575,
+          "data_node_id": 8578,
+          "producer_sql_id": null
+        },
+        "required_svn_ids": [
+          2
+        ]
+      },
+      {
+        "route": {
+          "edge_id": 8191,
+          "target_id": 8586,
+          "route_type": "MASKED_DATA_FLOW",
+          "via_sql_id": 8575,
+          "data_node_id": 8579,
+          "producer_sql_id": null
+        },
+        "required_svn_ids": [
+          1
+        ]
+      },
+      {
+        "route": {
+          "edge_id": 8197,
+          "target_id": 8592,
+          "route_type": "MASKED_DATA_FLOW",
+          "via_sql_id": 8575,
+          "data_node_id": 8580,
+          "producer_sql_id": null
+        },
+        "required_svn_ids": [
+          3
+        ]
+      },
+      {
+        "route": {
+          "edge_id": 8199,
+          "target_id": 8592,
+          "route_type": "MASKED_DATA_FLOW",
+          "via_sql_id": 8587,
+          "data_node_id": 8589,
+          "producer_sql_id": null
+        },
+        "required_svn_ids": [
+          3
+        ]
+      }
+    ],
+    "affected_svn_ids": [
+      1,
+      2,
+      3
+    ]
+  },
+  "scenarios": [
+    {
+      "label": "price within budget",
+      "changed": [
+        "A.price"
+      ],
+      "affected_nodes": [
+        {
+          "svn_id": 1,
+          "rule_id": "S1",
+          "bindings": [
+            {
+              "name": "price",
+              "row_id": {
+                "id": "A"
+              },
+              "table_id": 44471,
+              "type_oid": 23,
+              "column_id": "price",
+              "route_ref": {
+                "edge_id": 8191,
+                "target_id": 8586,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8575,
+                "data_node_id": 8579
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8579,
+              "source_sql_id": 8575,
+              "historical_value": "8000",
+              "historical_version_ref": "44471:71521:(0,1)"
+            }
+          ],
+          "protected_result_id": 8586
+        }
+      ],
+      "evaluation": {
+        "reason": "predicate_true",
+        "result": "TRUE",
+        "svn_id": 1,
+        "rule_id": "S1",
+        "input_source": "supplied"
+      },
+      "gates": {
+        "input_source": "supplied_results",
+        "direct_routes": [],
+        "guarded_routes": [
+          {
+            "route": {
+              "edge_id": 8191,
+              "target_id": 8586,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 8575,
+              "data_node_id": 8579,
+              "producer_sql_id": null
+            },
+            "gate_state": "BLOCKED",
+            "rule_results": [
+              {
+                "result": "TRUE",
+                "svn_id": 1
+              }
+            ],
+            "required_svn_ids": [
+              1
+            ]
+          }
+        ],
+        "affected_svn_ids": [
+          1
+        ],
+        "pending_target_ids": [],
+        "unblocked_target_ids": [],
+        "authoritative_for_commit": false,
+        "blocked_physical_target_ids": [
+          8586
+        ]
+      }
+    },
+    {
+      "label": "price over budget",
+      "changed": [
+        "A.price"
+      ],
+      "affected_nodes": [
+        {
+          "svn_id": 1,
+          "rule_id": "S1",
+          "bindings": [
+            {
+              "name": "price",
+              "row_id": {
+                "id": "A"
+              },
+              "table_id": 44471,
+              "type_oid": 23,
+              "column_id": "price",
+              "route_ref": {
+                "edge_id": 8191,
+                "target_id": 8586,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8575,
+                "data_node_id": 8579
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8579,
+              "source_sql_id": 8575,
+              "historical_value": "8000",
+              "historical_version_ref": "44471:71521:(0,1)"
+            }
+          ],
+          "protected_result_id": 8586
+        }
+      ],
+      "evaluation": {
+        "reason": "predicate_false",
+        "result": "FALSE",
+        "svn_id": 1,
+        "rule_id": "S1",
+        "input_source": "supplied"
+      },
+      "gates": {
+        "input_source": "supplied_results",
+        "direct_routes": [],
+        "guarded_routes": [
+          {
+            "route": {
+              "edge_id": 8191,
+              "target_id": 8586,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 8575,
+              "data_node_id": 8579,
+              "producer_sql_id": null
+            },
+            "gate_state": "OPEN_FALSE",
+            "rule_results": [
+              {
+                "result": "FALSE",
+                "svn_id": 1
+              }
+            ],
+            "required_svn_ids": [
+              1
+            ]
+          }
+        ],
+        "affected_svn_ids": [
+          1
+        ],
+        "pending_target_ids": [],
+        "unblocked_target_ids": [
+          8586
+        ],
+        "authoritative_for_commit": false,
+        "blocked_physical_target_ids": []
+      }
+    },
+    {
+      "label": "price unchecked",
+      "changed": [
+        "A.price"
+      ],
+      "affected_nodes": [
+        {
+          "svn_id": 1,
+          "rule_id": "S1",
+          "bindings": [
+            {
+              "name": "price",
+              "row_id": {
+                "id": "A"
+              },
+              "table_id": 44471,
+              "type_oid": 23,
+              "column_id": "price",
+              "route_ref": {
+                "edge_id": 8191,
+                "target_id": 8586,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8575,
+                "data_node_id": 8579
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8579,
+              "source_sql_id": 8575,
+              "historical_value": "8000",
+              "historical_version_ref": "44471:71521:(0,1)"
+            }
+          ],
+          "protected_result_id": 8586
+        }
+      ],
+      "evaluation": null,
+      "gates": {
+        "input_source": "supplied_results",
+        "direct_routes": [],
+        "guarded_routes": [
+          {
+            "route": {
+              "edge_id": 8191,
+              "target_id": 8586,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 8575,
+              "data_node_id": 8579,
+              "producer_sql_id": null
+            },
+            "gate_state": "PENDING",
+            "rule_results": [
+              {
+                "result": "UNCHECKED",
+                "svn_id": 1
+              }
+            ],
+            "required_svn_ids": [
+              1
+            ]
+          }
+        ],
+        "affected_svn_ids": [
+          1
+        ],
+        "pending_target_ids": [
+          8586
+        ],
+        "unblocked_target_ids": [],
+        "authoritative_for_commit": false,
+        "blocked_physical_target_ids": []
+      }
+    },
+    {
+      "label": "two changed inputs, one S3",
+      "changed": [
+        "A.weight",
+        "X.max_weight"
+      ],
+      "affected_nodes": [
+        {
+          "svn_id": 3,
+          "rule_id": "S3",
+          "bindings": [
+            {
+              "name": "weight",
+              "row_id": {
+                "id": "A"
+              },
+              "table_id": 44471,
+              "type_oid": 23,
+              "column_id": "weight",
+              "route_ref": {
+                "edge_id": 8197,
+                "target_id": 8592,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8575,
+                "data_node_id": 8580
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8580,
+              "source_sql_id": 8575,
+              "historical_value": "15",
+              "historical_version_ref": "44471:71521:(0,1)"
+            },
+            {
+              "name": "capacity",
+              "row_id": {
+                "id": "X"
+              },
+              "table_id": 44478,
+              "type_oid": 23,
+              "column_id": "max_weight",
+              "route_ref": {
+                "edge_id": 8199,
+                "target_id": 8592,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8587,
+                "data_node_id": 8589
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8589,
+              "source_sql_id": 8587,
+              "historical_value": "30",
+              "historical_version_ref": "44478:71521:(0,1)"
+            }
+          ],
+          "protected_result_id": 8592
+        }
+      ],
+      "evaluation": {
+        "reason": "predicate_true",
+        "result": "TRUE",
+        "svn_id": 3,
+        "rule_id": "S3",
+        "input_source": "supplied"
+      },
+      "gates": {
+        "input_source": "supplied_results",
+        "direct_routes": [],
+        "guarded_routes": [
+          {
+            "route": {
+              "edge_id": 8197,
+              "target_id": 8592,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 8575,
+              "data_node_id": 8580,
+              "producer_sql_id": null
+            },
+            "gate_state": "BLOCKED",
+            "rule_results": [
+              {
+                "result": "TRUE",
+                "svn_id": 3
+              }
+            ],
+            "required_svn_ids": [
+              3
+            ]
+          },
+          {
+            "route": {
+              "edge_id": 8199,
+              "target_id": 8592,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 8587,
+              "data_node_id": 8589,
+              "producer_sql_id": null
+            },
+            "gate_state": "BLOCKED",
+            "rule_results": [
+              {
+                "result": "TRUE",
+                "svn_id": 3
+              }
+            ],
+            "required_svn_ids": [
+              3
+            ]
+          }
+        ],
+        "affected_svn_ids": [
+          3
+        ],
+        "pending_target_ids": [],
+        "unblocked_target_ids": [],
+        "authoritative_for_commit": false,
+        "blocked_physical_target_ids": [
+          8592
+        ]
+      }
+    },
+    {
+      "label": "S3 false",
+      "changed": [
+        "A.weight",
+        "X.max_weight"
+      ],
+      "affected_nodes": [
+        {
+          "svn_id": 3,
+          "rule_id": "S3",
+          "bindings": [
+            {
+              "name": "weight",
+              "row_id": {
+                "id": "A"
+              },
+              "table_id": 44471,
+              "type_oid": 23,
+              "column_id": "weight",
+              "route_ref": {
+                "edge_id": 8197,
+                "target_id": 8592,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8575,
+                "data_node_id": 8580
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8580,
+              "source_sql_id": 8575,
+              "historical_value": "15",
+              "historical_version_ref": "44471:71521:(0,1)"
+            },
+            {
+              "name": "capacity",
+              "row_id": {
+                "id": "X"
+              },
+              "table_id": 44478,
+              "type_oid": 23,
+              "column_id": "max_weight",
+              "route_ref": {
+                "edge_id": 8199,
+                "target_id": 8592,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8587,
+                "data_node_id": 8589
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8589,
+              "source_sql_id": 8587,
+              "historical_value": "30",
+              "historical_version_ref": "44478:71521:(0,1)"
+            }
+          ],
+          "protected_result_id": 8592
+        }
+      ],
+      "evaluation": {
+        "reason": "predicate_false",
+        "result": "FALSE",
+        "svn_id": 3,
+        "rule_id": "S3",
+        "input_source": "supplied"
+      },
+      "gates": {
+        "input_source": "supplied_results",
+        "direct_routes": [],
+        "guarded_routes": [
+          {
+            "route": {
+              "edge_id": 8197,
+              "target_id": 8592,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 8575,
+              "data_node_id": 8580,
+              "producer_sql_id": null
+            },
+            "gate_state": "OPEN_FALSE",
+            "rule_results": [
+              {
+                "result": "FALSE",
+                "svn_id": 3
+              }
+            ],
+            "required_svn_ids": [
+              3
+            ]
+          },
+          {
+            "route": {
+              "edge_id": 8199,
+              "target_id": 8592,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 8587,
+              "data_node_id": 8589,
+              "producer_sql_id": null
+            },
+            "gate_state": "OPEN_FALSE",
+            "rule_results": [
+              {
+                "result": "FALSE",
+                "svn_id": 3
+              }
+            ],
+            "required_svn_ids": [
+              3
+            ]
+          }
+        ],
+        "affected_svn_ids": [
+          3
+        ],
+        "pending_target_ids": [],
+        "unblocked_target_ids": [
+          8592
+        ],
+        "authoritative_for_commit": false,
+        "blocked_physical_target_ids": []
+      }
+    },
+    {
+      "label": "S3 incomplete frame",
+      "changed": [
+        "A.weight",
+        "X.max_weight"
+      ],
+      "affected_nodes": [
+        {
+          "svn_id": 3,
+          "rule_id": "S3",
+          "bindings": [
+            {
+              "name": "weight",
+              "row_id": {
+                "id": "A"
+              },
+              "table_id": 44471,
+              "type_oid": 23,
+              "column_id": "weight",
+              "route_ref": {
+                "edge_id": 8197,
+                "target_id": 8592,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8575,
+                "data_node_id": 8580
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8580,
+              "source_sql_id": 8575,
+              "historical_value": "15",
+              "historical_version_ref": "44471:71521:(0,1)"
+            },
+            {
+              "name": "capacity",
+              "row_id": {
+                "id": "X"
+              },
+              "table_id": 44478,
+              "type_oid": 23,
+              "column_id": "max_weight",
+              "route_ref": {
+                "edge_id": 8199,
+                "target_id": 8592,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8587,
+                "data_node_id": 8589
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8589,
+              "source_sql_id": 8587,
+              "historical_value": "30",
+              "historical_version_ref": "44478:71521:(0,1)"
+            }
+          ],
+          "protected_result_id": 8592
+        }
+      ],
+      "evaluation": {
+        "reason": "missing_input",
+        "result": "UNKNOWN",
+        "svn_id": 3,
+        "rule_id": "S3",
+        "input_source": "supplied"
+      },
+      "gates": {
+        "input_source": "supplied_results",
+        "direct_routes": [],
+        "guarded_routes": [
+          {
+            "route": {
+              "edge_id": 8197,
+              "target_id": 8592,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 8575,
+              "data_node_id": 8580,
+              "producer_sql_id": null
+            },
+            "gate_state": "OPEN_UNKNOWN",
+            "rule_results": [
+              {
+                "result": "UNKNOWN",
+                "svn_id": 3
+              }
+            ],
+            "required_svn_ids": [
+              3
+            ]
+          },
+          {
+            "route": {
+              "edge_id": 8199,
+              "target_id": 8592,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 8587,
+              "data_node_id": 8589,
+              "producer_sql_id": null
+            },
+            "gate_state": "OPEN_UNKNOWN",
+            "rule_results": [
+              {
+                "result": "UNKNOWN",
+                "svn_id": 3
+              }
+            ],
+            "required_svn_ids": [
+              3
+            ]
+          }
+        ],
+        "affected_svn_ids": [
+          3
+        ],
+        "pending_target_ids": [],
+        "unblocked_target_ids": [
+          8592
+        ],
+        "authoritative_for_commit": false,
+        "blocked_physical_target_ids": []
+      }
+    },
+    {
+      "label": "pruned data",
+      "changed": [
+        "A.brand",
+        "B.price"
+      ],
+      "affected_nodes": [],
+      "evaluation": null,
+      "gates": {
+        "input_source": "supplied_results",
+        "direct_routes": [],
+        "guarded_routes": [],
+        "affected_svn_ids": [],
+        "pending_target_ids": [],
+        "unblocked_target_ids": [],
+        "authoritative_for_commit": false,
+        "blocked_physical_target_ids": []
+      }
+    },
+    {
+      "label": "protected and residual same target",
+      "changed": [
+        "A.weight",
+        "Y.max_weight"
+      ],
+      "affected_nodes": [
+        {
+          "svn_id": 3,
+          "rule_id": "S3",
+          "bindings": [
+            {
+              "name": "weight",
+              "row_id": {
+                "id": "A"
+              },
+              "table_id": 44471,
+              "type_oid": 23,
+              "column_id": "weight",
+              "route_ref": {
+                "edge_id": 8197,
+                "target_id": 8592,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8575,
+                "data_node_id": 8580
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8580,
+              "source_sql_id": 8575,
+              "historical_value": "15",
+              "historical_version_ref": "44471:71521:(0,1)"
+            },
+            {
+              "name": "capacity",
+              "row_id": {
+                "id": "X"
+              },
+              "table_id": 44478,
+              "type_oid": 23,
+              "column_id": "max_weight",
+              "route_ref": {
+                "edge_id": 8199,
+                "target_id": 8592,
+                "route_type": "MASKED_DATA_FLOW",
+                "via_sql_id": 8587,
+                "data_node_id": 8589
+              },
+              "type_kind": "numeric",
+              "data_node_id": 8589,
+              "source_sql_id": 8587,
+              "historical_value": "30",
+              "historical_version_ref": "44478:71521:(0,1)"
+            }
+          ],
+          "protected_result_id": 8592
+        }
+      ],
+      "evaluation": {
+        "reason": "predicate_true",
+        "result": "TRUE",
+        "svn_id": 3,
+        "rule_id": "S3",
+        "input_source": "supplied"
+      },
+      "gates": {
+        "input_source": "supplied_results",
+        "direct_routes": [
+          {
+            "edge_id": 8199,
+            "target_id": 8592,
+            "route_type": "MASKED_DATA_FLOW",
+            "via_sql_id": 8587,
+            "data_node_id": 8591,
+            "producer_sql_id": null
+          }
+        ],
+        "guarded_routes": [
+          {
+            "route": {
+              "edge_id": 8197,
+              "target_id": 8592,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 8575,
+              "data_node_id": 8580,
+              "producer_sql_id": null
+            },
+            "gate_state": "BLOCKED",
+            "rule_results": [
+              {
+                "result": "TRUE",
+                "svn_id": 3
+              }
+            ],
+            "required_svn_ids": [
+              3
+            ]
+          }
+        ],
+        "affected_svn_ids": [
+          3
+        ],
+        "pending_target_ids": [],
+        "unblocked_target_ids": [
+          8592
+        ],
+        "authoritative_for_commit": false,
+        "blocked_physical_target_ids": []
+      }
+    }
+  ],
+  "unchanged": true
+}

@@ -19,7 +19,7 @@ def db():
         pytest.skip("BRANCHLAB_G0_DSN required for native integration")
     with psycopg.connect(dsn, autocommit=True) as db:
         assert db.info.server_version // 10000 == 16
-        assert db.execute("SELECT extversion FROM pg_extension WHERE extname='branchlab_g0'").fetchone()[0] in ("1.1", "1.2", "1.3")
+        assert db.execute("SELECT extversion FROM pg_extension WHERE extname='branchlab_g0'").fetchone()[0] in ("1.1", "1.2", "1.3", "1.4")
         assert not db.execute("SELECT rolsuper FROM pg_roles WHERE rolname=session_user").fetchone()[0]
         yield db
 

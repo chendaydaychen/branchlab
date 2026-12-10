@@ -142,6 +142,14 @@ validate_ids(Jsonb *p,const char *ids,int count,const char *kind)
     if (pg_strtoint64(found)!=count) elog(ERROR,"unknown, non-%s or cross-graph node ID",kind);
 }
 
+void
+bl_core_validate_data_ids(Jsonb *p)
+{
+    int count;
+    char *ids=input_ids(p,"data_node_ids",false,&count);
+    validate_ids(p,ids,count,"Data");
+}
+
 static void
 validate_history(Jsonb *p)
 {

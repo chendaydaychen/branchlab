@@ -16,6 +16,7 @@
 #include "pruning_rules.h"
 #include "core_graph.h"
 #include "semantic_nodes.h"
+#include "semantic_graph.h"
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
@@ -556,7 +557,9 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         bool mutate = !strcmp(op,"register") || !strcmp(op,"read") || !strcmp(op,"insert") ||
                       !strcmp(op,"llm") || !strcmp(op,"add_edge");
         check_graph(p, mutate);
-        if (bl_semantic_operation(op))
+        if (bl_semantic_graph_operation(op))
+            out = bl_semantic_graph_call(op,p);
+        else if (bl_semantic_operation(op))
             out = bl_semantic_call(op,p);
         else if (bl_core_operation(op))
             out = bl_core_call(op,p);

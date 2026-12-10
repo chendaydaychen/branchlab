@@ -18,6 +18,10 @@ Extension 1.3 adds task 05's immutable semantic validation nodes, exact historic
 bindings and native typed Numeric evaluation; see the
 [task 05 report](docs/BranchLab_05_Implementation_Report.md).
 These evaluations do not rewrite paths or authorize transaction publication.
+Extension 1.4 adds task 06's immutable sparse G2 overlay, reverse SVN lookup
+and conjunctive path gates; see the
+[task 06 report](docs/BranchLab_06_Implementation_Report.md).
+G2 keeps residual and nonphysical dependencies and does not authorize commits.
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

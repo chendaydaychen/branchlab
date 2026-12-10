@@ -39,7 +39,7 @@ def example_model(context):
     return json.dumps(dict(version=1, rules=rules))
 
 
-def run(db):
+def run(db, *, on_installed=None):
     result = {}
     def inspect(g):
         g.init_effective_sets()
@@ -51,6 +51,8 @@ def run(db):
         result["context"] = build_semantic_context(g, TASK)
         result.update(generate_and_install_semantic_nodes(g, TASK, example_model))
         nodes = result["installed"]["nodes"]
+        if on_installed is not None:
+            on_installed(g)
         result["historical"] = [g.evaluate_semantic_node(n["svn_id"]) for n in nodes]
         scenarios = [(1, {"price": "9000"}), (1, {"price": "12000"}), (1, {"price": "10000"}),
                      (2, {"memory": "32"}), (3, {"weight": "20", "capacity": "30"}),
