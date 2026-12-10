@@ -341,8 +341,6 @@ capture_row(Jsonb *p, const char *sqlnode, const char *oid,
             CapturedRow *r, bool write)
 {
     char *data_ids;
-    uint64 count, i;
-    char **ids;
     /* Real row identity = relation OID + explicit PK; version = xmin:ctid.
      * Every column references that same genuine row-level version. */
     run(psprintf(
@@ -354,17 +352,14 @@ capture_row(Jsonb *p, const char *sqlnode, const char *oid,
         quote_literal_cstr(r->version), write ? sqlnode : r->producer ? r->producer : "NULL::bigint",
         r->intent ? psprintf("|| jsonb_build_object('version_source','private_intent','intent_id',%s)",quote_literal_cstr(r->intent)) : "",
         quote_literal_cstr(r->value)), p);
-    run(psprintf("SELECT id FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
+    /* Each column still gets an edge in DataNode ID order. A single insert
+     * per row avoids planning and running revision triggers per column. */
+    run(psprintf("INSERT INTO branchlab_g0.edges(graph,src,dst,type) "
+                 "SELECT $1->>'graph',%s,%s,%s FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
                  "AND kind='Data' AND body->>'table_id'=%s AND body->'row_id'=%s::jsonb "
-                 "AND body->>'version_ref'=%s ORDER BY id", quote_literal_cstr(oid),
+                 "AND body->>'version_ref'=%s ORDER BY id ON CONFLICT(graph,src,dst,type) DO UPDATE SET data_set=NULL",
+                 write ? sqlnode : "id",write ? "id" : sqlnode,write ? "'WRITE'" : "'READ'",quote_literal_cstr(oid),
                  quote_literal_cstr(r->key), quote_literal_cstr(r->version)), p);
-    count = SPI_processed;
-    ids = palloc(sizeof(char *) * Max(count, 1));
-    for (i = 0; i < count; i++)
-        ids[i] = cell(i, 1);
-    for (i = 0; i < count; i++)
-        edge(p, write ? sqlnode : ids[i], write ? ids[i] : sqlnode,
-             write ? "WRITE" : "READ", NULL);
     if (!write)
     {
         data_ids = scalar(psprintf(

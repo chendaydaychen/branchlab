@@ -32,10 +32,12 @@ def trial(db, writer, rows, rounds):
     def observe(graph):
         result["g0_setup_ms"] = (perf_counter() - started) * 1000
         frozen = perf_counter()
-        history, events, plans = build(graph)
+        freeze_phases = {}
+        history, events, plans = build(graph, phase_timings=freeze_phases)
         adopted = perf_counter()
         txn = LogicalTransaction.adopt(graph, task=TASK)
         result["freeze_ms"] = (adopted - frozen) * 1000
+        result["freeze_phases_ms"] = freeze_phases
         result["adopt_ms"] = (perf_counter() - adopted) * 1000
         result["initial_plan_calls"] = len(plans)
         result["graph_nodes"] = len(history["nodes"])
@@ -44,14 +46,23 @@ def trial(db, writer, rows, rounds):
         servers, orders = [db.execute("SELECT %s::oid::regclass::text", (oid,)).fetchone()[0] for oid in oids]
         lifecycle = perf_counter()
         for i in range(rounds):
+            update_started = perf_counter()
             writer.execute(f"UPDATE {servers} SET price=%s WHERE id='A'", (9000 - i,))
             sampled = perf_counter()
             with db.transaction():
                 db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+                rpc_started = perf_counter()
                 reply = txn.call("begin_transaction_round_incremental", expected_generation=0)
+                rpc_ended = perf_counter()
+            committed_at = perf_counter()
             observation = reply["report"]["validation_report"]
             result["observations"].append(dict(
-                wall_ms=(perf_counter() - sampled) * 1000, status=reply["status"],
+                wall_ms=(committed_at - sampled) * 1000, status=reply["status"],
+                writer_update_ms=(sampled - update_started) * 1000,
+                begin_ms=(rpc_started - sampled) * 1000, rpc_ms=(rpc_ended - rpc_started) * 1000,
+                physical_commit_ms=(committed_at - rpc_ended) * 1000,
+                validation_id=observation["validation_id"], generation=reply["generation"],
+                propagation=reply["report"]["timings_ms"],
                 runtime=observation.get("frozen_runtime"), plan=observation.get("observation_stats"),
                 stages=observation["timings_ms"], evaluation_count=len(observation["semantic_results"])))
             if reply["status"] != "NO_REPAIR_NEEDED":
@@ -63,6 +74,7 @@ def trial(db, writer, rows, rounds):
                       physical_commit_ms=committed["physical_commit_ms"], timings=committed.get("timings"),
                       lifecycle_ms=(perf_counter() - lifecycle) * 1000,
                       published=writer.execute(f"TABLE {orders}").fetchall())
+        result["full_lifecycle_ms"] = (perf_counter() - started) * 1000
         if committed["status"] != "COMMITTED":
             result["failure"] = committed.get("error")
             txn.call("cancel_transaction", expected_generation=0)

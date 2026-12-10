@@ -18,10 +18,17 @@ SCENARIOS = ("baseline", "same_value", "pruned", "guarded", "joint", "false",
              "stable_false", "residual", "phantom", "collision", "two_rounds")
 
 
-def build(graph, *, residual=False, duplicate_guard=False):
-    history = graph.call_exact("snapshot")
+def build(graph, *, residual=False, duplicate_guard=False, phase_timings=None):
+    def measure(name, operation, *args, **kwargs):
+        started = perf_counter()
+        result = operation(*args, **kwargs)
+        if phase_timings is not None:
+            phase_timings[name] = (perf_counter() - started) * 1000
+        return result
+
+    history = measure("snapshot", graph.call_exact, "snapshot")
     events = {n["event"]:n["id"] for n in history["nodes"] if n["event"]}
-    graph.init_effective_sets()
+    measure("init_effective_sets", graph.init_effective_sets)
 
     def generate(name, model, context):
         started = perf_counter()
@@ -30,24 +37,24 @@ def build(graph, *, residual=False, duplicate_guard=False):
         return loads(plan) if isinstance(plan,str) else plan
 
     calls = []
-    pruning = generate("pruning", pruning_model, graph.call_exact("get_pruning_context"))
+    pruning = generate("pruning", pruning_model, measure("get_pruning_context", graph.call_exact, "get_pruning_context"))
     if residual:
         # Leave brand in L2's universe while pruning it on L1's path.
         l2 = next(r for r in pruning["rules"] if r["target_llm_id"] == events["L2"])
         l2["remove_columns"].remove("brand")
-    graph.call_exact("apply_pruning_plan",plan=pruning)
-    graph.build_core_graph([events["Q1"],events["Q2"]])
-    svns = generate("svn",svn_model,graph.call_exact("get_semantic_context"))
+    measure("apply_pruning_plan", graph.call_exact, "apply_pruning_plan", plan=pruning)
+    measure("build_core_graph", graph.build_core_graph, [events["Q1"], events["Q2"]])
+    svns = generate("svn", svn_model, measure("get_semantic_context", graph.call_exact, "get_semantic_context"))
     if duplicate_guard:
         import copy
         stricter = copy.deepcopy(svns["rules"][0])
         stricter["rule_id"] = "stricter_price"
         stricter["predicate"]["args"][1]["const"]["value"] = "8500"
         svns["rules"].append(stricter)
-    graph.call_exact("install_semantic_nodes",plan=svns)
-    graph.build_semantic_graph()
+    measure("install_semantic_nodes", graph.call_exact, "install_semantic_nodes", plan=svns)
+    measure("build_semantic_graph", graph.build_semantic_graph)
     reuse = generate("reuse",lambda _: order_plan(graph,history,events),None)
-    graph.call_exact("install_reuse_plan",plan=reuse)
+    measure("install_reuse_plan", graph.call_exact, "install_reuse_plan", plan=reuse)
     return history, events, calls
 
 

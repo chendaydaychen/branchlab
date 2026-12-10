@@ -679,15 +679,21 @@ context(Jsonb *p)
     summary=one("SELECT jsonb_build_object('stats',stats,'internal_sql_ids',internal_sql_ids,'logical_reads',logical_reads) "
                 "FROM branchlab_g0.core_graphs WHERE graph=$1->>'graph'",p);
     if (strlen(execution)+strlen(summary)>MAX_BYTES) elog(ERROR,"semantic context exceeds 1 MiB; no truncation");
-    query("SELECT e.id,e.src,e.dst,p.table_id::bigint,p.row_id,p.column_id,p.position,u.size,encode(x.mask,'hex'),"
-        "d.body->'value_ref',(a->>2)::int,coalesce(d.body->>'producer','null'),"
-        "count(*) OVER(PARTITION BY e.id,p.table_id,p.row_id,p.column_id) "
+    query(
+        "WITH paths AS MATERIALIZED (SELECT e.graph,e.id,e.src,e.dst,u.id universe_id,u.size,encode(x.mask,'hex') mask "
         "FROM branchlab_g0.edges e JOIN branchlab_g0.edge_effective_sets x ON x.graph=e.graph AND x.edge_id=e.id "
         "JOIN branchlab_g0.shared_sets u ON u.graph=x.graph AND u.id=x.universe_id AND u.source_sql_id=e.src "
-        "JOIN branchlab_g0.set_positions p ON p.graph=u.graph AND p.universe_id=u.id "
-        "JOIN branchlab_g0.nodes d ON d.graph=p.graph AND d.id=p.data_node_id "
+        "WHERE e.graph=$1->>'graph' AND e.type='DATA_FLOW'), "
+        "positions AS MATERIALIZED (SELECT e.*,p.table_id,p.row_id,p.column_id,p.position,p.data_node_id "
+        "FROM paths e CROSS JOIN LATERAL (SELECT table_id,row_id,column_id,position,data_node_id "
+        "FROM branchlab_g0.set_positions p WHERE p.universe_id=e.universe_id AND p.graph=e.graph OFFSET 0) p) "
+        "SELECT p.id,p.src,p.dst,p.table_id::bigint,p.row_id,p.column_id,p.position,p.size,p.mask,"
+        "d.body->'value_ref',(a->>2)::int,coalesce(d.body->>'producer','null'),"
+        "count(*) OVER(PARTITION BY p.id,p.table_id,p.row_id,p.column_id) "
+        "FROM positions p CROSS JOIN LATERAL (SELECT body FROM branchlab_g0.nodes d "
+        "WHERE d.id=p.data_node_id AND d.graph=p.graph OFFSET 0) d "
         "JOIN branchlab_g0.relations r ON r.graph=p.graph AND r.relid=p.table_id CROSS JOIN LATERAL jsonb_array_elements(r.signature) a "
-        "WHERE e.graph=$1->>'graph' AND e.type='DATA_FLOW' AND a->>1=p.column_id ORDER BY e.id,p.position",p);
+        "WHERE a->>1=p.column_id ORDER BY p.id,p.position",p);
     initStringInfo(&out); appendStringInfo(&out,"{\"execution\":%s,\"g1_summary\":%s,\"binding_candidates\":[",execution,summary);
     for (i=0;i<SPI_processed;i++)
     {

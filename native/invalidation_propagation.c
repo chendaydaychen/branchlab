@@ -232,8 +232,9 @@ load_graph(Jsonb *p)
         v->index=i;
     }
     require_true("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.edges e "
-        "JOIN branchlab_g0.nodes s ON s.graph=e.graph AND s.id=e.src "
-        "JOIN branchlab_g0.nodes d ON d.graph=e.graph AND d.id=e.dst WHERE e.graph=$1->>'graph' AND NOT ("
+        "JOIN LATERAL (SELECT kind FROM branchlab_g0.nodes WHERE id=e.src AND graph=e.graph OFFSET 0) s ON true "
+        "JOIN LATERAL (SELECT kind FROM branchlab_g0.nodes WHERE id=e.dst AND graph=e.graph OFFSET 0) d ON true "
+        "WHERE e.graph=$1->>'graph' AND NOT ("
         "(e.type='READ' AND s.kind='Data' AND d.kind='SQL') OR (e.type='WRITE' AND s.kind='SQL' AND d.kind='Data') OR "
         "(e.type='DATA_FLOW' AND s.kind='SQL' AND d.kind='LLM') OR "
         "(e.type IN ('OUTPUT','CONTROL') AND s.kind='LLM' AND d.kind IN ('SQL','LLM')) OR "

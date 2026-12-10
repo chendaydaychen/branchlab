@@ -28,6 +28,8 @@ DATA += branchlab_g0--1.13--1.14.sql
 DATA_built += branchlab_g0--1.14.sql
 DATA += branchlab_g0--1.14--1.15.sql
 DATA_built += branchlab_g0--1.15.sql
+DATA += branchlab_g0--1.15--1.16.sql
+DATA_built += branchlab_g0--1.16.sql
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
@@ -79,6 +81,9 @@ branchlab_g0--1.14.sql: branchlab_g0--1.13.sql branchlab_g0--1.13--1.14.sql
 	cat $^ > $@
 
 branchlab_g0--1.15.sql: branchlab_g0--1.14.sql branchlab_g0--1.14--1.15.sql
+	cat $^ > $@
+
+branchlab_g0--1.16.sql: branchlab_g0--1.15.sql branchlab_g0--1.15--1.16.sql
 	cat $^ > $@
 
 branchlab_g0.o repair_workspace.o reuse_contracts.o semantic_nodes.o: repair_internal.h

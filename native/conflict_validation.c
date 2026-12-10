@@ -602,7 +602,7 @@ observe_incremental(Jsonb *p, Source *sources, int n, int *rows, IncrementalObse
 }
 
 static char *
-physical_observations(Jsonb *p,bool staged,bool incremental)
+physical_observations_sql(Jsonb *p,bool staged,bool incremental,bool by_id)
 {
     return one(psprintf(
         "WITH f AS MATERIALIZED (SELECT * FROM jsonb_to_recordset($1->'frame') AS "
@@ -610,7 +610,7 @@ physical_observations(Jsonb *p,bool staged,bool incremental)
         "h AS MATERIALIZED (SELECT n.id,n.body b,n.body->>'producer' IS NOT NULL own,"
         "n.id=ANY(c.physical_data_nodes) in_ers,(a->>2)::int type_oid,"
         "(SELECT jsonb_agg(e.dst ORDER BY e.dst) FROM branchlab_g0.edges e WHERE e.graph=n.graph AND e.src=n.id AND e.type='READ') sql_ids "
-        "FROM branchlab_g0.nodes n JOIN branchlab_g0.core_graphs c ON c.graph=n.graph "
+        "%s "
         "JOIN branchlab_g0.relations r ON r.graph=n.graph AND r.relid=(n.body->>'table_id')::oid "
         "CROSS JOIN LATERAL jsonb_array_elements(r.signature) a "
         "WHERE n.graph=$1->>'graph' AND n.kind='Data' AND a->>1=n.body->>'column_id' "
@@ -638,12 +638,28 @@ physical_observations(Jsonb *p,bool staged,bool incremental)
         "'reason',CASE WHEN own THEN 'self_produced_read' WHEN missing THEN 'current_row_missing' "
         "WHEN anomaly THEN 'version_value_inconsistency' WHEN NOT comparable THEN 'unsupported_or_non_finite_value' ELSE 'comparable' END) %s "
         "ORDER BY id),'[]'::jsonb) FROM observed",
-        incremental ? "AND n.id=ANY(c.physical_data_nodes)" : "",
+        by_id ? "FROM branchlab_g0.core_graphs c CROSS JOIN LATERAL unnest(c.physical_data_nodes) ids(id) "
+        "CROSS JOIN LATERAL (SELECT id,graph,kind,body FROM branchlab_g0.nodes "
+        "WHERE id=ids.id AND graph=c.graph OFFSET 0) n" :
+        "FROM branchlab_g0.nodes n JOIN branchlab_g0.core_graphs c ON c.graph=n.graph",
+        incremental && !by_id ? "AND n.id=ANY(c.physical_data_nodes)" : "",
         staged ? "CASE WHEN h.own THEN w.intent_version_ref ELSE f.version_ref END" : "f.version_ref",
         staged ? "CASE WHEN h.own THEN w.row_value->(b->>'column_id') ELSE f.value->(b->>'column_id') END" : "f.value->(b->>'column_id')",
         staged ? "CASE WHEN h.own THEN w.intent_id IS NULL ELSE f.table_id IS NULL END" : "f.table_id IS NULL",
         staged ? "LEFT JOIN branchlab_g0.private_write_set w ON w.graph=$1->>'graph' AND w.intent_id::text=b->>'intent_id'" : "",
         staged ? "|| jsonb_build_object('version_source',coalesce(b->>'version_source','physical'),'intent_id',b->'intent_id')" : ""),p);
+}
+
+static char *
+physical_observations(Jsonb *p,bool staged,bool incremental)
+{
+    char *result=physical_observations_sql(p,staged,incremental,incremental);
+
+#ifdef BRANCHLAB_FROZEN_COMPARE
+    if (incremental && strcmp(result,physical_observations_sql(p,staged,true,false)))
+        elog(ERROR,"sparse physical observations differ from the original SQL");
+#endif
+    return result;
 }
 
 static char *
@@ -872,6 +888,7 @@ bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
     Jsonb *scope;
     instr_time phase,total;
     double frame_ms,compare_ms,filter_ms,reverse_ms,evaluate_ms,gate_ms,logical_ms,total_ms;
+    double compare_args_ms,write_ms,observations_ms,decode_ms;
     while ((token=JsonbIteratorNext(&it,&v,true))!=WJB_DONE)
         if (token==WJB_KEY && (v.val.string.len!=5 || memcmp(v.val.string.val,"graph",5))) elog(ERROR,"validate_conflicts accepts only graph, never supplied evidence");
     if (!IsTransactionBlock() || XactIsoLevel!=XACT_REPEATABLE_READ || XactReadOnly)
@@ -911,9 +928,14 @@ bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
     if (observed_frame)
         *observed_frame=frame;
     q=payload(p,psprintf("\"frame\":%s",frame));
+    compare_args_ms=elapsed(&phase);
     write_observations=staged ? bl_pws_write_observations(q) : "[]";
+    write_ms=elapsed(&phase);
     all=physical_observations(q,staged,sparse); bounded(strlen(all));
-    observations=load_observations(parse(all),&count); compare_ms=elapsed(&phase);
+    observations_ms=elapsed(&phase);
+    observations=load_observations(parse(all),&count);
+    decode_ms=elapsed(&phase);
+    compare_ms=compare_args_ms+write_ms+observations_ms+decode_ms;
     q=payload(p,psprintf("\"observations\":%s",all));
     filtered=filter_observations(q); filters=parse(filtered); versions=version_changes(q); filter_ms=elapsed(&phase);
     q=payload(p,psprintf("\"data_node_ids\":%s",json(get(filters,"trigger_ids"))));
@@ -930,8 +952,11 @@ bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
     total_ms=elapsed(&total);
     q=payload(p,psprintf("\"identity\":%s,\"filtered\":%s,\"versions\":%s,\"evaluations\":%s,\"gates\":%s,\"logical\":%s,\"logical_routes\":%s,\"private_writes\":%s,\"mode\":\"%s\","
         "\"timings\":{\"frame_ms\":%.6f,\"physical_compare_ms\":%.6f,\"ers_filter_and_version_group_ms\":%.6f,"
-        "\"reverse_lookup_ms\":%.6f,\"semantic_evaluation_ms\":%.6f,\"gating_ms\":%.6f,\"logical_membership_ms\":%.6f,\"native_stages_ms\":%.6f}",
-        identity,filtered,versions,evaluations,gates,logical,logical_routes,write_observations,staged ? "staged" : "legacy",frame_ms,compare_ms,filter_ms,reverse_ms,evaluate_ms,gate_ms,logical_ms,total_ms));
+        "\"reverse_lookup_ms\":%.6f,\"semantic_evaluation_ms\":%.6f,\"gating_ms\":%.6f,\"logical_membership_ms\":%.6f,\"native_stages_ms\":%.6f,"
+        "\"physical_compare_detail\":{\"frame_argument_ms\":%.6f,\"write_observations_ms\":%.6f,\"physical_observations_ms\":%.6f,\"decode_ms\":%.6f}}",
+        identity,filtered,versions,evaluations,gates,logical,logical_routes,write_observations,staged ? "staged" : "legacy",
+        frame_ms,compare_ms,filter_ms,reverse_ms,evaluate_ms,gate_ms,logical_ms,total_ms,
+        compare_args_ms,write_ms,observations_ms,decode_ms));
     report=one(psprintf("SELECT ($1->'identity') || (($1->'filtered')-'physical_stats') || jsonb_build_object('graph',$1->'graph',"
         "'version_changes',$1->'versions','affected_svn_ids',$1->'gates'->'affected_svn_ids','semantic_results',$1->'evaluations',"
         "'physical_routes',$1->'gates','logical_checks',$1->'logical','logical_routes',$1->'logical_routes','timings_ms',$1->'timings',"
