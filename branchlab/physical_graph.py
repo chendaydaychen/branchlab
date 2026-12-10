@@ -159,3 +159,7 @@ class PhysicalGraph:
         This never commits an existing transaction and never authorizes publication.
         """
         return self.call("validate_conflicts")
+
+    def propagate_invalidations(self):
+        """One native RR validation + conditional propagation; no execution or commit."""
+        return self.call("propagate_invalidations")

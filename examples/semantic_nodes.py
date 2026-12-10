@@ -39,7 +39,7 @@ def example_model(context):
     return json.dumps(dict(version=1, rules=rules))
 
 
-def run(db, *, on_installed=None):
+def run(db, *, on_installed=None, server_predicates=None):
     result = {}
     def inspect(g):
         g.init_effective_sets()
@@ -64,7 +64,7 @@ def run(db, *, on_installed=None):
         result["unchanged"] = before == (g.snapshot(), g.core_graph(), g.effective_read_set()) and all(
             g.effective_set(e) == mask for e, mask in masks.items())
         assert result["unchanged"]
-    run_g0(db, on_sealed=inspect)
+    run_g0(db, on_sealed=inspect, server_predicates=server_predicates)
     return result
 
 

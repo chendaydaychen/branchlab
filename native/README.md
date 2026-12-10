@@ -1,6 +1,6 @@
 # BranchLab G0 服务端扩展
 
-任务范围：`G0 → C1 → C2 → C3` 中的 G0、共享集合/位图、C1 规则、冻结 G1/ERS、原生 SVN、G2 合取门控，以及任务 07 的一致 RR 观察快照下真实物理/逻辑变化检测与增量语义验证。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改旧原型发布逻辑。尚无全图传播、修复调度或最终 OCC/提交授权。
+任务范围：`G0 → C1 → C2 → C3` 中的 G0、C1/共享集合、G1/ERS、原生 SVN、G2、RR 真实验证，以及任务 08 的条件失效传播和依赖修复前沿。C 扩展通过受控 SPI 入口构图；不安装 executor hook，不修改旧原型发布逻辑。尚无局部重执行、暂存写集、动态重绑、版本修复或最终 OCC/提交授权。
 
 ## 构建与运行
 
@@ -24,7 +24,7 @@ python3 -m examples.physical_dependency_graph
 python3 -m examples.grouped_cleaning
 ```
 
-扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.5**；PGXS 从 1.0 和五个增量脚本生成完整的 1.1–1.5 安装文件。保留原升级路径；`ALTER EXTENSION branchlab_g0 UPDATE TO '1.5'` 的 1.4→1.5 脚本为空 DDL（仅说明注释），任务 07 不增加持久表。新二进制也支持已有 1.4 catalog 上的 G2 验证。升级不改写旧 G0/G1/G2、ERS、掩码或 SVN。实验推荐独立新数据库，保留旧库。旧 backend 不会热加载已安装的新 `.so`，跨会话接管也未实现；升级测试证明新 binary + 旧 catalog 的 DDL/行为兼容，不是旧 backend 热迁移。
+扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.6**；PGXS 从 1.0 和六个增量脚本生成完整的 1.1–1.6 安装文件。1.4→1.5、1.5→1.6 脚本只有说明注释，没有 DDL；任务 07/08 不增加持久表。保留旧链，新 binary 可在已有 1.5 catalog 的已提交 G2 上传播。升级不改写旧 G0/G1/G2、ERS、掩码或 SVN。实验推荐独立新数据库，保留旧库。旧 backend 不会热加载新 `.so`，跨会话接管未实现；测试证明新 binary + 旧 catalog 的兼容，不是旧 backend 热迁移。
 
 ## 客户端入口
 
@@ -439,3 +439,54 @@ python3 -m benchmarks.conflict_validation --repetitions 5 --output /tmp/conflict
 ```
 
 真实订单示例每场景独立建图，第二连接提交修改，原后端开启新 RR 验证；仍保留 Q3 已实际写入造成的未解决写/逻辑义务。benchmark 选择 N=100/1000、K=2/10/30、SVN=0/8/32、1/2 输入、不同 C1 有效比例和 none/pruned/core/two-input/high-change/range-insert/NULL 场景，每项一次 warm-up+五个新 RR 轮次。客户端计时含调用/传输/JSON 解码，排除 BEGIN/ROLLBACK；native 分阶段记录帧/物理/ERS+版本证据/反向定位/完整求值/门控/逻辑检查。native_stages_ms 截止最终报告装配之前，不能冒充全部服务端时间或纯 AST 成本。setup 与外部更新另记单次观测。未做全量 SVN、传统 OCC 吞吐或真实模型质量对照；这些报告不提供提交授权。
+
+## 任务 08：条件化失效传播与依赖前沿（扩展 1.6）
+
+新增 `propagate_invalidations`，仅接收 graph；Python 同名方法只传参。调用方仍先提交 G2，再在原后端显式开启 READ WRITE RR。服务端同一调用内恰好执行一次任务 07 bl_validate_conflicts，再消费其真实报告；不能传入 report/validation_id/状态/节点/快照/修复列表/supplied 结果。RR、owner/PID/backend_start、源表权限/DDL/隔离/已提交 G2/SAVEPOINT 防护全部继承，不替调用方 COMMIT/ROLLBACK。只用本轮临时状态，无持久表或跨轮复用。
+
+```python
+db.execute("BEGIN ISOLATION LEVEL REPEATABLE READ")
+try:
+    result = g.propagate_invalidations()
+finally:
+    db.execute("ROLLBACK")
+```
+
+返回同一次 validation_id/snapshot、完整 validation_report，保留 DeltaV/U、所有门控/逻辑与写/自产义务；input_source=current_database_snapshot，authoritative_for_commit=false。SQL/LLM 执行实例初始 VALID，优先级 INVALID > PENDING > VALID；Data/SVN 不获得执行状态。
+
+| 本轮证据 | 种子 |
+| --- | --- |
+| G2 residual/direct（含 REQUIRED_READ） | target INVALID；DIRECT_PHYSICAL 或 UNVERIFIABLE_PHYSICAL |
+| guarded OPEN_FALSE / OPEN_UNKNOWN | target INVALID，保留 gate/规则/精确路径；UNKNOWN 不称为谓词已证伪 |
+| guarded BLOCKED | 仅保留通过引用，不清除任何其他原因；有效 U 被 BLOCKED 则拒绝 |
+| guarded PENDING | target 至少 PENDING，不伪造 TRUE；正常完整任务 07 不产生此分支 |
+| 非写 MEMBERSHIP_CHANGED / UNVERIFIABLE | 源 SQL INVALID，沿其真实结果依赖使消费者至少 PENDING |
+| UNRESOLVED_WRITE_DEPENDENCY / own / write 义务 | 独立保留，不单凭存在义务产生状态种子 |
+
+对照一次 G2 权威路由检查本轮 direct/guarded 分区、SVN 覆盖身份以及每个 effective trigger 至少有真实路径；不恢复 G1 READ 广播。via_sql 只是来源上下文，开放 A.price→L1 不自动让 Q1 INVALID；若 Q1 另有 REQUIRED_READ 或逻辑变化才独立触发。逻辑检查逐条对照 frozen dependency 与 LOGICAL_READ_SQL/LOGICAL_DATA_FLOW 身份，未解决写逻辑路由不当作种子。
+
+执行 DAG 批量加载 G0 SQL/LLM、OUTPUT、CONTROL、所有 DATA_FLOW（包括全零物理 mask）。逻辑结果依赖复用同一 DATA_FLOW，不重复建边。当前受控 logical_reads 引用自己的 SQL；未知的跨 SQL 逻辑来源映射保守拒绝，不推测拓扑。
+
+**任务规范的 READ_OWN_WRITE 端点描述与基线有差异：实际 G0 是 producer SQL→reader SQL。** 原 Data→SQL 读是 READ。保留原表示，按每个自产 DataNode 的 producer、WRITE、READ 和 SQL→SQL READ_OWN_WRITE 精确核验并投影，保留 data/write/read/raw edge IDs。即使 mask 全零仍保留 RAW 执行义务。对有效自产 G2 路由另投影 producer→实际 LLM/SQL consumer，分别标记 OWN_G2_MASKED_DATA_FLOW/OWN_G2_REQUIRED_READ，不广播到同表其他 SQL。自产固定 SVN 覆盖不受支持，若发现则拒绝。
+
+所有执行端点须图内、类型正确、ID 为正且 src ID < dst ID（受控 G0 的实际时间顺序），否则拒绝整轮，包括环。按 node ID 排序后即为经验证的 topo order。用 ID 哈希、源邻接和 unique `(src,dst)` 对传播；多种边/自产 witness 保留各 provenance，阻塞父节点去重。每个 non-VALID 源仅把后继提升到 PENDING，后继自身 INVALID 不降级；固定 SVN 的 TRUE 不门控 OUTPUT/CONTROL/DATA_FLOW 等执行结果不确定性。
+
+node_states 按 node ID 返回 kind/event/state、direct_reasons、pending_reasons、blocked_by_predecessor_ids、blocked_physical_evidence_refs。direct 原因带稳定 data/via/edge/target/gate/SVN 或 SQL/逻辑 index 身份，并指向 validation_report；pending 原因只引用直接前驱状态和 execution_dependencies 下的 dependency_index/ref，以及具体 logical_check_refs。不会存储全部祖先路径。
+
+invalid_node_ids / pending_node_ids / valid_node_ids 完整互斥；ready_invalid_node_ids 是无 non-VALID 执行前驱的 Invalid，其他 Invalid 在 blocked_invalid_node_ids。Pending 不进就绪集合；pending_without_execution_predecessor_ids 单列自身门控待定等情况。repair_candidates 按已验证 node ID topo 次序提供 Invalid 与阻塞父 ID，`frontier_semantics=dependency_order_only`，不授权业务执行，也不因就绪忽略自身未决义务。
+
+unresolved_obligations.own_reads/writes 是 `{evidence_ref,count}`，分别解析到完整 validation_report 下的数组；logical 列出 UNRESOLVED_WRITE_DEPENDENCY/UNVERIFIABLE 的 check_index/status/evidence_ref。计数非零、全节点 VALID 或候选为空，都不能推出可提交。
+
+同一可信种子和 DAG 另计算 eager_closure_node_ids，仅 INVALID 直接种子和全部后继进入 eager 立即失效闭包；Pending-only gate seeds 明确排除并单独统计。此为无条件图策略对照，不是 OCC/2PL、实际重执行次数或 LLM 节省数。私有 SQL-free C walk 与生产调用共用，单测覆盖无法由完整 task07 正常产生的 Pending-only seed；没有对外测试注入 API。
+
+传播 walk O(V+E)，每 unique pair 最多处理一次，每 provenance reason 至多记录一次；哈希/排序/元数据与序列化成本另计。显式上限：100000 执行节点、100000 投影依赖、组合报告≤64 MiB，超限报错不截断。memory_context_allocated_bytes_at_assembly 是含任务 07 临时内存的 SPI context 分配观测，不是 peak/RSS。timings_ms 分别记录 validation、DAG/拓扑、种子验证、条件传播+eager、候选装配；native_stages_ms 不含最后外层 JSON 格式化/传输。
+
+```bash
+python3 -m pytest tests/test_invalidation_propagation.py -q
+python3 -m pytest -q
+python3 -m examples.invalidation_propagation
+python3 -m examples.grouped_cleaning
+python3 -m benchmarks.invalidation_propagation --repetitions 5 --output /tmp/invalidation_propagation_benchmark.json
+```
+
+15 个独立真实订单轮次包括过滤与未过滤 Q1：S3 TRUE 仍不能清除 L1→L2 OUTPUT 的 Pending；L2 独立失败保持 INVALID 且受 L1/Q2 阻塞。另测真实新成员、空 mask、自产链和随机 DAG。benchmark 选择链/分支/菱形/随机、32–512 LLM、不同根/覆盖比例；一 warm-up+五个新 RR 样本，保留客户端/阶段/报告大小/内存及状态对照。没有重执行、动态重绑、暂存写集、版本修复或最终提交协议；任务 09 执行业务写前须先引入真正暂存写集，不能重放当前已真实执行的 INSERT。

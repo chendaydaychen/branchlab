@@ -1,0 +1,2 @@
+-- Task 08 keeps execution states/frontiers only in per-call memory.
+-- No persistent graph, validation cache, write set or catalog is changed.

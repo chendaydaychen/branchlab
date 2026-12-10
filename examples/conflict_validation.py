@@ -27,11 +27,11 @@ SCENARIOS=[
 ]
 
 
-def run(db):
+def run(db, *, propagate=False, scenarios=None, unfiltered=False):
     if not db.autocommit or db.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
         raise ValueError("example requires its own idle autocommit connection")
     cases=[]
-    for label,changes in SCENARIOS:
+    for label,changes in SCENARIOS if scenarios is None else scenarios:
         def inspect(g):
             g.build_semantic_graph(); db.commit()
             before=(g.snapshot(),g.core_graph(),g.effective_read_set(),g.semantic_nodes(),g.semantic_graph())
@@ -49,13 +49,13 @@ def run(db):
                         else: other.execute(f"UPDATE {tables[table]} SET {assignment} WHERE {predicate}")
             updated=business_rows()
             db.execute("BEGIN ISOLATION LEVEL REPEATABLE READ")
-            try: report=g.validate_conflicts()
+            try: report=g.propagate_invalidations() if propagate else g.validate_conflicts()
             finally: db.execute("ROLLBACK")
             unchanged=before==(g.snapshot(),g.core_graph(),g.effective_read_set(),g.semantic_nodes(),g.semantic_graph())
             assert unchanged and business_rows()==updated
             cases.append(dict(scenario=label,external_changes=changes,report=report,
                               historical_graphs_unchanged=unchanged,validation_business_data_unchanged=True))
-        run_svn(db,on_installed=inspect)
+        run_svn(db,on_installed=inspect,server_predicates=[] if unfiltered else None)
     return dict(method="independent real order graph per scenario; external committed changes then fresh read-write RR; no commit authority",cases=cases)
 
 

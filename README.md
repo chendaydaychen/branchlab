@@ -26,6 +26,10 @@ Extension 1.5 adds task 07's real physical/logical conflict detection and
 incremental native validation in one repeatable-read observation transaction;
 see the [task 07 report](docs/BranchLab_07_Implementation_Report.md).
 The read-only report preserves unresolved obligations and has no commit authority.
+Extension 1.6 adds task 08's conditional execution-state propagation and
+dependency repair frontier; see the
+[task 08 report](docs/BranchLab_08_Implementation_Report.md).
+Downstream uncertainty remains Pending; no business replay or commit is authorized.
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

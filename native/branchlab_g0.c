@@ -20,6 +20,7 @@
 #include "semantic_graph.h"
 #include "execution_helpers.h"
 #include "conflict_validation.h"
+#include "invalidation_propagation.h"
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
@@ -611,7 +612,9 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         bool mutate = !strcmp(op,"register") || !strcmp(op,"read") || !strcmp(op,"insert") ||
                       !strcmp(op,"llm") || !strcmp(op,"add_edge");
         check_graph(p, mutate);
-        if (!strcmp(op,"validate_conflicts"))
+        if (!strcmp(op,"propagate_invalidations"))
+            out = bl_propagate_invalidations(p);
+        else if (!strcmp(op,"validate_conflicts"))
             out = bl_validate_conflicts(p);
         else if (bl_semantic_graph_operation(op))
             out = bl_semantic_graph_call(op,p);

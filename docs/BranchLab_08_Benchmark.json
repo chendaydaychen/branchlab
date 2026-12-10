@@ -1,0 +1,1793 @@
+{
+  "environment": {
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "postgresql": "PostgreSQL 16.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit",
+    "extension": "1.6"
+  },
+  "warmup": 1,
+  "failures": [],
+  "cases": [
+    {
+      "llm_nodes": 32,
+      "shape": "chain",
+      "physical_roots": 1,
+      "svn_coverage": 0,
+      "change": "open",
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          246.367402
+        ],
+        "note": "single setup observation"
+      },
+      "setup_c1_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          16.473339
+        ],
+        "note": "single setup observation"
+      },
+      "setup_svn_g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          7.343944
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.521748
+        ],
+        "note": "single setup observation"
+      },
+      "client": {
+        "repetitions": 5,
+        "median_ms": 14.375141,
+        "p95_ms": 14.498156,
+        "samples_ms": [
+          14.498156,
+          14.496834,
+          13.307392,
+          14.375141,
+          13.223178
+        ]
+      },
+      "stages": {
+        "validation_ms": {
+          "repetitions": 5,
+          "median_ms": 8.589841,
+          "p95_ms": 8.903246,
+          "samples_ms": [
+            8.589841,
+            8.903246,
+            7.756947,
+            8.711455,
+            7.77695
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 13.065203,
+          "p95_ms": 13.376053,
+          "samples_ms": [
+            13.065203,
+            13.376053,
+            12.097456,
+            13.125062,
+            11.973285
+          ]
+        },
+        "seed_validation_ms": {
+          "repetitions": 5,
+          "median_ms": 1.234684,
+          "p95_ms": 1.26012,
+          "samples_ms": [
+            1.234684,
+            1.168644,
+            1.154006,
+            1.234789,
+            1.26012
+          ]
+        },
+        "candidate_assembly_ms": {
+          "repetitions": 5,
+          "median_ms": 0.020376,
+          "p95_ms": 0.028308,
+          "samples_ms": [
+            0.028308,
+            0.021144,
+            0.019734,
+            0.020376,
+            0.020196
+          ]
+        },
+        "dag_load_and_topology_ms": {
+          "repetitions": 5,
+          "median_ms": 3.157866,
+          "p95_ms": 3.273366,
+          "samples_ms": [
+            3.20193,
+            3.273366,
+            3.157866,
+            3.149681,
+            2.906666
+          ]
+        },
+        "propagation_and_eager_ms": {
+          "repetitions": 5,
+          "median_ms": 0.009138,
+          "p95_ms": 0.010136,
+          "samples_ms": [
+            0.010136,
+            0.0094,
+            0.008687,
+            0.008483,
+            0.009138
+          ]
+        }
+      },
+      "stats": {
+        "valid_count": 1,
+        "invalid_count": 1,
+        "pending_count": 31,
+        "llm_state_counts": {
+          "VALID": 0,
+          "INVALID": 1,
+          "PENDING": 31
+        },
+        "sql_state_counts": {
+          "VALID": 1,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "visited_pair_count": 31,
+        "ready_invalid_count": 1,
+        "dag_dependency_count": 36,
+        "execution_node_count": 33,
+        "blocked_invalid_count": 0,
+        "dag_unique_pair_count": 32,
+        "validation_call_count": 1,
+        "eager_visited_pair_count": 31,
+        "visited_dependency_count": 35,
+        "direct_invalid_seed_count": 1,
+        "direct_pending_seed_count": 0,
+        "pending_gate_reason_count": 0,
+        "blocked_physical_path_count": 0,
+        "logical_invalid_reason_count": 0,
+        "eager_immediate_invalid_count": 32,
+        "physical_invalid_reason_count": 1,
+        "pending_without_execution_predecessor_count": 0
+      },
+      "validation_stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 1,
+        "gate_state_counts": {},
+        "affected_svn_count": 0,
+        "direct_route_count": 1,
+        "ers_physical_count": 1,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 0,
+        "guarded_route_count": 0,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 0,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 1,
+        "external_read_data_node_count": 3,
+        "original_read_data_node_count": 3,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 1
+      },
+      "memory_context_allocated_bytes_samples": [
+        1639520,
+        1639520,
+        1639520,
+        1639520,
+        1639520
+      ],
+      "report_bytes_samples": [
+        22509,
+        22508,
+        22510,
+        22510,
+        22508
+      ]
+    },
+    {
+      "llm_nodes": 128,
+      "shape": "chain",
+      "physical_roots": 1,
+      "svn_coverage": 0,
+      "change": "open",
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          1019.527231
+        ],
+        "note": "single setup observation"
+      },
+      "setup_c1_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          23.865645
+        ],
+        "note": "single setup observation"
+      },
+      "setup_svn_g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          8.105552
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          3.456362
+        ],
+        "note": "single setup observation"
+      },
+      "client": {
+        "repetitions": 5,
+        "median_ms": 18.556053,
+        "p95_ms": 19.552297,
+        "samples_ms": [
+          19.552297,
+          18.765351,
+          18.269013,
+          18.360425,
+          18.556053
+        ]
+      },
+      "stages": {
+        "validation_ms": {
+          "repetitions": 5,
+          "median_ms": 8.581997,
+          "p95_ms": 9.014954,
+          "samples_ms": [
+            9.014954,
+            8.274543,
+            8.581997,
+            8.6,
+            8.106945
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 16.197586,
+          "p95_ms": 16.950071,
+          "samples_ms": [
+            16.950071,
+            16.118367,
+            16.251531,
+            16.197586,
+            16.085371
+          ]
+        },
+        "seed_validation_ms": {
+          "repetitions": 5,
+          "median_ms": 1.256421,
+          "p95_ms": 1.462659,
+          "samples_ms": [
+            1.462659,
+            1.256421,
+            1.200201,
+            1.189168,
+            1.265463
+          ]
+        },
+        "candidate_assembly_ms": {
+          "repetitions": 5,
+          "median_ms": 0.082029,
+          "p95_ms": 0.092977,
+          "samples_ms": [
+            0.092977,
+            0.082029,
+            0.076216,
+            0.077635,
+            0.085694
+          ]
+        },
+        "dag_load_and_topology_ms": {
+          "repetitions": 5,
+          "median_ms": 6.346848,
+          "p95_ms": 6.589241,
+          "samples_ms": [
+            6.346848,
+            6.472702,
+            6.346609,
+            6.299797,
+            6.589241
+          ]
+        },
+        "propagation_and_eager_ms": {
+          "repetitions": 5,
+          "median_ms": 0.03242,
+          "p95_ms": 0.046284,
+          "samples_ms": [
+            0.032335,
+            0.03242,
+            0.046284,
+            0.030735,
+            0.037748
+          ]
+        }
+      },
+      "stats": {
+        "valid_count": 1,
+        "invalid_count": 1,
+        "pending_count": 127,
+        "llm_state_counts": {
+          "VALID": 0,
+          "INVALID": 1,
+          "PENDING": 127
+        },
+        "sql_state_counts": {
+          "VALID": 1,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "visited_pair_count": 127,
+        "ready_invalid_count": 1,
+        "dag_dependency_count": 146,
+        "execution_node_count": 129,
+        "blocked_invalid_count": 0,
+        "dag_unique_pair_count": 128,
+        "validation_call_count": 1,
+        "eager_visited_pair_count": 127,
+        "visited_dependency_count": 145,
+        "direct_invalid_seed_count": 1,
+        "direct_pending_seed_count": 0,
+        "pending_gate_reason_count": 0,
+        "blocked_physical_path_count": 0,
+        "logical_invalid_reason_count": 0,
+        "eager_immediate_invalid_count": 128,
+        "physical_invalid_reason_count": 1,
+        "pending_without_execution_predecessor_count": 0
+      },
+      "validation_stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 1,
+        "gate_state_counts": {},
+        "affected_svn_count": 0,
+        "direct_route_count": 1,
+        "ers_physical_count": 1,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 0,
+        "guarded_route_count": 0,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 0,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 1,
+        "external_read_data_node_count": 3,
+        "original_read_data_node_count": 3,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 1
+      },
+      "memory_context_allocated_bytes_samples": [
+        2908968,
+        2908968,
+        2908968,
+        2908968,
+        2908968
+      ],
+      "report_bytes_samples": [
+        76339,
+        76341,
+        76340,
+        76336,
+        76341
+      ]
+    },
+    {
+      "llm_nodes": 512,
+      "shape": "chain",
+      "physical_roots": 1,
+      "svn_coverage": 0,
+      "change": "open",
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          4184.799301
+        ],
+        "note": "single setup observation"
+      },
+      "setup_c1_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          71.374628
+        ],
+        "note": "single setup observation"
+      },
+      "setup_svn_g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          7.191651
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.360779
+        ],
+        "note": "single setup observation"
+      },
+      "client": {
+        "repetitions": 5,
+        "median_ms": 62.474823,
+        "p95_ms": 64.865815,
+        "samples_ms": [
+          64.865815,
+          62.370384,
+          62.23918,
+          62.474823,
+          63.035069
+        ]
+      },
+      "stages": {
+        "validation_ms": {
+          "repetitions": 5,
+          "median_ms": 10.171115,
+          "p95_ms": 10.645338,
+          "samples_ms": [
+            9.764407,
+            10.171115,
+            10.532795,
+            9.742336,
+            10.645338
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 55.40426,
+          "p95_ms": 56.783075,
+          "samples_ms": [
+            54.580333,
+            54.6692,
+            56.031654,
+            55.40426,
+            56.783075
+          ]
+        },
+        "seed_validation_ms": {
+          "repetitions": 5,
+          "median_ms": 1.29954,
+          "p95_ms": 1.498593,
+          "samples_ms": [
+            1.266409,
+            1.283338,
+            1.29954,
+            1.316921,
+            1.498593
+          ]
+        },
+        "candidate_assembly_ms": {
+          "repetitions": 5,
+          "median_ms": 0.340595,
+          "p95_ms": 0.416836,
+          "samples_ms": [
+            0.374226,
+            0.329192,
+            0.311009,
+            0.416836,
+            0.340595
+          ]
+        },
+        "dag_load_and_topology_ms": {
+          "repetitions": 5,
+          "median_ms": 43.753935,
+          "p95_ms": 44.173446,
+          "samples_ms": [
+            43.050146,
+            42.757094,
+            43.76734,
+            43.753935,
+            44.173446
+          ]
+        },
+        "propagation_and_eager_ms": {
+          "repetitions": 5,
+          "median_ms": 0.124841,
+          "p95_ms": 0.173974,
+          "samples_ms": [
+            0.124821,
+            0.128229,
+            0.120709,
+            0.173974,
+            0.124841
+          ]
+        }
+      },
+      "stats": {
+        "valid_count": 1,
+        "invalid_count": 1,
+        "pending_count": 511,
+        "llm_state_counts": {
+          "VALID": 0,
+          "INVALID": 1,
+          "PENDING": 511
+        },
+        "sql_state_counts": {
+          "VALID": 1,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "visited_pair_count": 511,
+        "ready_invalid_count": 1,
+        "dag_dependency_count": 585,
+        "execution_node_count": 513,
+        "blocked_invalid_count": 0,
+        "dag_unique_pair_count": 512,
+        "validation_call_count": 1,
+        "eager_visited_pair_count": 511,
+        "visited_dependency_count": 584,
+        "direct_invalid_seed_count": 1,
+        "direct_pending_seed_count": 0,
+        "pending_gate_reason_count": 0,
+        "blocked_physical_path_count": 0,
+        "logical_invalid_reason_count": 0,
+        "eager_immediate_invalid_count": 512,
+        "physical_invalid_reason_count": 1,
+        "pending_without_execution_predecessor_count": 0
+      },
+      "validation_stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 1,
+        "gate_state_counts": {},
+        "affected_svn_count": 0,
+        "direct_route_count": 1,
+        "ers_physical_count": 1,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 0,
+        "guarded_route_count": 0,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 0,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 1,
+        "external_read_data_node_count": 3,
+        "original_read_data_node_count": 3,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 1
+      },
+      "memory_context_allocated_bytes_samples": [
+        9923400,
+        9923400,
+        9923400,
+        9923400,
+        9923400
+      ],
+      "report_bytes_samples": [
+        292087,
+        292085,
+        292085,
+        292086,
+        292088
+      ]
+    },
+    {
+      "llm_nodes": 128,
+      "shape": "fan",
+      "physical_roots": 1,
+      "svn_coverage": 0,
+      "change": "open",
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          958.754369
+        ],
+        "note": "single setup observation"
+      },
+      "setup_c1_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          19.838676
+        ],
+        "note": "single setup observation"
+      },
+      "setup_svn_g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          7.251837
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.363842
+        ],
+        "note": "single setup observation"
+      },
+      "client": {
+        "repetitions": 5,
+        "median_ms": 17.774608,
+        "p95_ms": 18.933481,
+        "samples_ms": [
+          17.774608,
+          17.74822,
+          18.311736,
+          17.683106,
+          18.933481
+        ]
+      },
+      "stages": {
+        "validation_ms": {
+          "repetitions": 5,
+          "median_ms": 8.741284,
+          "p95_ms": 9.054547,
+          "samples_ms": [
+            8.741284,
+            8.672929,
+            8.787264,
+            8.476393,
+            9.054547
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 15.568952,
+          "p95_ms": 16.07593,
+          "samples_ms": [
+            15.521149,
+            15.568952,
+            15.812061,
+            15.421195,
+            16.07593
+          ]
+        },
+        "seed_validation_ms": {
+          "repetitions": 5,
+          "median_ms": 1.241629,
+          "p95_ms": 1.397592,
+          "samples_ms": [
+            1.242208,
+            1.241629,
+            1.397592,
+            1.234757,
+            1.236604
+          ]
+        },
+        "candidate_assembly_ms": {
+          "repetitions": 5,
+          "median_ms": 0.078426,
+          "p95_ms": 0.114691,
+          "samples_ms": [
+            0.072028,
+            0.078426,
+            0.114691,
+            0.079119,
+            0.073795
+          ]
+        },
+        "dag_load_and_topology_ms": {
+          "repetitions": 5,
+          "median_ms": 5.539494,
+          "p95_ms": 5.675395,
+          "samples_ms": [
+            5.431144,
+            5.539494,
+            5.476407,
+            5.593075,
+            5.675395
+          ]
+        },
+        "propagation_and_eager_ms": {
+          "repetitions": 5,
+          "median_ms": 0.035818,
+          "p95_ms": 0.037587,
+          "samples_ms": [
+            0.034219,
+            0.036199,
+            0.035818,
+            0.037587,
+            0.035278
+          ]
+        }
+      },
+      "stats": {
+        "valid_count": 1,
+        "invalid_count": 1,
+        "pending_count": 127,
+        "llm_state_counts": {
+          "VALID": 0,
+          "INVALID": 1,
+          "PENDING": 127
+        },
+        "sql_state_counts": {
+          "VALID": 1,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "visited_pair_count": 127,
+        "ready_invalid_count": 1,
+        "dag_dependency_count": 146,
+        "execution_node_count": 129,
+        "blocked_invalid_count": 0,
+        "dag_unique_pair_count": 128,
+        "validation_call_count": 1,
+        "eager_visited_pair_count": 127,
+        "visited_dependency_count": 145,
+        "direct_invalid_seed_count": 1,
+        "direct_pending_seed_count": 0,
+        "pending_gate_reason_count": 0,
+        "blocked_physical_path_count": 0,
+        "logical_invalid_reason_count": 0,
+        "eager_immediate_invalid_count": 128,
+        "physical_invalid_reason_count": 1,
+        "pending_without_execution_predecessor_count": 0
+      },
+      "validation_stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 1,
+        "gate_state_counts": {},
+        "affected_svn_count": 0,
+        "direct_route_count": 1,
+        "ers_physical_count": 1,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 0,
+        "guarded_route_count": 0,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 0,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 1,
+        "external_read_data_node_count": 3,
+        "original_read_data_node_count": 3,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 1
+      },
+      "memory_context_allocated_bytes_samples": [
+        2909432,
+        2909432,
+        2909432,
+        2909432,
+        2909432
+      ],
+      "report_bytes_samples": [
+        76527,
+        76527,
+        76527,
+        76528,
+        76526
+      ]
+    },
+    {
+      "llm_nodes": 128,
+      "shape": "diamond",
+      "physical_roots": 1,
+      "svn_coverage": 0,
+      "change": "open",
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          1080.449689
+        ],
+        "note": "single setup observation"
+      },
+      "setup_c1_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          24.022755
+        ],
+        "note": "single setup observation"
+      },
+      "setup_svn_g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          7.952049
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.545067
+        ],
+        "note": "single setup observation"
+      },
+      "client": {
+        "repetitions": 5,
+        "median_ms": 18.86748,
+        "p95_ms": 19.08123,
+        "samples_ms": [
+          18.945652,
+          18.86748,
+          18.447594,
+          19.08123,
+          17.75607
+        ]
+      },
+      "stages": {
+        "validation_ms": {
+          "repetitions": 5,
+          "median_ms": 8.323912,
+          "p95_ms": 8.881782,
+          "samples_ms": [
+            8.373922,
+            8.323912,
+            8.047078,
+            8.881782,
+            7.643382
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 16.504175,
+          "p95_ms": 16.809382,
+          "samples_ms": [
+            16.504175,
+            16.521433,
+            16.155961,
+            16.809382,
+            15.495437
+          ]
+        },
+        "seed_validation_ms": {
+          "repetitions": 5,
+          "median_ms": 1.202318,
+          "p95_ms": 1.394056,
+          "samples_ms": [
+            1.245273,
+            1.164823,
+            1.202318,
+            1.154069,
+            1.394056
+          ]
+        },
+        "candidate_assembly_ms": {
+          "repetitions": 5,
+          "median_ms": 0.074277,
+          "p95_ms": 0.087839,
+          "samples_ms": [
+            0.079258,
+            0.070863,
+            0.074277,
+            0.070024,
+            0.087839
+          ]
+        },
+        "dag_load_and_topology_ms": {
+          "repetitions": 5,
+          "median_ms": 6.762871,
+          "p95_ms": 6.912814,
+          "samples_ms": [
+            6.762871,
+            6.912814,
+            6.788378,
+            6.663366,
+            6.330958
+          ]
+        },
+        "propagation_and_eager_ms": {
+          "repetitions": 5,
+          "median_ms": 0.042565,
+          "p95_ms": 0.04873,
+          "samples_ms": [
+            0.042565,
+            0.04873,
+            0.043625,
+            0.039871,
+            0.038917
+          ]
+        }
+      },
+      "stats": {
+        "valid_count": 1,
+        "invalid_count": 1,
+        "pending_count": 127,
+        "llm_state_counts": {
+          "VALID": 0,
+          "INVALID": 1,
+          "PENDING": 127
+        },
+        "sql_state_counts": {
+          "VALID": 1,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "visited_pair_count": 169,
+        "ready_invalid_count": 1,
+        "dag_dependency_count": 188,
+        "execution_node_count": 129,
+        "blocked_invalid_count": 0,
+        "dag_unique_pair_count": 170,
+        "validation_call_count": 1,
+        "eager_visited_pair_count": 169,
+        "visited_dependency_count": 187,
+        "direct_invalid_seed_count": 1,
+        "direct_pending_seed_count": 0,
+        "pending_gate_reason_count": 0,
+        "blocked_physical_path_count": 0,
+        "logical_invalid_reason_count": 0,
+        "eager_immediate_invalid_count": 128,
+        "physical_invalid_reason_count": 1,
+        "pending_without_execution_predecessor_count": 0
+      },
+      "validation_stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 1,
+        "gate_state_counts": {},
+        "affected_svn_count": 0,
+        "direct_route_count": 1,
+        "ers_physical_count": 1,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 0,
+        "guarded_route_count": 0,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 0,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 1,
+        "external_read_data_node_count": 3,
+        "original_read_data_node_count": 3,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 1
+      },
+      "memory_context_allocated_bytes_samples": [
+        2916424,
+        2916424,
+        2916424,
+        2916424,
+        2916424
+      ],
+      "report_bytes_samples": [
+        90578,
+        90577,
+        90579,
+        90577,
+        90578
+      ]
+    },
+    {
+      "llm_nodes": 128,
+      "shape": "random",
+      "physical_roots": 4,
+      "svn_coverage": 0.5,
+      "change": "open",
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          1531.251999
+        ],
+        "note": "single setup observation"
+      },
+      "setup_c1_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          36.875233
+        ],
+        "note": "single setup observation"
+      },
+      "setup_svn_g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          13.468268
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.245616
+        ],
+        "note": "single setup observation"
+      },
+      "client": {
+        "repetitions": 5,
+        "median_ms": 22.61608,
+        "p95_ms": 24.72007,
+        "samples_ms": [
+          22.61608,
+          23.363194,
+          24.72007,
+          21.960939,
+          22.523984
+        ]
+      },
+      "stages": {
+        "validation_ms": {
+          "repetitions": 5,
+          "median_ms": 9.486405,
+          "p95_ms": 9.568631,
+          "samples_ms": [
+            9.568631,
+            9.34301,
+            9.541744,
+            8.874382,
+            9.486405
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 19.374275,
+          "p95_ms": 20.048868,
+          "samples_ms": [
+            19.333645,
+            19.613636,
+            20.048868,
+            18.393916,
+            19.374275
+          ]
+        },
+        "seed_validation_ms": {
+          "repetitions": 5,
+          "median_ms": 1.341108,
+          "p95_ms": 1.688406,
+          "samples_ms": [
+            1.341108,
+            1.688406,
+            1.302658,
+            1.410967,
+            1.316481
+          ]
+        },
+        "candidate_assembly_ms": {
+          "repetitions": 5,
+          "median_ms": 0.108356,
+          "p95_ms": 0.131899,
+          "samples_ms": [
+            0.106938,
+            0.127129,
+            0.108356,
+            0.131899,
+            0.092
+          ]
+        },
+        "dag_load_and_topology_ms": {
+          "repetitions": 5,
+          "median_ms": 8.364995,
+          "p95_ms": 9.03461,
+          "samples_ms": [
+            8.25457,
+            8.364995,
+            9.03461,
+            7.899586,
+            8.411029
+          ]
+        },
+        "propagation_and_eager_ms": {
+          "repetitions": 5,
+          "median_ms": 0.068086,
+          "p95_ms": 0.089872,
+          "samples_ms": [
+            0.062123,
+            0.089872,
+            0.061184,
+            0.076793,
+            0.068086
+          ]
+        }
+      },
+      "stats": {
+        "valid_count": 1,
+        "invalid_count": 4,
+        "pending_count": 124,
+        "llm_state_counts": {
+          "VALID": 0,
+          "INVALID": 4,
+          "PENDING": 124
+        },
+        "sql_state_counts": {
+          "VALID": 1,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "visited_pair_count": 256,
+        "ready_invalid_count": 1,
+        "dag_dependency_count": 278,
+        "execution_node_count": 129,
+        "blocked_invalid_count": 3,
+        "dag_unique_pair_count": 260,
+        "validation_call_count": 1,
+        "eager_visited_pair_count": 256,
+        "visited_dependency_count": 274,
+        "direct_invalid_seed_count": 4,
+        "direct_pending_seed_count": 0,
+        "pending_gate_reason_count": 0,
+        "blocked_physical_path_count": 0,
+        "logical_invalid_reason_count": 0,
+        "eager_immediate_invalid_count": 128,
+        "physical_invalid_reason_count": 4,
+        "pending_without_execution_predecessor_count": 0
+      },
+      "validation_stats": {
+        "true_count": 0,
+        "false_count": 2,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 1,
+        "gate_state_counts": {
+          "OPEN_FALSE": 2
+        },
+        "affected_svn_count": 2,
+        "direct_route_count": 2,
+        "ers_physical_count": 1,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 2,
+        "guarded_route_count": 2,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 0,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 1,
+        "external_read_data_node_count": 3,
+        "original_read_data_node_count": 3,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 1
+      },
+      "memory_context_allocated_bytes_samples": [
+        3166952,
+        3166952,
+        3166952,
+        3166952,
+        3166952
+      ],
+      "report_bytes_samples": [
+        124054,
+        124053,
+        124055,
+        124056,
+        124053
+      ]
+    },
+    {
+      "llm_nodes": 128,
+      "shape": "random",
+      "physical_roots": 16,
+      "svn_coverage": 1,
+      "change": "blocked",
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          1435.362749
+        ],
+        "note": "single setup observation"
+      },
+      "setup_c1_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          70.362591
+        ],
+        "note": "single setup observation"
+      },
+      "setup_svn_g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          53.49422
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.458604
+        ],
+        "note": "single setup observation"
+      },
+      "client": {
+        "repetitions": 5,
+        "median_ms": 25.079488,
+        "p95_ms": 27.191448,
+        "samples_ms": [
+          25.560129,
+          25.079488,
+          27.191448,
+          24.27353,
+          24.172765
+        ]
+      },
+      "stages": {
+        "validation_ms": {
+          "repetitions": 5,
+          "median_ms": 11.001241,
+          "p95_ms": 14.170935,
+          "samples_ms": [
+            10.673276,
+            11.001241,
+            14.170935,
+            11.510422,
+            10.966741
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 22.075064,
+          "p95_ms": 24.437802,
+          "samples_ms": [
+            22.968852,
+            22.075064,
+            24.437802,
+            21.711299,
+            21.49915
+          ]
+        },
+        "seed_validation_ms": {
+          "repetitions": 5,
+          "median_ms": 1.489615,
+          "p95_ms": 1.722936,
+          "samples_ms": [
+            1.722936,
+            1.481237,
+            1.505321,
+            1.489615,
+            1.463222
+          ]
+        },
+        "candidate_assembly_ms": {
+          "repetitions": 5,
+          "median_ms": 0.077572,
+          "p95_ms": 0.080158,
+          "samples_ms": [
+            0.077321,
+            0.079567,
+            0.077048,
+            0.080158,
+            0.077572
+          ]
+        },
+        "dag_load_and_topology_ms": {
+          "repetitions": 5,
+          "median_ms": 8.990278,
+          "p95_ms": 10.493936,
+          "samples_ms": [
+            10.493936,
+            9.511776,
+            8.683127,
+            8.629831,
+            8.990278
+          ]
+        },
+        "propagation_and_eager_ms": {
+          "repetitions": 5,
+          "median_ms": 0.001065,
+          "p95_ms": 0.001077,
+          "samples_ms": [
+            0.001073,
+            0.00102,
+            0.001077,
+            0.000981,
+            0.001065
+          ]
+        }
+      },
+      "stats": {
+        "valid_count": 129,
+        "invalid_count": 0,
+        "pending_count": 0,
+        "llm_state_counts": {
+          "VALID": 128,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "sql_state_counts": {
+          "VALID": 1,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "visited_pair_count": 0,
+        "ready_invalid_count": 0,
+        "dag_dependency_count": 290,
+        "execution_node_count": 129,
+        "blocked_invalid_count": 0,
+        "dag_unique_pair_count": 272,
+        "validation_call_count": 1,
+        "eager_visited_pair_count": 0,
+        "visited_dependency_count": 0,
+        "direct_invalid_seed_count": 0,
+        "direct_pending_seed_count": 0,
+        "pending_gate_reason_count": 0,
+        "blocked_physical_path_count": 16,
+        "logical_invalid_reason_count": 0,
+        "eager_immediate_invalid_count": 0,
+        "physical_invalid_reason_count": 0,
+        "pending_without_execution_predecessor_count": 0
+      },
+      "validation_stats": {
+        "true_count": 16,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 1,
+        "gate_state_counts": {
+          "BLOCKED": 16
+        },
+        "affected_svn_count": 16,
+        "direct_route_count": 0,
+        "ers_physical_count": 1,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 16,
+        "guarded_route_count": 16,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 0,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 1,
+        "external_read_data_node_count": 3,
+        "original_read_data_node_count": 3,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 1
+      },
+      "memory_context_allocated_bytes_samples": [
+        5403368,
+        5403368,
+        5403376,
+        5403368,
+        5403368
+      ],
+      "report_bytes_samples": [
+        80790,
+        80787,
+        80786,
+        80789,
+        80787
+      ]
+    },
+    {
+      "llm_nodes": 256,
+      "shape": "diamond",
+      "physical_roots": 16,
+      "svn_coverage": 0.5,
+      "change": "blocked",
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          2441.324219
+        ],
+        "note": "single setup observation"
+      },
+      "setup_c1_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          90.01501
+        ],
+        "note": "single setup observation"
+      },
+      "setup_svn_g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          31.428591
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.507595
+        ],
+        "note": "single setup observation"
+      },
+      "client": {
+        "repetitions": 5,
+        "median_ms": 34.377608,
+        "p95_ms": 35.68929,
+        "samples_ms": [
+          34.377608,
+          34.065045,
+          35.68929,
+          34.060448,
+          34.817523
+        ]
+      },
+      "stages": {
+        "validation_ms": {
+          "repetitions": 5,
+          "median_ms": 10.244226,
+          "p95_ms": 10.840359,
+          "samples_ms": [
+            10.412415,
+            10.079123,
+            10.244226,
+            10.840359,
+            9.938989
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 29.689346,
+          "p95_ms": 31.07592,
+          "samples_ms": [
+            29.689346,
+            29.63648,
+            31.07592,
+            29.427463,
+            30.229833
+          ]
+        },
+        "seed_validation_ms": {
+          "repetitions": 5,
+          "median_ms": 1.443052,
+          "p95_ms": 1.601303,
+          "samples_ms": [
+            1.443052,
+            1.423709,
+            1.601303,
+            1.431467,
+            1.49406
+          ]
+        },
+        "candidate_assembly_ms": {
+          "repetitions": 5,
+          "median_ms": 0.181873,
+          "p95_ms": 0.191908,
+          "samples_ms": [
+            0.191908,
+            0.173634,
+            0.181873,
+            0.164526,
+            0.189084
+          ]
+        },
+        "dag_load_and_topology_ms": {
+          "repetitions": 5,
+          "median_ms": 17.87457,
+          "p95_ms": 18.962534,
+          "samples_ms": [
+            17.557121,
+            17.87457,
+            18.962534,
+            16.905633,
+            18.518445
+          ]
+        },
+        "propagation_and_eager_ms": {
+          "repetitions": 5,
+          "median_ms": 0.085226,
+          "p95_ms": 0.088984,
+          "samples_ms": [
+            0.084577,
+            0.085226,
+            0.085727,
+            0.085206,
+            0.088984
+          ]
+        }
+      },
+      "stats": {
+        "valid_count": 9,
+        "invalid_count": 8,
+        "pending_count": 240,
+        "llm_state_counts": {
+          "VALID": 8,
+          "INVALID": 8,
+          "PENDING": 240
+        },
+        "sql_state_counts": {
+          "VALID": 1,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "visited_pair_count": 329,
+        "ready_invalid_count": 1,
+        "dag_dependency_count": 392,
+        "execution_node_count": 257,
+        "blocked_invalid_count": 7,
+        "dag_unique_pair_count": 356,
+        "validation_call_count": 1,
+        "eager_visited_pair_count": 329,
+        "visited_dependency_count": 364,
+        "direct_invalid_seed_count": 8,
+        "direct_pending_seed_count": 0,
+        "pending_gate_reason_count": 0,
+        "blocked_physical_path_count": 8,
+        "logical_invalid_reason_count": 0,
+        "eager_immediate_invalid_count": 248,
+        "physical_invalid_reason_count": 8,
+        "pending_without_execution_predecessor_count": 0
+      },
+      "validation_stats": {
+        "true_count": 8,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 1,
+        "gate_state_counts": {
+          "BLOCKED": 8
+        },
+        "affected_svn_count": 8,
+        "direct_route_count": 8,
+        "ers_physical_count": 1,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 8,
+        "guarded_route_count": 8,
+        "observed_table_count": 1,
+        "pruned_changed_count": 0,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 1,
+        "not_evaluated_svn_count": 0,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 1,
+        "external_read_data_node_count": 3,
+        "original_read_data_node_count": 3,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 1
+      },
+      "memory_context_allocated_bytes_samples": [
+        5484720,
+        5484720,
+        5484720,
+        5484720,
+        5484720
+      ],
+      "report_bytes_samples": [
+        188159,
+        188157,
+        188158,
+        188159,
+        188156
+      ]
+    },
+    {
+      "llm_nodes": 128,
+      "shape": "fan",
+      "physical_roots": 1,
+      "svn_coverage": 1,
+      "change": "pruned",
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          978.596423
+        ],
+        "note": "single setup observation"
+      },
+      "setup_c1_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          19.026664
+        ],
+        "note": "single setup observation"
+      },
+      "setup_svn_g2": {
+        "repetitions": 1,
+        "samples_ms": [
+          10.746144
+        ],
+        "note": "single setup observation"
+      },
+      "external_update": {
+        "repetitions": 1,
+        "samples_ms": [
+          2.821777
+        ],
+        "note": "single setup observation"
+      },
+      "client": {
+        "repetitions": 5,
+        "median_ms": 17.301414,
+        "p95_ms": 17.671631,
+        "samples_ms": [
+          17.033083,
+          17.631097,
+          17.671631,
+          17.301414,
+          17.213641
+        ]
+      },
+      "stages": {
+        "validation_ms": {
+          "repetitions": 5,
+          "median_ms": 8.374014,
+          "p95_ms": 8.993495,
+          "samples_ms": [
+            8.099604,
+            8.160888,
+            8.993495,
+            8.966729,
+            8.374014
+          ]
+        },
+        "native_stages_ms": {
+          "repetitions": 5,
+          "median_ms": 15.532523,
+          "p95_ms": 15.677281,
+          "samples_ms": [
+            14.61948,
+            15.650011,
+            15.677281,
+            15.532523,
+            14.855832
+          ]
+        },
+        "seed_validation_ms": {
+          "repetitions": 5,
+          "median_ms": 1.189411,
+          "p95_ms": 1.223503,
+          "samples_ms": [
+            1.212191,
+            1.188627,
+            1.223503,
+            1.189411,
+            1.133624
+          ]
+        },
+        "candidate_assembly_ms": {
+          "repetitions": 5,
+          "median_ms": 0.058611,
+          "p95_ms": 0.066815,
+          "samples_ms": [
+            0.057877,
+            0.066815,
+            0.051262,
+            0.061862,
+            0.058611
+          ]
+        },
+        "dag_load_and_topology_ms": {
+          "repetitions": 5,
+          "median_ms": 5.313414,
+          "p95_ms": 6.232472,
+          "samples_ms": [
+            5.248648,
+            6.232472,
+            5.407976,
+            5.313414,
+            5.288566
+          ]
+        },
+        "propagation_and_eager_ms": {
+          "repetitions": 5,
+          "median_ms": 0.000841,
+          "p95_ms": 0.000923,
+          "samples_ms": [
+            0.000923,
+            0.000842,
+            0.000794,
+            0.000841,
+            0.000802
+          ]
+        }
+      },
+      "stats": {
+        "valid_count": 129,
+        "invalid_count": 0,
+        "pending_count": 0,
+        "llm_state_counts": {
+          "VALID": 128,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "sql_state_counts": {
+          "VALID": 1,
+          "INVALID": 0,
+          "PENDING": 0
+        },
+        "visited_pair_count": 0,
+        "ready_invalid_count": 0,
+        "dag_dependency_count": 146,
+        "execution_node_count": 129,
+        "blocked_invalid_count": 0,
+        "dag_unique_pair_count": 128,
+        "validation_call_count": 1,
+        "eager_visited_pair_count": 0,
+        "visited_dependency_count": 0,
+        "direct_invalid_seed_count": 0,
+        "direct_pending_seed_count": 0,
+        "pending_gate_reason_count": 0,
+        "blocked_physical_path_count": 0,
+        "logical_invalid_reason_count": 0,
+        "eager_immediate_invalid_count": 0,
+        "physical_invalid_reason_count": 0,
+        "pending_without_execution_predecessor_count": 0
+      },
+      "validation_stats": {
+        "true_count": 0,
+        "false_count": 0,
+        "changed_count": 1,
+        "unknown_count": 0,
+        "current_row_count": 1,
+        "gate_state_counts": {},
+        "affected_svn_count": 0,
+        "direct_route_count": 0,
+        "ers_physical_count": 1,
+        "unverifiable_count": 0,
+        "evaluated_svn_count": 0,
+        "guarded_route_count": 0,
+        "observed_table_count": 1,
+        "pruned_changed_count": 1,
+        "version_change_count": 1,
+        "write_obligation_count": 0,
+        "effective_changed_count": 0,
+        "not_evaluated_svn_count": 1,
+        "effective_own_read_count": 0,
+        "own_read_data_node_count": 0,
+        "unresolved_logical_count": 0,
+        "effective_unverifiable_count": 0,
+        "historical_row_version_count": 1,
+        "external_read_data_node_count": 3,
+        "original_read_data_node_count": 3,
+        "logical_membership_change_count": 0,
+        "external_historical_row_version_count": 1
+      },
+      "memory_context_allocated_bytes_samples": [
+        2877576,
+        2877576,
+        2877576,
+        2877576,
+        2877576
+      ],
+      "report_bytes_samples": [
+        49276,
+        49276,
+        49275,
+        49277,
+        49277
+      ]
+    }
+  ],
+  "notes": [
+    "All G0 nodes/edges are produced through real controlled SQL/LLM invocation; model outputs are fixed stubs.",
+    "One real external commit per independent graph, then a fresh explicit RR transaction for every sample; no cached state.",
+    "The same native validation evidence and DAG feed conditional Pending propagation and eager Invalid closure within one call.",
+    "Eager closure is an unconditional graph policy, not OCC/2PL or actual repair count. Pending is not permission to reuse.",
+    "Client timing includes validation, metadata/SPI, serialization/transport and JSON decoding; excludes BEGIN/ROLLBACK and setup.",
+    "Native regions separate task07 validation, DAG/hash/topology, seed routing checks, propagation+eager and candidate assembly.",
+    "Native stages stop before final outer report formatting; not pure algorithm instructions or complete server timing.",
+    "Memory is sampled allocated SPI context memory including task07 temporaries, not peak/RSS; report size is compact client JSON bytes.",
+    "One warmup plus five observations, nearest-rank small-sample p95. No business replay or commit/throughput/model-quality claim."
+  ]
+}

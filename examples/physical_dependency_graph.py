@@ -9,7 +9,7 @@ from psycopg import sql
 from branchlab.physical_graph import PhysicalGraph
 
 
-def run(db, *, on_sealed=None):
+def run(db, *, on_sealed=None, server_predicates=None):
     schema = "g0_demo_" + uuid4().hex
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
     servers, logistics, orders = (f"{schema}.{name}" for name in ("servers", "logistics", "orders"))
@@ -24,7 +24,7 @@ def run(db, *, on_sealed=None):
     q1 = graph.read("Q1", servers, predicates=[
         {"column": "price", "op": "le", "value": 10000},
         {"column": "memory", "op": "ge", "value": 64},
-    ])
+    ] if server_predicates is None else server_predicates)
     l1 = graph.invoke_llm("L1", lambda ctx: {"server": ctx["inputs"][0]["value"][0]["id"]},
                           "选择符合价格和内存要求的服务器", inputs=[q1])
     q2 = graph.read("Q2", logistics, controls=[l1])
