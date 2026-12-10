@@ -29,12 +29,20 @@ class LogicalTransaction:
 
 def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, reuse=None,
                                 plan_origin="model", after_finish=None, after_ready=None, after_activate=None,
-                                refresh=False):
+                                refresh=False, observation_mode="full"):
     """Own short transactions on an idle autocommit connection.
 
     Plan callbacks receive server-produced contexts and return a plan or raw JSON.
     Hooks are called after the corresponding database commit.
     """
+    if observation_mode not in ("full", "incremental"):
+        raise ValueError("observation_mode must be 'full' or 'incremental'")
+    if refresh:
+        round_operation = "begin_transaction_refresh"
+    elif observation_mode == "incremental":
+        round_operation = "begin_transaction_round_incremental"
+    else:
+        round_operation = "begin_transaction_round"
     db = transaction.db
     if not db.autocommit or db.info.transaction_status.name != "IDLE":
         raise ValueError("the managed loop requires an idle autocommit connection")
@@ -68,7 +76,9 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
         try:
             with db.transaction():
                 db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-                observation = call("begin_transaction_refresh" if refresh else "begin_transaction_round")
+                observation = call(round_operation)
+                entry["observation_mode"] = observation["report"]["validation_report"].get(
+                    "observation_mode", "full_diagnostic")
                 entry["observation"] = observation
                 if observation["status"] == "REPAIR_STARTED":
                     candidate = {"attempt_id": observation["attempt_id"]}

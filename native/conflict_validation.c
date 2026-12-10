@@ -7,6 +7,7 @@
 #include "catalog/pg_type_d.h"
 #include "executor/spi.h"
 #include "lib/stringinfo.h"
+#include "miscadmin.h"
 #include "portability/instr_time.h"
 #include "utils/builtins.h"
 #include "utils/jsonb.h"
@@ -21,12 +22,26 @@
 #define MAX_ROWS 10000
 #define MAX_READS 100000
 #define MAX_BYTES (64*1024*1024)
+#define FETCH_BATCH 256
+#define ROW_TOKEN "pg_relation_filenode(t.tableoid)::text || ':' || t.xmin::text || ':' || t.ctid::text"
 
 typedef struct Source
 {
     char *name,*pk;
     Oid oid;
 } Source;
+
+typedef struct IncrementalObservation
+{
+    char *frame;
+    char *inventory;
+    char *matches;
+    char *static_counts;
+    const char *fallback;
+    int requested, found, cells, physical_queries, logical_queries, matching_rows;
+    int projected_bytes, key_scans;
+    double plan_ms, key_scan_ms, fetch_ms, range_ms;
+} IncrementalObservation;
 
 typedef struct Observation
 {
@@ -130,18 +145,18 @@ elapsed(instr_time *start)
     return ms;
 }
 
-static char *
-collect_frame(Jsonb *p,int *table_count,int *row_count)
+static Source *
+lock_sources(Jsonb *p, bool staged, bool incremental, int *table_count)
 {
     Source *sources;
     uint64 i,n;
-    StringInfoData out;
-    query("SELECT r.relid::bigint FROM branchlab_g0.relations r WHERE r.graph=$1->>'graph' AND ("
+    query(psprintf("SELECT r.relid::bigint FROM branchlab_g0.relations r WHERE r.graph=$1->>'graph' AND ("
         "EXISTS(SELECT 1 FROM branchlab_g0.nodes q CROSS JOIN LATERAL jsonb_array_elements(q.body->'logical_dependencies') d "
         "WHERE q.graph=r.graph AND q.kind='SQL' AND (d->>'table_id')::oid=r.relid) OR EXISTS("
         "SELECT 1 FROM branchlab_g0.nodes d JOIN branchlab_g0.edges e ON e.graph=d.graph AND e.src=d.id AND e.type='READ' "
-        "WHERE d.graph=r.graph AND d.kind='Data' AND (d.body->>'table_id')::oid=r.relid)) ORDER BY r.relid",p);
-    n=SPI_processed; *table_count=(int)n; *row_count=0;
+        "WHERE d.graph=r.graph AND d.kind='Data' AND (d.body->>'table_id')::oid=r.relid) %s) ORDER BY r.relid",
+        incremental ? "OR EXISTS(SELECT 1 FROM branchlab_g0.private_write_set w WHERE w.graph=r.graph AND w.relid=r.relid)" : ""),p);
+    n=SPI_processed; *table_count=(int)n;
     sources=palloc0(sizeof(Source)*Max(n,1));
     for (i=0;i<n;i++) sources[i].oid=(Oid)pg_strtoint64(cell(i,1));
     /* Lock every relevant table first, in OID order, then read any business row. */
@@ -152,8 +167,28 @@ collect_frame(Jsonb *p,int *table_count,int *row_count)
         Jsonb *q=payload(p,psprintf("\"relation\":%s",json(&(JsonbValue){.type=jbvString,.val.string={.val=name,.len=(int)strlen(name)}})));
         sources[i].name=bl_g0_validate_current_relation(q,&sources[i].pk,&oid);
         if ((Oid)pg_strtoint64(oid)!=sources[i].oid) elog(ERROR,"registered relation was replaced");
-        if (bl_pws_is_staged(p) && bl_pws_has_table(p,sources[i].oid)) bl_pws_validate_target(p,oid);
+        if (staged && bl_pws_has_table(p,sources[i].oid)) bl_pws_validate_target(p,oid);
     }
+    return sources;
+}
+
+static void
+check_keys(Jsonb *p, const char *frame)
+{
+    require_true("WITH f AS (SELECT x FROM jsonb_array_elements($1->'frame') x) SELECT "
+        "(SELECT count(*) FROM f)=(SELECT count(*) FROM (SELECT DISTINCT x->'table_id',x->'row_id' FROM f) s) AND NOT EXISTS("
+        "SELECT 1 FROM f JOIN branchlab_g0.relations r ON r.graph=$1->>'graph' AND r.relid=(x->>'table_id')::oid "
+        "CROSS JOIN LATERAL jsonb_each(x->'row_id') k CROSS JOIN LATERAL jsonb_array_elements(r.signature) a "
+        "WHERE a->>1=k.key AND (k.value='null'::jsonb OR (a->>2)::int IN (20,21,23,1700) AND jsonb_typeof(k.value)<>'number'))",
+        payload(p,psprintf("\"frame\":%s",frame)),"ambiguous or unsupported current primary key");
+}
+
+static char *
+collect_frame(Jsonb *p, Source *sources, int n, int *row_count)
+{
+    int i;
+    StringInfoData out;
+    *row_count=0;
     initStringInfo(&out); appendStringInfoChar(&out,'[');
     for (i=0;i<n;i++)
     {
@@ -173,17 +208,359 @@ collect_frame(Jsonb *p,int *table_count,int *row_count)
         }
     }
     appendStringInfoChar(&out,']');
-    require_true("WITH f AS (SELECT x FROM jsonb_array_elements($1->'frame') x) SELECT "
-        "(SELECT count(*) FROM f)=(SELECT count(*) FROM (SELECT DISTINCT x->'table_id',x->'row_id' FROM f) s) AND NOT EXISTS("
-        "SELECT 1 FROM f JOIN branchlab_g0.relations r ON r.graph=$1->>'graph' AND r.relid=(x->>'table_id')::oid "
-        "CROSS JOIN LATERAL jsonb_each(x->'row_id') k CROSS JOIN LATERAL jsonb_array_elements(r.signature) a "
-        "WHERE a->>1=k.key AND (k.value='null'::jsonb OR (a->>2)::int IN (20,21,23,1700) AND jsonb_typeof(k.value)<>'number'))",
-        payload(p,psprintf("\"frame\":%s",out.data)),"ambiguous or unsupported current primary key");
+    check_keys(p,out.data);
     return out.data;
 }
 
+/* Audit the sparse selector against frozen routes and against the actual READ
+ * identities. Count the raw set independently of the projected values. */
 static char *
-physical_observations(Jsonb *p,bool staged)
+incremental_counts(Jsonb *p)
+{
+    return one(
+        "WITH c AS (SELECT * FROM branchlab_g0.core_graphs WHERE graph=$1->>'graph'),"
+        "effective AS MATERIALIZED (SELECT unnest(c.physical_data_nodes) id FROM c),"
+        "r AS MATERIALIZED (SELECT n.id,n.body->'table_id' rel,n.body->'row_id' pk,"
+        "n.body->'version_ref' version,n.body->>'column_id' col,n.body->>'producer' IS NOT NULL own,"
+        "e.id IS NOT NULL effective,a.v IS NOT NULL valid "
+        "FROM c JOIN branchlab_g0.nodes n ON n.graph=c.graph AND n.kind='Data' "
+        "LEFT JOIN effective e ON e.id=n.id "
+        "LEFT JOIN branchlab_g0.relations t ON t.graph=c.graph AND t.relid=(n.body->>'table_id')::oid "
+        "LEFT JOIN LATERAL (SELECT v FROM jsonb_array_elements(t.signature) v WHERE v->>1=n.body->>'column_id') a ON true "
+        "WHERE EXISTS(SELECT 1 FROM branchlab_g0.edges e WHERE e.graph=c.graph AND e.src=n.id AND e.type='READ') "
+        "LIMIT 100001),"
+        "expected AS (SELECT e.src id FROM c JOIN branchlab_g0.edges e ON e.graph=c.graph AND e.type='READ' "
+        "WHERE NOT(e.dst=ANY(c.internal_sql_ids)) UNION "
+        "SELECT s.data_node_id FROM c JOIN branchlab_g0.edge_effective_sets e ON e.graph=c.graph "
+        "JOIN branchlab_g0.set_positions s ON s.graph=e.graph AND s.universe_id=e.universe_id "
+        "WHERE get_bit(e.mask,s.position)=1),"
+        "counts AS (SELECT count(*) n,count(*) FILTER(WHERE own) own,count(*) FILTER(WHERE NOT own) ext,"
+        "count(*) FILTER(WHERE effective AND NOT own) retained,"
+        "count(DISTINCT (rel,pk,version)) versions,count(DISTINCT (rel,pk,version)) FILTER(WHERE NOT own) ext_versions,"
+        "count(*) FILTER(WHERE effective AND valid) verified FROM r) "
+        "SELECT jsonb_build_object('original_read_data_node_count',n,'external_read_data_node_count',ext,"
+        "'own_read_data_node_count',own,'effective_external_read_count',retained,"
+        "'historical_row_version_count',versions,'external_historical_row_version_count',ext_versions) "
+        "FROM counts,c WHERE n<=100000 AND verified=cardinality(c.physical_data_nodes) "
+        "AND c.physical_data_nodes=ARRAY(SELECT id FROM expected ORDER BY id) "
+        "AND NOT EXISTS(SELECT 1 FROM branchlab_g0.semantic_nodes s "
+        "CROSS JOIN LATERAL jsonb_array_elements(s.definition->'bindings') b "
+        "LEFT JOIN r ON r.id=(b->>'data_node_id')::bigint "
+        "WHERE s.graph=c.graph AND (r.effective IS DISTINCT FROM true OR r.own "
+        "OR r.rel IS DISTINCT FROM b->'table_id' OR r.pk IS DISTINCT FROM b->'row_id' "
+        "OR r.col IS DISTINCT FROM b->>'column_id' OR r.version IS DISTINCT FROM b->'historical_version_ref')) "
+        "AND NOT EXISTS(SELECT 1 FROM branchlab_g0.semantic_route_coverage v WHERE v.graph=c.graph "
+        "AND NOT(v.data_node_id=ANY(c.physical_data_nodes)))",p);
+}
+
+/* Identifier lists come from locked catalog columns. Values are bound as JSONB. */
+static char *
+projection(Jsonb *columns)
+{
+    StringInfoData out;
+    int i;
+
+    if (!JB_ROOT_COUNT(columns))
+        return "'{}'::jsonb";
+    initStringInfo(&out);
+    appendStringInfoString(&out,"(SELECT jsonb_object_agg(c.name,c.value) FROM (VALUES ");
+    for (i=0;i<JB_ROOT_COUNT(columns);i++)
+    {
+        char *col=string(getIthJsonbValueFromContainer(&columns->root,i));
+        appendStringInfo(&out,"%s(%s::text,to_jsonb(t.%s))",i ? "," : "",
+                         quote_literal_cstr(col),quote_identifier(col));
+    }
+    appendStringInfoString(&out,") c(name,value))");
+    return out.data;
+}
+
+static const char *
+pk_type(int64 oid)
+{
+    switch (oid)
+    {
+        case INT2OID: return "pg_catalog.int2";
+        case INT4OID: return "pg_catalog.int4";
+        case INT8OID: return "pg_catalog.int8";
+        case NUMERICOID: return "pg_catalog.numeric";
+        case BOOLOID: return "pg_catalog.bool";
+        case TEXTOID: return "pg_catalog.text";
+        case VARCHAROID: return "pg_catalog.varchar";
+        default: elog(ERROR,"unsupported incremental primary-key type");
+    }
+    return NULL;
+}
+
+static Jsonb *
+typed_source(Jsonb *p, const Source *source)
+{
+    bl_g0_run_current_catalog(psprintf(
+        "SELECT jsonb_agg(jsonb_build_array(a.attname,a.atttypid::bigint) ORDER BY k.ord) "
+        "FROM pg_index i JOIN pg_class x ON x.oid=i.indexrelid JOIN pg_am m ON m.oid=x.relam "
+        "CROSS JOIN LATERAL unnest(i.indkey,i.indclass,i.indcollation) WITH ORDINALITY k(num,opc,coll,ord) "
+        "JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.num "
+        "JOIN pg_opclass o ON o.oid=k.opc "
+        "WHERE i.indrelid=%u AND i.indisprimary AND i.indisvalid AND i.indisready AND i.indimmediate "
+        "AND m.amname='btree' AND k.ord<=i.indnkeyatts "
+        "HAVING bool_and(o.opcdefault AND k.coll=a.attcollation) "
+        "AND count(*)=cardinality(%s::text[])",source->oid,quote_literal_cstr(source->pk)),p);
+    return SPI_processed==1 ? parse(cell(0,1)) : NULL;
+}
+
+static void
+append_observed_row(StringInfo out, Oid oid, const char *key,
+                    const char *value, const char *version)
+{
+    appendStringInfo(out,"%s{\"table_id\":%u,\"row_id\":%s",
+                     out->len>1 ? "," : "",oid,key);
+    if (version)
+        appendStringInfo(out,",\"value\":%s,\"version_ref\":%s",value,version);
+    appendStringInfoChar(out,'}');
+    bounded(out->len);
+}
+
+static void
+fetch_effective(Jsonb *p, const Source *source, Jsonb *types, const char *key_sql,
+                StringInfo frame, IncrementalObservation *obs)
+{
+    Jsonb *plan,*keys,*columns;
+    StringInfoData definitions, equality, converted;
+    char *projected;
+    int i, start, nkeys, ncols;
+
+    plan=parse(one(psprintf(
+        "WITH reads AS MATERIALIZED (SELECT n.body->'row_id' key,n.body->>'column_id' col "
+        "FROM branchlab_g0.core_graphs c CROSS JOIN LATERAL unnest(c.physical_data_nodes) e(id) "
+        "JOIN branchlab_g0.nodes n ON n.graph=c.graph AND n.id=e.id "
+        "WHERE c.graph=$1->>'graph' AND (n.body->>'table_id')::oid=%u AND n.body->>'producer' IS NULL),"
+        "wanted AS (SELECT key,true body FROM reads UNION ALL "
+        "SELECT row_id,false FROM branchlab_g0.private_write_set WHERE graph=$1->>'graph' AND relid=%u),"
+        "unique_keys AS (SELECT key,bool_or(body) body FROM wanted GROUP BY key) "
+        "SELECT jsonb_build_object('keys',(SELECT coalesce(jsonb_agg(jsonb_build_object('key',key,'body',body) ORDER BY key),'[]') FROM unique_keys),"
+        "'columns',(SELECT coalesce(jsonb_agg(DISTINCT col ORDER BY col),'[]') FROM reads))",
+        source->oid,source->oid),p));
+    bounded(VARSIZE_ANY(plan));
+    keys=JsonbValueToJsonb(get(plan,"keys"));
+    columns=JsonbValueToJsonb(get(plan,"columns"));
+    nkeys=JB_ROOT_COUNT(keys);
+    ncols=JB_ROOT_COUNT(columns);
+    obs->requested+=nkeys;
+    if (!nkeys)
+        return;
+    projected=projection(columns);
+    initStringInfo(&definitions);
+    initStringInfo(&equality);
+    initStringInfo(&converted);
+    for (i=0;i<JB_ROOT_COUNT(types);i++)
+    {
+        Jsonb *entry=JsonbValueToJsonb(getIthJsonbValueFromContainer(&types->root,i));
+        char *col=string(getIthJsonbValueFromContainer(&entry->root,0));
+        const char *ident=quote_identifier(col);
+        appendStringInfo(&definitions,"%s%s %s",i ? "," : "",ident,
+            pk_type(integer(getIthJsonbValueFromContainer(&entry->root,1))));
+        appendStringInfo(&equality,"%st.%s=k.%s",i ? " AND " : "",ident,ident);
+        appendStringInfo(&converted,"%s(%s::text,to_jsonb(k.%s))",i ? "," : "",quote_literal_cstr(col),ident);
+    }
+    for (start=0;start<nkeys;start+=FETCH_BATCH)
+    {
+        StringInfoData batch;
+        uint64 row;
+        int end=Min(nkeys,start+FETCH_BATCH);
+
+        CHECK_FOR_INTERRUPTS();
+        initStringInfo(&batch);
+        appendStringInfoChar(&batch,'[');
+        for (i=start;i<end;i++)
+        {
+            appendStringInfo(&batch,"%s%s",i>start ? "," : "",json(getIthJsonbValueFromContainer(&keys->root,i)));
+            bounded(batch.len);
+        }
+        appendStringInfoChar(&batch,']');
+        bl_g0_run_source(psprintf(
+            "SELECT (req->'key')=(SELECT jsonb_object_agg(c.name,c.value) FROM (VALUES %s) c(name,value)),"
+            "t.tableoid IS NOT NULL, CASE WHEN t.tableoid IS NOT NULL THEN (req->'key')=%s ELSE true END,"
+            "CASE WHEN t.tableoid IS NOT NULL THEN %s::text ELSE 'null' END,"
+            "CASE WHEN t.tableoid IS NOT NULL AND (req->>'body')::bool THEN %s ELSE '{}'::jsonb END,"
+            "coalesce(to_jsonb(" ROW_TOKEN ")::text,'null'), (req->>'body')::bool "
+            "FROM jsonb_array_elements($1->'batch') WITH ORDINALITY j(req,ord) "
+            "CROSS JOIN LATERAL jsonb_to_record(req->'key') AS k(%s) "
+            "LEFT JOIN ONLY %s t ON %s ORDER BY ord",
+            converted.data,key_sql,key_sql,projected,definitions.data,source->name,equality.data),
+            payload(p,psprintf("\"batch\":%s",batch.data)),true);
+        obs->physical_queries++;
+        if (SPI_processed!=end-start)
+            elog(ERROR,"ambiguous incremental primary-key lookup");
+        for (row=0;row<SPI_processed;row++)
+        {
+            char *value,*key;
+            bool body;
+
+            if (strcmp(cell(row,1),"t") || strcmp(cell(row,3),"t"))
+                elog(ERROR,"incremental key does not round trip through its PostgreSQL type");
+            if (strcmp(cell(row,2),"t"))
+                continue;
+            key=cell(row,4);
+            value=cell(row,5);
+            body=!strcmp(cell(row,7),"t");
+            obs->found++;
+            obs->cells+=JB_ROOT_COUNT(types)+(body ? ncols : 0);
+            obs->projected_bytes+=strlen(key)+strlen(value);
+            append_observed_row(frame,source->oid,key,value,cell(row,6));
+        }
+        SPI_freetuptable(SPI_tuptable);
+    }
+}
+
+static void
+collect_ranges(Jsonb *p, const Source *source, const char *key_sql,
+               StringInfo matches, IncrementalObservation *obs)
+{
+    Jsonb *ranges=parse(one(psprintf(
+        "WITH r AS (SELECT signature FROM branchlab_g0.relations WHERE graph=$1->>'graph' AND relid=%u),"
+        "d AS (SELECT DISTINCT coalesce(dep->'filter','{}') AS filter,coalesce(dep->'predicates','[]') AS predicates "
+        "FROM branchlab_g0.nodes q CROSS JOIN LATERAL jsonb_array_elements(q.body->'logical_dependencies') dep "
+        "WHERE q.graph=$1->>'graph' AND q.kind='SQL' AND dep->>'kind'='visible_relation_range' "
+        "AND (dep->>'table_id')::oid=%u AND jsonb_array_length(q.body->'write_set_ref')=0) "
+        "SELECT coalesce(jsonb_agg(jsonb_build_object('filter',filter,'predicates',predicates,'columns',cols) "
+        "ORDER BY filter,predicates),'[]') FROM d,r CROSS JOIN LATERAL (SELECT "
+        "coalesce(jsonb_agg(a->1 ORDER BY a->>1),'[]') cols,bool_and((a->>2)::int IN (20,21,23,1700,16,25,1043)) supported "
+        "FROM jsonb_array_elements(r.signature) a WHERE filter ? (a->>1) OR EXISTS("
+        "SELECT 1 FROM jsonb_array_elements(predicates) v WHERE v->>'column'=a->>1)) c "
+        "WHERE (filter<>'{}' OR predicates<>'[]') AND coalesce(supported,true)",source->oid,source->oid),p));
+    int i;
+    bounded(VARSIZE_ANY(ranges));
+    for (i=0;i<JB_ROOT_COUNT(ranges);i++)
+    {
+        Jsonb *range=object(getIthJsonbValueFromContainer(&ranges->root,i));
+        char *match=bl_g0_match_expression(projection(JsonbValueToJsonb(get(range,"columns"))),
+                                           "$1->'filter'","$1->'predicates'");
+        StringInfoData keys;
+        uint64 row;
+
+        CHECK_FOR_INTERRUPTS();
+        initStringInfo(&keys);
+        appendStringInfoChar(&keys,'[');
+        bl_g0_run_source(psprintf("SELECT %s FROM ONLY %s t WHERE %s ORDER BY 1 LIMIT %d",
+                                  key_sql,source->name,match,MAX_ROWS+1),range,true);
+        if (SPI_processed>MAX_ROWS)
+            elog(ERROR,"logical range exceeds 10000 visible rows");
+        obs->logical_queries++;
+        obs->matching_rows+=SPI_processed;
+        for (row=0;row<SPI_processed;row++)
+        {
+            appendStringInfo(&keys,"%s%s",row ? "," : "",cell(row,1));
+            bounded(keys.len);
+        }
+        SPI_freetuptable(SPI_tuptable);
+        appendStringInfoChar(&keys,']');
+        appendStringInfo(matches,"%s{\"table_id\":%u,\"filter\":%s,\"predicates\":%s,\"keys\":%s}",
+                         matches->len>1 ? "," : "",source->oid,json(get(range,"filter")),
+                         json(get(range,"predicates")),keys.data);
+        bounded(matches->len);
+    }
+}
+
+static void
+observe_incremental(Jsonb *p, Source *sources, int n, int *rows, IncrementalObservation *obs)
+{
+    StringInfoData inventory,frame,matches;
+    Jsonb **types=palloc0(sizeof(Jsonb *)*Max(n,1));
+    char **keys=palloc0(sizeof(char *)*Max(n,1));
+    instr_time phase;
+    int i;
+
+    INSTR_TIME_SET_CURRENT(phase);
+    obs->static_counts=incremental_counts(p);
+    {
+        Jsonb *counts=parse(obs->static_counts);
+        int64 external=integer(get(counts,"external_read_data_node_count"));
+        int64 effective=integer(get(counts,"effective_external_read_count"));
+
+        /* Dense large frames were slower in the paired WSL benchmark. Keep
+         * smaller dense graphs on the bounded fetch path (including tests). */
+        if (external>=1024 && effective==external)
+        {
+            obs->fallback="dense_effective_external_reads";
+            return;
+        }
+    }
+    for (i=0;i<n;i++)
+    {
+        StringInfoData columns;
+        int k;
+
+        types[i]=typed_source(p,&sources[i]);
+        if (!types[i])
+        {
+            obs->fallback="primary_key_index_shape";
+            return;
+        }
+        initStringInfo(&columns);
+        appendStringInfoChar(&columns,'[');
+        for (k=0;k<JB_ROOT_COUNT(types[i]);k++)
+        {
+            Jsonb *entry=JsonbValueToJsonb(getIthJsonbValueFromContainer(&types[i]->root,k));
+            appendStringInfo(&columns,"%s%s",k ? "," : "",json(getIthJsonbValueFromContainer(&entry->root,0)));
+        }
+        appendStringInfoChar(&columns,']');
+        keys[i]=projection(parse(columns.data));
+    }
+    obs->plan_ms=elapsed(&phase);
+    initStringInfo(&inventory);
+    initStringInfo(&frame);
+    initStringInfo(&matches);
+    appendStringInfoChar(&inventory,'[');
+    appendStringInfoChar(&frame,'[');
+    appendStringInfoChar(&matches,'[');
+    *rows=0;
+    for (i=0;i<n;i++)
+    {
+        uint64 row;
+
+        CHECK_FOR_INTERRUPTS();
+        bl_g0_run_source(psprintf("SELECT %s FROM ONLY %s t ORDER BY 1 LIMIT %d",
+                                  keys[i],sources[i].name,MAX_ROWS+1),p,true);
+        if (SPI_processed>MAX_ROWS)
+            elog(ERROR,"validation supports at most 10000 visible rows per table; no truncation");
+        *rows+=SPI_processed;
+        obs->key_scans++;
+        for (row=0;row<SPI_processed;row++)
+            append_observed_row(&inventory,sources[i].oid,cell(row,1),NULL,NULL);
+        SPI_freetuptable(SPI_tuptable);
+    }
+    appendStringInfoChar(&inventory,']');
+    check_keys(p,inventory.data);
+    obs->key_scan_ms=elapsed(&phase);
+    for (i=0;i<n;i++)
+        fetch_effective(p,&sources[i],types[i],keys[i],&frame,obs);
+    appendStringInfoChar(&frame,']');
+    require_true(
+        "WITH expected AS (SELECT (n.body->>'table_id')::oid rel,n.body->'row_id' key,n.body->>'column_id' col "
+        "FROM branchlab_g0.core_graphs c CROSS JOIN LATERAL unnest(c.physical_data_nodes) e(id) "
+        "JOIN branchlab_g0.nodes n ON n.graph=c.graph AND n.id=e.id "
+        "WHERE c.graph=$1->>'graph' AND n.body->>'producer' IS NULL UNION ALL "
+        "SELECT relid,row_id,NULL FROM branchlab_g0.private_write_set WHERE graph=$1->>'graph'), "
+        "actual AS MATERIALIZED (SELECT * FROM jsonb_to_recordset($1->'frame') f(table_id oid,row_id jsonb,value jsonb,version_ref text)),"
+        "present AS (SELECT e.* FROM expected e JOIN jsonb_to_recordset($1->'keys') k(table_id oid,row_id jsonb) "
+        "ON k.table_id=e.rel AND k.row_id=e.key) "
+        "SELECT NOT EXISTS(SELECT 1 FROM present e LEFT JOIN actual a ON a.table_id=e.rel AND a.row_id=e.key "
+        "WHERE a.version_ref IS NULL OR (e.col IS NOT NULL AND NOT(a.value ? e.col))) "
+        "AND NOT EXISTS((SELECT table_id,row_id FROM actual) EXCEPT (SELECT rel,key FROM present))",
+        payload(p,psprintf("\"frame\":%s,\"keys\":%s",frame.data,inventory.data)),
+        "incremental physical observation coverage mismatch");
+    obs->fetch_ms=elapsed(&phase);
+    for (i=0;i<n;i++)
+        collect_ranges(p,&sources[i],keys[i],&matches,obs);
+    appendStringInfoChar(&matches,']');
+    obs->range_ms=elapsed(&phase);
+    bounded((Size)inventory.len+frame.len+matches.len);
+    obs->inventory=inventory.data;
+    obs->frame=frame.data;
+    obs->matches=matches.data;
+}
+
+static char *
+physical_observations(Jsonb *p,bool staged,bool incremental)
 {
     return one(psprintf(
         "WITH f AS MATERIALIZED (SELECT * FROM jsonb_to_recordset($1->'frame') AS "
@@ -196,7 +573,7 @@ physical_observations(Jsonb *p,bool staged)
         "CROSS JOIN LATERAL jsonb_array_elements(r.signature) a "
         "WHERE n.graph=$1->>'graph' AND n.kind='Data' AND a->>1=n.body->>'column_id' "
         "AND EXISTS(SELECT 1 FROM branchlab_g0.edges e WHERE e.graph=n.graph AND e.src=n.id AND e.type='READ') "
-        "ORDER BY n.id LIMIT 100001), "
+        "%s ORDER BY n.id LIMIT 100001), "
         "joined AS (SELECT h.*,%s current_version,%s current_value,"
         "%s missing FROM h LEFT JOIN f ON f.table_id=(b->>'table_id')::oid AND f.row_id=b->'row_id' %s), "
         "typed AS (SELECT *,NOT missing AND current_value IS NOT NULL AND b ? 'value_ref' "
@@ -219,6 +596,7 @@ physical_observations(Jsonb *p,bool staged)
         "'reason',CASE WHEN own THEN 'self_produced_read' WHEN missing THEN 'current_row_missing' "
         "WHEN anomaly THEN 'version_value_inconsistency' WHEN NOT comparable THEN 'unsupported_or_non_finite_value' ELSE 'comparable' END) %s "
         "ORDER BY id),'[]'::jsonb) FROM observed",
+        incremental ? "AND n.id=ANY(c.physical_data_nodes)" : "",
         staged ? "CASE WHEN h.own THEN w.intent_version_ref ELSE f.version_ref END" : "f.version_ref",
         staged ? "CASE WHEN h.own THEN w.row_value->(b->>'column_id') ELSE f.value->(b->>'column_id') END" : "f.value->(b->>'column_id')",
         staged ? "CASE WHEN h.own THEN w.intent_id IS NULL ELSE f.table_id IS NULL END" : "f.table_id IS NULL",
@@ -248,6 +626,20 @@ filter_observations(Jsonb *p)
         "'changed_count',count(*) FILTER(WHERE changed),'unverifiable_count',count(*) FILTER(WHERE u),"
         "'effective_changed_count',count(*) FILTER(WHERE changed AND effective),'effective_unverifiable_count',count(*) FILTER(WHERE u AND effective),"
         "'pruned_changed_count',count(*) FILTER(WHERE changed AND NOT effective))) FROM o",p);
+}
+
+char *
+bl_observe_replay_unverifiable(Jsonb *p)
+{
+    int table_count, row_count;
+    Source *sources=lock_sources(p,true,true,&table_count);
+    char *frame=collect_frame(p,sources,table_count,&row_count);
+    char *all=physical_observations(payload(p,psprintf("\"frame\":%s",frame)),true,false);
+
+    bounded(strlen(all));
+    return one("SELECT coalesce(jsonb_agg(x ORDER BY (x->>'data_node_id')::bigint),'[]') "
+        "FROM jsonb_array_elements($1->'observations') x WHERE (x->>'unverifiable')::bool",
+        payload(p,psprintf("\"observations\":%s",all)));
 }
 
 static char *
@@ -363,14 +755,31 @@ evaluate_affected(Jsonb *p,Jsonb *nodes,Observation *rows,int count,char **resul
 }
 
 static char *
-logical_checks(Jsonb *p,bool staged)
+logical_checks(Jsonb *p,bool staged,bool incremental)
 {
     char *match=bl_g0_match_expression("f.value","d.dep->'filter'","d.dep->'predicates'");
     const char *collision=staged ?
         "EXISTS(SELECT 1 FROM branchlab_g0.private_write_set w JOIN f ON f.table_id=w.relid AND f.row_id=w.row_id "
         "WHERE w.graph=$1->>'graph' AND d.result->'visible_intent_refs' @> jsonb_build_array(w.intent_id::text))" : "false";
+    const char *current = incremental ?
+        "(SELECT coalesce(jsonb_agg(k ORDER BY k),'[]'::jsonb) FROM ("
+        "SELECT f.row_id k FROM f WHERE f.table_id=(d.dep->>'table_id')::oid "
+        "AND coalesce(d.dep->'filter','{}')='{}' AND coalesce(d.dep->'predicates','[]')='[]' UNION ALL "
+        "SELECT k FROM ranges m CROSS JOIN LATERAL jsonb_array_elements(m.keys) k "
+        "WHERE m.table_id=(d.dep->>'table_id')::oid AND m.filter=coalesce(d.dep->'filter','{}') "
+        "AND m.predicates=coalesce(d.dep->'predicates','[]') UNION ALL "
+        "SELECT w.row_id FROM branchlab_g0.private_write_set w WHERE w.graph=$1->>'graph' "
+        "AND w.relid=(d.dep->>'table_id')::oid AND d.result->'visible_intent_refs' @> jsonb_build_array(w.intent_id::text) AND %s) kset)" :
+        "(SELECT coalesce(jsonb_agg(f.row_id ORDER BY f.row_id),'[]'::jsonb) "
+        "FROM %s f WHERE f.table_id=(d.dep->>'table_id')::oid AND %s)";
+    char *current_keys = incremental ?
+        psprintf(current,bl_g0_match_expression("w.row_value","d.dep->'filter'","d.dep->'predicates'")) :
+        psprintf(current,staged ?
+            "(SELECT table_id,row_id,value FROM f UNION ALL SELECT w.relid,w.row_id,w.row_value FROM branchlab_g0.private_write_set w "
+            "WHERE w.graph=$1->>'graph' AND d.result->'visible_intent_refs' @> jsonb_build_array(w.intent_id::text))" : "f",match);
     return one(psprintf(
         "WITH f AS MATERIALIZED (SELECT * FROM jsonb_to_recordset($1->'frame') AS x(table_id oid,row_id jsonb,value jsonb,version_ref text)), "
+        "%s "
         "d AS MATERIALIZED (SELECT q.id sql_id,q.body result,dep,(ord-1)::int dependency_index,r.pk,r.signature,"
         "jsonb_array_length(q.body->'write_set_ref')>0 writing FROM branchlab_g0.nodes q "
         "CROSS JOIN LATERAL jsonb_array_elements(q.body->'logical_dependencies') WITH ORDINALITY j(dep,ord) "
@@ -386,8 +795,7 @@ logical_checks(Jsonb *p,bool staged)
         "sets AS (SELECT d.*,CASE WHEN preliminary='COMPARABLE' THEN (SELECT coalesce(jsonb_agg(k ORDER BY k),'[]'::jsonb) FROM "
         "(SELECT DISTINCT (SELECT jsonb_object_agg(col,r->col) FROM unnest(d.pk) col) k "
         "FROM jsonb_array_elements(d.result->'result_ref') r) s) ELSE '[]'::jsonb END historical_keys,"
-        "CASE WHEN preliminary='COMPARABLE' THEN (SELECT coalesce(jsonb_agg(f.row_id ORDER BY f.row_id),'[]'::jsonb) "
-        "FROM %s f WHERE f.table_id=(d.dep->>'table_id')::oid AND %s) ELSE '[]'::jsonb END current_keys FROM checked d), "
+        "CASE WHEN preliminary='COMPARABLE' THEN %s ELSE '[]'::jsonb END current_keys FROM checked d), "
         "diff AS (SELECT *,ARRAY(SELECT x FROM jsonb_array_elements(current_keys) x EXCEPT SELECT x FROM jsonb_array_elements(historical_keys) x ORDER BY 1) added,"
         "ARRAY(SELECT x FROM jsonb_array_elements(historical_keys) x EXCEPT SELECT x FROM jsonb_array_elements(current_keys) x ORDER BY 1) removed FROM sets) "
         "SELECT coalesce(jsonb_agg(jsonb_build_object('sql_id',sql_id,'logical_dependency_index',dependency_index,'dependency',dep,"
@@ -398,15 +806,14 @@ logical_checks(Jsonb *p,bool staged)
         "'added_keys',to_jsonb(added),'removed_keys',to_jsonb(removed),"
         "'historical_matching_key_count',jsonb_array_length(historical_keys),'current_matching_key_count',jsonb_array_length(current_keys)) %s "
         "ORDER BY sql_id,dependency_index),'[]'::jsonb) FROM diff",
-        collision,collision,
-        staged ? "(SELECT table_id,row_id,value FROM f UNION ALL SELECT w.relid,w.row_id,w.row_value FROM branchlab_g0.private_write_set w "
-            "WHERE w.graph=$1->>'graph' AND d.result->'visible_intent_refs' @> jsonb_build_array(w.intent_id::text))" : "f",
-        match,staged ? "'staged_intent_still_requires_final_constraint_validation'" : "'actual_G0_insert_is_not_a_private_write_set'",
+        incremental ? "ranges AS MATERIALIZED (SELECT * FROM jsonb_to_recordset($1->'ranges') m(table_id oid,filter jsonb,predicates jsonb,keys jsonb)), " : "",
+        collision,collision,current_keys,
+        staged ? "'staged_intent_still_requires_final_constraint_validation'" : "'actual_G0_insert_is_not_a_private_write_set'",
         staged ? "|| jsonb_build_object('visible_intent_refs',result->'visible_intent_refs','private_key_collision',private_collision)" : ""),p);
 }
 
 char *
-bl_validate_conflicts_frame(Jsonb *p, char **observed_frame)
+bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
 {
     JsonbIterator *it=JsonbIteratorInit(&p->root);
     JsonbValue v;
@@ -414,8 +821,11 @@ bl_validate_conflicts_frame(Jsonb *p, char **observed_frame)
     char *identity,*frame,*all,*filtered,*versions,*svns,*evaluations,*results,*gates,*logical,*logical_ids,*logical_routes,*report,*write_observations;
     Jsonb *q,*filters;
     Observation *observations;
-    int tables,rows,count,evaluated;
-    bool staged;
+    int tables,rows=0,count,evaluated;
+    bool staged,sparse;
+    Source *sources;
+    IncrementalObservation observation={0};
+    Jsonb *scope;
     instr_time phase,total;
     double frame_ms,compare_ms,filter_ms,reverse_ms,evaluate_ms,gate_ms,logical_ms,total_ms;
     while ((token=JsonbIteratorNext(&it,&v,true))!=WJB_DONE)
@@ -434,17 +844,29 @@ bl_validate_conflicts_frame(Jsonb *p, char **observed_frame)
         if (isnull || TransactionIdIsCurrentTransactionId(DatumGetTransactionId(xmin)))
             elog(ERROR,"committed G2 required before validation");
     }
+    if (incremental && observed_frame)
+        elog(ERROR,"incremental observation cannot supply a full certification frame");
     staged=bl_pws_is_staged(p);
     if (staged) bl_pws_validate_history(p);
     identity=one("SELECT jsonb_build_object('validation_id',gen_random_uuid(),'snapshot',pg_current_snapshot()::text,"
         "'snapshot_scope','repeatable_read_transaction','input_source','current_database_snapshot','authoritative_for_commit',false,"
         "'snapshot_note','caller must start a fresh RR transaction without business DML; an already fixed RR snapshot is permitted and is not latest/commit evidence')",p);
-    frame=collect_frame(p,&tables,&rows); frame_ms=elapsed(&phase);
+    sources=lock_sources(p,staged,incremental && staged,&tables);
+    if (incremental)
+    {
+        if (staged)
+            observe_incremental(p,sources,tables,&rows,&observation);
+        else
+            observation.fallback="legacy_execution";
+    }
+    sparse=incremental && !observation.fallback;
+    frame=sparse ? observation.frame : collect_frame(p,sources,tables,&rows);
+    frame_ms=elapsed(&phase);
     if (observed_frame)
         *observed_frame=frame;
     q=payload(p,psprintf("\"frame\":%s",frame));
     write_observations=staged ? bl_pws_write_observations(q) : "[]";
-    all=physical_observations(q,staged); bounded(strlen(all));
+    all=physical_observations(q,staged,sparse); bounded(strlen(all));
     observations=load_observations(parse(all),&count); compare_ms=elapsed(&phase);
     q=payload(p,psprintf("\"observations\":%s",all));
     filtered=filter_observations(q); filters=parse(filtered); versions=version_changes(q); filter_ms=elapsed(&phase);
@@ -453,7 +875,9 @@ bl_validate_conflicts_frame(Jsonb *p, char **observed_frame)
     evaluations=evaluate_affected(p,parse(svns),observations,count,&results,&evaluated); evaluate_ms=elapsed(&phase);
     gates=bl_semantic_graph_resolve_current(payload(p,psprintf("\"data_node_ids\":%s,\"validation_results\":%s",
         json(get(filters,"trigger_ids")),results))); gate_ms=elapsed(&phase);
-    logical=logical_checks(payload(p,psprintf("\"frame\":%s",frame)),staged);
+    logical=logical_checks(payload(p,sparse ?
+        psprintf("\"frame\":%s,\"ranges\":%s",observation.inventory,observation.matches) :
+        psprintf("\"frame\":%s",frame)),staged,sparse);
     logical_ids=one("SELECT coalesce(jsonb_agg(DISTINCT (x->>'sql_id')::bigint ORDER BY (x->>'sql_id')::bigint),'[]'::jsonb) "
         "FROM jsonb_array_elements($1->'logical') x WHERE x->>'status'<>'MEMBERSHIP_UNCHANGED'",payload(p,psprintf("\"logical\":%s",logical)));
     logical_routes=bl_core_call("get_logical_routes",payload(p,psprintf("\"sql_node_ids\":%s",logical_ids))); logical_ms=elapsed(&phase);
@@ -487,8 +911,67 @@ bl_validate_conflicts_frame(Jsonb *p, char **observed_frame)
         "'write_obligation_count',jsonb_array_length(c.write_set))) "
         "FROM branchlab_g0.core_graphs c JOIN branchlab_g0.semantic_graphs s ON s.graph=c.graph WHERE c.graph=$1->>'graph'",
         tables,rows,evaluated,evaluated,evaluated),q);
+    if (incremental)
+    {
+        Jsonb *static_counts=observation.static_counts ? parse(observation.static_counts) : NULL;
+        bool all_external_effective=static_counts &&
+            integer(get(static_counts,"external_read_data_node_count")) ==
+            integer(get(static_counts,"effective_external_read_count"));
+        char *effective_versions=versions;
+        char *effective_u;
+        if (!sparse && !all_external_effective)
+        {
+            char *effective=one(
+                "SELECT coalesce(jsonb_agg(x ORDER BY (x->>'data_node_id')::bigint),'[]') "
+                "FROM jsonb_array_elements($1->'observations') x WHERE (x->>'in_ers')::bool",
+                payload(p,psprintf("\"observations\":%s",all)));
+            effective_versions=version_changes(payload(p,psprintf("\"observations\":%s",effective)));
+        }
+        effective_u=one(
+            "SELECT coalesce(jsonb_agg(x ORDER BY (x->>'data_node_id')::bigint),'[]') "
+            "FROM jsonb_array_elements($1->'observations') x WHERE (x->>'in_ers')::bool",
+            payload(p,psprintf("\"observations\":%s",json(get(filters,"unverifiable_observations")))));
+        scope=payload(p,psprintf("\"report\":%s,\"effective_versions\":%s,\"effective_u\":%s,"
+            "\"static\":%s,\"fallback\":%s,\"stats\":{"
+            "\"physical_requested_keys\":%d,\"physical_found_keys\":%d,\"physical_missing_keys\":%d,"
+            "\"physical_projected_cells\":%d,\"physical_projected_bytes\":%d,\"physical_query_count\":%d,"
+            "\"key_scan_rows\":%d,\"key_scan_query_count\":%d,\"key_inventory_bytes\":%zu,"
+            "\"logical_query_count\":%d,\"logical_matching_key_rows\":%d,"
+            "\"plan_ms\":%.6f,\"key_scan_ms\":%.6f,\"physical_fetch_ms\":%.6f,\"logical_query_ms\":%.6f}",
+            report,effective_versions,effective_u,sparse ? observation.static_counts : "null",
+            observation.fallback ? json(&(JsonbValue){.type=jbvString,.val.string={.val=(char *)observation.fallback,
+                .len=(int)strlen(observation.fallback)}}) : "null",
+            observation.requested,observation.found,observation.requested-observation.found,observation.cells,
+            observation.projected_bytes,observation.physical_queries,sparse ? rows : 0,observation.key_scans,
+            sparse ? strlen(observation.inventory) : (Size)0,
+            observation.logical_queries,observation.matching_rows,observation.plan_ms,observation.key_scan_ms,
+            observation.fetch_ms,observation.range_ms));
+        report=one(
+            "SELECT ($1->'report') || jsonb_build_object('requested_mode','ers_incremental',"
+            "'effective_version_changes',$1->'effective_versions','effective_unverifiable_observations',$1->'effective_u') || "
+            "CASE WHEN $1->'fallback'<>'null' THEN jsonb_build_object('observation_mode','full_diagnostic',"
+            "'physical_diagnostic_scope','all_external','full_physical_diagnostics_available',true,'fallback_reason',$1->'fallback') "
+            "ELSE jsonb_build_object('observation_mode','ers_incremental','physical_diagnostic_scope','effective_external_only',"
+            "'full_physical_diagnostics_available',false,'changed_data_node_ids',NULL,'unverifiable_data_node_ids',NULL,"
+            "'pruned_changed_data_node_ids',NULL,'version_changes',NULL,'unverifiable_observations',NULL,"
+            "'stats',($1->'report'->'stats') || ($1->'static') || jsonb_build_object('changed_count',NULL,"
+            "'unverifiable_count',NULL,'pruned_changed_count',NULL,'version_change_count',NULL,"
+            "'effective_version_change_count',jsonb_array_length($1->'effective_versions')),"
+            "'observation_stats',($1->'stats') || jsonb_build_object("
+            "'raw_external_read_count',$1->'static'->'external_read_data_node_count',"
+            "'effective_external_read_count',$1->'static'->'effective_external_read_count',"
+            "'compared_external_node_count',$1->'report'->'stats'->'external_read_data_node_count',"
+            "'skipped_pruned_external_node_count',($1->'static'->>'external_read_data_node_count')::int-"
+            "($1->'report'->'stats'->>'external_read_data_node_count')::int)) END",scope);
+    }
     bounded(strlen(report));
     return report;
+}
+
+char *
+bl_validate_conflicts_frame(Jsonb *p, char **observed_frame)
+{
+    return bl_validate_conflicts_mode(p,observed_frame,false);
 }
 
 char *

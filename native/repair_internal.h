@@ -12,6 +12,7 @@ extern void bl_repair_check_source(Jsonb *p);
 extern void bl_repair_check_templates(Jsonb *p);
 extern char *bl_repair_observe(Jsonb *p);
 extern char *bl_repair_observe_frame(Jsonb *p, char **frame);
+extern char *bl_repair_observe_mode(Jsonb *p, char **frame, bool incremental);
 extern char *bl_repair_start(Jsonb *p, bool eager, const char *report);
 extern char *bl_repair_execute(const char *op, Jsonb *p);
 extern char *bl_repair_resolve_template(Jsonb *p, bool writing);

@@ -84,3 +84,5 @@ python -m pytest -q
 ```
 
 The example compares two fills, updates an order note in a separate transaction, and publishes the winning fill while preserving the note. Its JSON output includes candidate metrics and the publication receipt.
+
+Extension 1.14 adds optional ERS-directed conflict observation. In an explicit read-write repeatable-read transaction, call `PhysicalGraph.validate_conflicts_incremental()` or `PhysicalGraph.propagate_invalidations_incremental()` on a frozen staged graph. For managed repair, pass `observation_mode="incremental"` to `repair_until_observed_valid`. The default remains full observation. Refresh and final submission use full certification. See the [12C1 implementation report](docs/BranchLab_12C1_Implementation_Report.md) for reproduction commands and measurements.

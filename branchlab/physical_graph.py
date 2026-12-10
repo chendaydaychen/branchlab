@@ -180,3 +180,11 @@ class PhysicalGraph:
     def propagate_invalidations(self):
         """One native RR validation + conditional propagation; no execution or commit."""
         return self.call("propagate_invalidations")
+
+    def validate_conflicts_incremental(self):
+        """Validate effective dependencies and all logical obligations in read-write RR."""
+        return self.call_exact("validate_conflicts_incremental")
+
+    def propagate_invalidations_incremental(self):
+        """Propagate from an incremental validation in read-write RR."""
+        return self.call_exact("propagate_invalidations_incremental")

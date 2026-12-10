@@ -608,3 +608,9 @@ python3 -m benchmarks.semantic_commit --repetitions 5 --output /tmp/branchlab11-
 ## 任务 12B 原生图与批量原始认证（扩展 1.13）
 
 最终提交在业务表强锁前通过四次 SPI 查询装载关系、节点、边和私有意图。C 重建历史 READ 行，并在锁后用真实当前帧核对每次读取。RR 刷新也使用同一原生认证器。事务、图和顶层 xid 绑定调用内运行时，处理结束即释放。生产构建默认使用原生路径。需要重现同帧差分时，先清理 PGXS 编译产物，再以 BRANCHLAB_CERTIFICATION=compare 编译。该构建在一份观测上运行两个认证器，逐字段比较规范证书。
+
+## 任务 12C1 按有效读集增量检测（扩展 1.14）
+
+`validate_conflicts_incremental` 和 `propagate_invalidations_incremental` 接收冻结图 ID。两者需要显式的读写 RR 事务。增量路径按有效外部键批量读取必要列和真实行版本，同时独立构造全表主键清单及逻辑匹配键集，并核对全部私有写入键。全局物理诊断在增量结果中为 JSON `null`。全量回退报告会给出实际模式和原因。
+
+托管修复可以调用 `begin_transaction_round_incremental`。刷新会继续提供完整业务帧给任务 12B 的认证器。`BRANCHLAB_CERTIFICATION=compare` 构建会在记录增量托管轮之前比对同一快照下的全量传播决策。1.13 到 1.14 的升级无目录 DDL。

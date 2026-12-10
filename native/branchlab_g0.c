@@ -764,8 +764,12 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
             out=bl_pws_get(p);
         else if (!strcmp(op,"propagate_invalidations"))
             out = bl_propagate_invalidations(p);
+        else if (!strcmp(op,"propagate_invalidations_incremental"))
+            out = bl_propagate_invalidations_mode(p,NULL,true);
         else if (!strcmp(op,"validate_conflicts"))
             out = bl_validate_conflicts(p);
+        else if (!strcmp(op,"validate_conflicts_incremental"))
+            out = bl_validate_conflicts_mode(p,NULL,true);
         else if (bl_semantic_graph_operation(op))
             out = bl_semantic_graph_call(op,p);
         else if (bl_semantic_operation(op))

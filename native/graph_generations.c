@@ -26,7 +26,7 @@ bl_generation_operation(const char *op)
         "advance_transaction_repair","record_transaction_output","finish_transaction_repair",
         "get_candidate_context","build_candidate_core","build_candidate_semantics",
         "activate_candidate","discard_candidate","cancel_transaction","try_commit_transaction",
-        "get_commit_receipt","begin_transaction_refresh"};
+        "get_commit_receipt","begin_transaction_refresh","begin_transaction_round_incremental"};
     int i;
 
     for (i=0;i<lengthof(names);i++)
@@ -136,7 +136,7 @@ load_transaction(Jsonb *p)
 }
 
 static char *
-begin_round(Jsonb *p, bool refresh)
+begin_round(Jsonb *p, bool refresh, bool incremental)
 {
     char *result;
     char *frame = NULL;
@@ -150,7 +150,7 @@ begin_round(Jsonb *p, bool refresh)
     bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.transaction_generations "
         "WHERE transaction_id=($1->>'transaction_id')::uuid AND state IN ('BUILDING','READY'))",
         p,"discard or activate the pending candidate first");
-    result = bl_repair_observe_frame(source,refresh ? &frame : NULL);
+    result = bl_repair_observe_mode(source,refresh ? &frame : NULL,incremental);
     bl_repair_query("UPDATE branchlab_g0.logical_transactions SET last_round_xid=pg_current_xact_id() "
         "WHERE id=($1->>'transaction_id')::uuid",p);
     p = bl_repair_merge(p,psprintf("{\"report\":%s}",result));
@@ -405,7 +405,8 @@ bl_generation_call(const char *op, Jsonb *p)
         fields = ",transaction_id,";
     else if (!strcmp(op,"try_commit_transaction"))
         fields = ",transaction_id,expected_generation,mode,";
-    else if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"begin_transaction_refresh") || !strcmp(op,"cancel_transaction"))
+    else if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"begin_transaction_round_incremental") ||
+             !strcmp(op,"begin_transaction_refresh") || !strcmp(op,"cancel_transaction"))
         fields = ",transaction_id,expected_generation,";
     else if (!strcmp(op,"record_transaction_output"))
         fields = ",transaction_id,expected_generation,attempt_id,step_token,output,";
@@ -449,8 +450,9 @@ bl_generation_call(const char *op, Jsonb *p)
     bl_repair_require("SELECT $1->'expected_generation'=$1->'generation'",p,"stale expected generation");
     source = graph_payload(p,"graph");
     lock_graph(source);
-    if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"begin_transaction_refresh"))
-        return begin_round(p,!strcmp(op,"begin_transaction_refresh"));
+    if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"begin_transaction_round_incremental") ||
+        !strcmp(op,"begin_transaction_refresh"))
+        return begin_round(p,!strcmp(op,"begin_transaction_refresh"),!strcmp(op,"begin_transaction_round_incremental"));
     if (!strcmp(op,"cancel_transaction"))
     {
         p = bl_repair_merge(p,bl_repair_one(

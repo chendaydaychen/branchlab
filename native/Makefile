@@ -6,7 +6,7 @@ DATA_built = branchlab_g0--1.1.sql branchlab_g0--1.2.sql branchlab_g0--1.3.sql b
 OBJS += repair_workspace.o reuse_contracts.o graph_generations.o final_commit.o
 OBJS += semantic_commit.o graph_runtime.o
 ifeq ($(BRANCHLAB_CERTIFICATION),compare)
-PG_CPPFLAGS += -DBRANCHLAB_COMPARE_CERTIFICATION
+PG_CPPFLAGS += -DBRANCHLAB_COMPARE_CERTIFICATION -DBRANCHLAB_COMPARE_OBSERVATION
 endif
 ifeq ($(BRANCHLAB_CERTIFICATION),reference)
 PG_CPPFLAGS += -DBRANCHLAB_REFERENCE_CERTIFICATION
@@ -17,6 +17,8 @@ DATA += branchlab_g0--1.10--1.11.sql branchlab_g0--1.11--1.12.sql
 DATA_built += branchlab_g0--1.11.sql branchlab_g0--1.12.sql
 DATA += branchlab_g0--1.12--1.13.sql
 DATA_built += branchlab_g0--1.13.sql
+DATA += branchlab_g0--1.13--1.14.sql
+DATA_built += branchlab_g0--1.14.sql
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
@@ -64,10 +66,14 @@ branchlab_g0--1.12.sql: branchlab_g0--1.11.sql branchlab_g0--1.11--1.12.sql
 branchlab_g0--1.13.sql: branchlab_g0--1.12.sql branchlab_g0--1.12--1.13.sql
 	cat $^ > $@
 
+branchlab_g0--1.14.sql: branchlab_g0--1.13.sql branchlab_g0--1.13--1.14.sql
+	cat $^ > $@
+
 branchlab_g0.o repair_workspace.o reuse_contracts.o semantic_nodes.o: repair_internal.h
 branchlab_g0.o graph_generations.o: graph_generations.h
 graph_generations.o: repair_internal.h
 graph_generations.o final_commit.o: final_commit.h
 repair_workspace.o final_commit.o semantic_commit.o: exact_observation.h
+repair_workspace.o: conflict_validation.h
 final_commit.o semantic_commit.o: semantic_commit.h
 final_commit.o graph_runtime.o graph_generations.o: graph_runtime.h

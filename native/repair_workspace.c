@@ -6,6 +6,7 @@
 #include "utils/builtins.h"
 #include "execution_helpers.h"
 #include "invalidation_propagation.h"
+#include "conflict_validation.h"
 #include "private_write_set.h"
 #include "repair_internal.h"
 #include "exact_observation.h"
@@ -214,11 +215,37 @@ bl_repair_check_source(Jsonb *p)
 }
 
 char *
-bl_repair_observe_frame(Jsonb *p, char **frame)
+bl_repair_observe_mode(Jsonb *p, char **frame, bool incremental)
 {
+    char *result;
+
     require_rr();
     bl_repair_check_source(p);
-    return bl_propagate_invalidations_frame(p,frame);
+    result=bl_propagate_invalidations_mode(p,frame,incremental);
+#ifdef BRANCHLAB_COMPARE_OBSERVATION
+    if (incremental)
+    {
+        char *reference=bl_propagate_invalidations_frame(p,NULL);
+        Jsonb *pair=bl_repair_parse(psprintf("{\"reference\":%s,\"incremental\":%s}",reference,result));
+
+        bl_repair_require(
+            "WITH compared AS (SELECT document - ARRAY['validation_id','validation_report','stats','timings_ms'] propagation,"
+            "(SELECT jsonb_object_agg(k,v) FROM jsonb_each(document->'validation_report') f(k,v) WHERE k IN ("
+            "'snapshot','effective_changed_data_node_ids','effective_unverifiable_data_node_ids','trigger_ids','affected_svn_ids',"
+            "'semantic_results','physical_routes','logical_checks','logical_routes','own_read_obligations',"
+            "'private_write_observations','write_obligations','execution_dependencies')) validation "
+            "FROM jsonb_each($1) a(mode,document)) "
+            "SELECT count(DISTINCT (propagation,validation))=1 FROM compared",pair,
+            "incremental managed observation disagrees with full propagation on the same snapshot");
+    }
+#endif
+    return result;
+}
+
+char *
+bl_repair_observe_frame(Jsonb *p, char **frame)
+{
+    return bl_repair_observe_mode(p,frame,false);
 }
 
 char *
@@ -231,12 +258,30 @@ char *
 bl_repair_start(Jsonb *p, bool eager, const char *report)
 {
     Jsonb *setup = bl_repair_merge(p,psprintf("{\"report\":%s,\"eager\":%s}",report,eager?"true":"false"));
+    if (!strcmp(bl_repair_one("SELECT ($1->'report'->'validation_report'->>'observation_mode'='ers_incremental') IS TRUE",setup),"t"))
+    {
+        /* Task 09B's reuse decision consumes unverified inputs even when C1
+         * pruned them. Keep that evidence private and acquire it only if a
+         * repair actually starts, while the observation snapshot still holds. */
+        char *unverifiable=bl_repair_one("SELECT CASE WHEN "
+            "($1->'report'->'validation_report'->'observation_stats'->>'skipped_pruned_external_node_count')::int=0 "
+            "THEN $1->'report'->'validation_report'->'effective_unverifiable_observations' ELSE 'null' END",setup);
+
+        if (!strcmp(unverifiable,"null"))
+            unverifiable=bl_observe_replay_unverifiable(p);
+        if (strlen(report)+strlen(unverifiable)>REPAIR_MAX_BYTES)
+            elog(ERROR,"repair report exceeds 64 MiB");
+        setup=bl_repair_merge(setup,psprintf("{\"replay_unverifiable_observations\":%s}",unverifiable));
+    }
 
     return bl_repair_one(
         "WITH scratch AS (INSERT INTO branchlab_g0.graphs(id,backend_start,execution_mode) "
         "SELECT 'repair_'||gen_random_uuid()::text,backend_start,'staged' FROM branchlab_g0.graphs WHERE id=$1->>'graph' RETURNING id),"
         "a AS (INSERT INTO branchlab_g0.repair_attempts(id,source,scratch,report,eager) "
-        "SELECT gen_random_uuid(),$1->>'graph',id,$1->'report',($1->>'eager')::boolean FROM scratch RETURNING id,scratch),"
+        "SELECT gen_random_uuid(),$1->>'graph',id,$1->'report' || "
+        "CASE WHEN $1 ? 'replay_unverifiable_observations' THEN jsonb_build_object("
+        "'replay_unverifiable_observations',$1->'replay_unverifiable_observations') ELSE '{}' END,"
+        "($1->>'eager')::boolean FROM scratch RETURNING id,scratch),"
         "steps AS (INSERT INTO branchlab_g0.repair_steps(attempt,original,initial) "
         "SELECT a.id,(n->>'node_id')::bigint,n FROM a,jsonb_array_elements($1->'report'->'node_states') n RETURNING original),"
         "rels AS (INSERT INTO branchlab_g0.relations(graph,relid,pk,signature) "
@@ -294,7 +339,8 @@ static const char *edge_changes =
     "compared AS (SELECT *," BL_EXACT_JSON("old_value") " IS DISTINCT FROM " BL_EXACT_JSON("current_value") " changed,"
     "(old_value IS NULL OR current_value IS NULL OR (kind='SQL' AND (body ? 'intent_id' OR "
     "EXISTS(SELECT 1 FROM branchlab_g0.repair_attempts a,"
-    "jsonb_array_elements(a.report->'validation_report'->'unverifiable_observations') u "
+    "jsonb_array_elements(coalesce(a.report->'replay_unverifiable_observations',"
+    "a.report->'validation_report'->'unverifiable_observations')) u "
     "WHERE a.id=($1->>'attempt_id')::uuid AND u->'read_sql_ids' @> jsonb_build_array(src))))) unknown FROM pairs) "
     "SELECT jsonb_build_object('changed_input_edges',coalesce(jsonb_agg(id ORDER BY id) FILTER(WHERE changed AND type<>'CONTROL'),'[]'),"
     "'unverifiable_input_edges',coalesce(jsonb_agg(id ORDER BY id) FILTER(WHERE unknown),'[]'),"
