@@ -136,7 +136,8 @@ bl_repair_check_templates(Jsonb *p)
         "n.body->'original_request'->>'graph' IS DISTINCT FROM n.graph OR "
         "n.body->'original_request'->>'event' IS DISTINCT FROM n.event OR "
         "n.kind='SQL' AND n.body->>'execution_mode' IS DISTINCT FROM 'staged' OR "
-        "n.kind='LLM' AND (n.body->'original_request'->'context' IS DISTINCT FROM n.body->'input_context_ref'->'context' "
+        "n.kind='LLM' AND (" BL_EXACT_JSON("n.body->'original_request'->'context'") " IS DISTINCT FROM "
+        BL_EXACT_JSON("n.body->'input_context_ref'->'context'") " "
         "OR " BL_EXACT_JSON("n.body->'original_request'->'output'") " IS DISTINCT FROM " BL_EXACT_JSON("n.body->'output_ref'") " "
         "OR coalesce(n.body->'original_request'->'inputs','[]') IS DISTINCT FROM n.body->'input_context_ref'->'inputs' "
         "OR coalesce(n.body->'original_request'->'controls','[]') IS DISTINCT FROM n.body->'input_context_ref'->'controls'))) ",

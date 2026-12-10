@@ -1,0 +1,1 @@
+-- Final commit preflight is scoped to one native call. No catalog changes.

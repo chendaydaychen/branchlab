@@ -1,5 +1,6 @@
 /* Semantic certification consumes only the checked post-lock observation. */
 #include "postgres.h"
+#include "access/xact.h"
 #include "executor/spi.h"
 #include "portability/instr_time.h"
 #include "utils/builtins.h"
@@ -22,8 +23,8 @@ milliseconds_since(instr_time start)
 
 /* Audit old exact reuse, including ancestors of reused outputs. Event and
  * kind supply identity across graph generations, never numeric node IDs. */
-static bool
-exact_reuse_history_valid(Jsonb *p)
+bool
+bl_validate_exact_reuse_lineage(Jsonb *p)
 {
     return !strcmp(bl_repair_one(
         "WITH RECURSIVE lineage(graph) AS (SELECT $1->>'graph' UNION "
@@ -41,6 +42,13 @@ exact_reuse_history_valid(Jsonb *p)
         "WHERE a.scratch=r.graph AND a.source=r.old_graph AND a.finished AND s.candidate=r.id "
         "AND s.original=(r.cur->>'source_node')::bigint AND s.decision='REUSE_EXACT') "
         "OR EXISTS(SELECT 1 FROM (VALUES('inputs'),('controls')) types(field) WHERE "
+        "jsonb_typeof(r.cur->'input_context_ref'->field) IS DISTINCT FROM 'array' OR "
+        "jsonb_typeof(r.prev->'input_context_ref'->field) IS DISTINCT FROM 'array' OR "
+        "EXISTS(SELECT 1 FROM (VALUES(r.graph,r.cur),(r.old_graph,r.prev)) history(graph,body) "
+        "CROSS JOIN LATERAL jsonb_array_elements_text(history.body->'input_context_ref'->field) a(id) "
+        "LEFT JOIN branchlab_g0.nodes n ON n.graph=history.graph AND n.id=a.id::bigint "
+        "WHERE n.id IS NULL OR (field='controls' AND n.kind<>'LLM') OR "
+        "NOT ((n.kind='LLM' AND n.body ? 'output_ref') OR (n.kind='SQL' AND n.body ? 'result_ref'))) OR "
         "(SELECT jsonb_agg(jsonb_build_array(n.event,n.kind,coalesce(n.body->'result_ref',n.body->'output_ref')) ORDER BY ord) "
         "FROM jsonb_array_elements_text(r.cur->'input_context_ref'->field) WITH ORDINALITY a(id,ord) "
         "LEFT JOIN branchlab_g0.nodes n ON n.graph=r.graph AND n.id=a.id::bigint)::text COLLATE \"C\" "
@@ -49,6 +57,17 @@ exact_reuse_history_valid(Jsonb *p)
         "FROM jsonb_array_elements_text(r.prev->'input_context_ref'->field) WITH ORDINALITY a(id,ord) "
         "LEFT JOIN branchlab_g0.nodes n ON n.graph=r.old_graph AND n.id=a.id::bigint)::text COLLATE \"C\"))",p),"t");
 }
+
+struct FinalAuthorityWitness
+{
+    FullTransactionId xid;
+    char *identity;
+    char *timings;
+    bool consumed;
+};
+
+static const char *identity_sql =
+    "SELECT jsonb_build_array($1->'transaction_id',$1->'graph',$1->'generation',$1->'mode')::text";
 
 static void
 check_authority(Jsonb *p)
@@ -167,27 +186,46 @@ evaluate_guards(Jsonb *p)
     return out.data;
 }
 
+FinalAuthorityWitness *
+bl_prepare_final_authority(Jsonb *identity, Jsonb *source)
+{
+    FinalAuthorityWitness *witness = palloc0(sizeof(*witness));
+    instr_time started;
+
+    INSTR_TIME_SET_CURRENT(started);
+    check_authority(source);
+    witness->timings = psprintf("{\"authority_ms\":%.6f}",milliseconds_since(started));
+    witness->identity = bl_repair_one(identity_sql,identity);
+    witness->xid = GetTopFullTransactionId();
+    return witness;
+}
+
+char *
+bl_final_authority_timings(const FinalAuthorityWitness *witness)
+{
+    return witness->timings;
+}
+
 Jsonb *
-bl_certify_semantic(Jsonb *source, Jsonb *p)
+bl_certify_semantic(Jsonb *identity, Jsonb *p, FinalAuthorityWitness *witness)
 {
     instr_time phase;
-    double authority_ms, route_ms, ast_ms;
+    double route_ms, ast_ms;
     char *evidence;
     char *status = bl_repair_one("SELECT $1->>'status'",p);
 
+    if (!witness || witness->consumed ||
+        !FullTransactionIdEquals(witness->xid,GetTopFullTransactionId()) ||
+        strcmp(witness->identity,bl_repair_one(identity_sql,identity)))
+        elog(ERROR,"missing or mismatched final authority witness");
+    witness->consumed=true;
     p = bl_repair_merge(p,"{\"semantic_contract_version\":\"joint_sufficiency_v1\"}");
     if (!strcmp(status,"WRITE_BLOCKED") || !strcmp(status,"UNVERIFIABLE"))
         return p;
-    if (!exact_reuse_history_valid(source))
-        return bl_repair_merge(p,"{\"status\":\"UNVERIFIABLE\",\"certified_under_locks\":false,"
-                                 "\"semantic_reason\":\"invalid_historical_exact_reuse\"}");
     if (!strcmp(bl_repair_one("SELECT EXISTS(SELECT 1 FROM jsonb_array_elements($1->'per_sql') q "
         "WHERE NOT((q->>'full_key_set_equal')::boolean AND (q->>'matched_keys_equal')::boolean))",p),"t"))
         return bl_repair_merge(p,"{\"status\":\"REFRESH_REQUIRED\",\"certified_under_locks\":false,"
                                  "\"semantic_reason\":\"raw_or_matched_key_sequence_changed\"}");
-    INSTR_TIME_SET_CURRENT(phase);
-    check_authority(source);
-    authority_ms = milliseconds_since(phase);
     INSTR_TIME_SET_CURRENT(phase);
     evidence = bl_repair_one(path_sql,p);
     p = bl_repair_merge(p,evidence);
@@ -195,9 +233,9 @@ bl_certify_semantic(Jsonb *source, Jsonb *p)
     INSTR_TIME_SET_CURRENT(phase);
     evidence = evaluate_guards(p);
     ast_ms = milliseconds_since(phase);
-    p = bl_repair_merge(p,psprintf("{\"guard_evaluations\":%s,\"semantic_timings_ms\":"
-        "{\"authority_ms\":%.6f,\"routes_ms\":%.6f,\"bindings_and_ast_ms\":%.6f}}",
-        evidence,authority_ms,route_ms,ast_ms));
+    p = bl_repair_merge(p,psprintf("{\"guard_evaluations\":%s,\"semantic_timings_ms\":%s}",
+        evidence,bl_repair_one(psprintf("SELECT %s::jsonb || jsonb_build_object('routes_ms',%.6f,'bindings_and_ast_ms',%.6f)",
+            quote_literal_cstr(witness->timings),route_ms,ast_ms),p)));
     return bl_repair_parse(bl_repair_one(
         "WITH paths AS (SELECT r FROM jsonb_array_elements($1->'paths') r),"
         "guards AS (SELECT g FROM jsonb_array_elements($1->'guard_evaluations') g),"

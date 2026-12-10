@@ -7,8 +7,8 @@ OBJS += repair_workspace.o reuse_contracts.o graph_generations.o final_commit.o
 OBJS += semantic_commit.o
 DATA += branchlab_g0--1.7--1.8.sql branchlab_g0--1.8--1.9.sql branchlab_g0--1.9--1.10.sql
 DATA_built += branchlab_g0--1.8.sql branchlab_g0--1.9.sql branchlab_g0--1.10.sql
-DATA += branchlab_g0--1.10--1.11.sql
-DATA_built += branchlab_g0--1.11.sql
+DATA += branchlab_g0--1.10--1.11.sql branchlab_g0--1.11--1.12.sql
+DATA_built += branchlab_g0--1.11.sql branchlab_g0--1.12.sql
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
@@ -48,6 +48,9 @@ branchlab_g0--1.10.sql: branchlab_g0--1.9.sql branchlab_g0--1.9--1.10.sql
 	cat $^ > $@
 
 branchlab_g0--1.11.sql: branchlab_g0--1.10.sql branchlab_g0--1.10--1.11.sql
+	cat $^ > $@
+
+branchlab_g0--1.12.sql: branchlab_g0--1.11.sql branchlab_g0--1.11--1.12.sql
 	cat $^ > $@
 
 branchlab_g0.o repair_workspace.o reuse_contracts.o semantic_nodes.o: repair_internal.h

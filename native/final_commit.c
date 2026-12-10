@@ -58,7 +58,8 @@ bl_commit_receipt(Jsonb *p)
 }
 
 static FinalRelation *
-lock_relations(Jsonb *source, uint64 *count, double *acquire_ms)
+lock_relations(Jsonb *source, uint64 *count, double *acquire_ms,
+               instr_time *first_request, instr_time *all_acquired)
 {
     FinalRelation *relations;
     uint64 i;
@@ -83,10 +84,12 @@ lock_relations(Jsonb *source, uint64 *count, double *acquire_ms)
     bl_repair_require(psprintf("SELECT count(*)=" UINT64_FORMAT " FROM branchlab_g0.relations "
         "WHERE graph=$1->>'graph'",*count),source,"registered final relation is missing");
     INSTR_TIME_SET_CURRENT(acquire);
+    *first_request=acquire;
     for (i=0;i<*count;i++)
         bl_g0_run_source(psprintf("LOCK TABLE ONLY %s IN %s MODE",relations[i].name,
             relations[i].target ? "SHARE ROW EXCLUSIVE":"SHARE"),source,false);
     *acquire_ms=elapsed(&acquire);
+    *all_acquired=acquire;
     for (i=0;i<*count;i++)
     {
         FinalRelation *r = &relations[i];
@@ -337,12 +340,16 @@ check_intent_values(Jsonb *source, const FinalRelation *relations, uint64 relati
 char *
 bl_final_commit(Jsonb *p, Jsonb *source)
 {
-    instr_time phase;
+    instr_time phase, preflight, first_request, all_acquired;
+    double committable_ms, exact_reuse_ms, preflight_ms, authority_ms=0;
     double lock_ms, acquire_ms, frame_ms, certify_ms, semantic_ms=0, dml_ms, assembly_ms;
     uint64 relation_count;
     FinalRelation *relations;
     Jsonb *observed, *certificate;
     char *publication;
+    Jsonb *timings;
+    FinalAuthorityWitness *witness=NULL;
+    bool exact_valid;
 
     if (!IsTransactionBlock() || XactIsoLevel!=XACT_READ_COMMITTED || XactReadOnly || IsSubTransaction())
         elog(ERROR,"publication requires explicit top-level read-write READ COMMITTED transaction");
@@ -355,9 +362,26 @@ bl_final_commit(Jsonb *p, Jsonb *source)
     if (!strcmp(bl_repair_one("SELECT EXISTS(SELECT 1 FROM branchlab_g0.transaction_generations "
         "WHERE transaction_id=($1->>'transaction_id')::uuid AND state IN ('BUILDING','READY'))",p),"t"))
         return "{\"status\":\"CANDIDATE_PENDING\",\"authoritative_for_commit\":false}";
-    bl_generation_check_committable(p,source);
     INSTR_TIME_SET_CURRENT(phase);
-    relations = lock_relations(source,&relation_count,&acquire_ms);
+    preflight=phase;
+    bl_generation_check_committable(p,source);
+    committable_ms=elapsed(&phase);
+    exact_valid=bl_validate_exact_reuse_lineage(source);
+    exact_reuse_ms=elapsed(&phase);
+    if (!exact_valid)
+        return psprintf("{\"status\":\"UNVERIFIABLE\",\"authoritative_for_commit\":false,"
+            "\"final_read_certificate\":{\"status\":\"UNVERIFIABLE\","
+            "\"semantic_reason\":\"invalid_historical_exact_reuse\",\"certified_under_locks\":false},"
+            "\"timings\":{\"committable_ms\":%.6f,\"exact_reuse_audit_ms\":%.6f,\"preflight_ms\":%.6f,"
+            "\"authority_audit_count\":0}}",committable_ms,exact_reuse_ms,elapsed(&preflight));
+    if (!strcmp(bl_repair_one("SELECT $1->>'mode'",p),"semantic_commit"))
+    {
+        witness=bl_prepare_final_authority(p,source);
+        authority_ms=elapsed(&phase);
+    }
+    preflight_ms=elapsed(&preflight);
+    INSTR_TIME_SET_CURRENT(phase);
+    relations = lock_relations(source,&relation_count,&acquire_ms,&first_request,&all_acquired);
     bl_repair_require(
         "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.nodes n WHERE n.graph=$1->>'graph' AND n.kind='SQL' "
         "AND to_regclass(n.body->'parameters'->>'relation')::oid IS DISTINCT FROM "
@@ -370,17 +394,26 @@ bl_final_commit(Jsonb *p, Jsonb *source)
     check_intent_values(source,relations,relation_count);
     certificate = bl_repair_parse(bl_certify_frame(p,bl_repair_json(bl_repair_field(observed,"frame"))));
     certify_ms = elapsed(&phase);
-    if (!strcmp(bl_repair_one("SELECT $1->>'mode'",p),"semantic_commit"))
+    if (witness)
     {
-        certificate = bl_certify_semantic(source,certificate);
+        certificate = bl_certify_semantic(p,certificate,witness);
         semantic_ms = elapsed(&phase);
     }
+    timings=bl_repair_parse(psprintf(
+        "{\"preflight_ms\":%.6f,\"committable_ms\":%.6f,\"exact_reuse_audit_ms\":%.6f,"
+        "\"authority_prelock_ms\":%.6f,\"authority_locked_ms\":0,\"authority_audit_count\":%d,"
+        "\"authority_audit\":%s,\"lock_and_catalog_ms\":%.6f,\"lock_acquisition_ms\":%.6f,"
+        "\"frame_ms\":%.6f,\"certification_ms\":%.6f,\"semantic_certification_ms\":%.6f}",
+        preflight_ms,committable_ms,exact_reuse_ms,authority_ms,witness ? 1:0,
+        witness ? bl_final_authority_timings(witness):"null",lock_ms,acquire_ms,frame_ms,certify_ms,semantic_ms));
     if (strcmp(bl_repair_one("SELECT ($1->>'status' IN ('CERTIFIED','CERTIFIED_SEMANTIC'))",certificate),"t"))
     {
+        timings=bl_repair_merge(timings,psprintf(
+            "{\"first_lock_request_to_decision_ms\":%.6f,\"all_locks_acquired_to_decision_ms\":%.6f}",
+            elapsed(&first_request),elapsed(&all_acquired)));
         Jsonb *refusal = bl_repair_merge(p,psprintf(
-            "{\"certificate\":%s,\"timings\":{\"lock_and_catalog_ms\":%.6f,\"lock_acquisition_ms\":%.6f,"
-            "\"frame_ms\":%.6f,\"certification_ms\":%.6f,\"semantic_certification_ms\":%.6f}}",
-            JsonbToCString(NULL,&certificate->root,0),lock_ms,acquire_ms,frame_ms,certify_ms,semantic_ms));
+            "{\"certificate\":%s,\"timings\":%s}",JsonbToCString(NULL,&certificate->root,0),
+            JsonbToCString(NULL,&timings->root,0)));
 
         return bl_repair_one("SELECT jsonb_build_object('status',$1->'certificate'->'status',"
             "'final_read_certificate',$1->'certificate','timings',$1->'timings','authoritative_for_commit',false)",refusal);
@@ -390,12 +423,14 @@ bl_final_commit(Jsonb *p, Jsonb *source)
     p = bl_repair_merge(p,psprintf("{\"certificate\":%s,\"publication\":%s}",
         JsonbToCString(NULL,&certificate->root,0),publication));
     assembly_ms = elapsed(&phase);
-    bl_repair_query(psprintf(
+    timings=bl_repair_merge(timings,psprintf(
+        "{\"dml_ms\":%.6f,\"receipt_assembly_ms\":%.6f,\"first_lock_request_to_receipt_ms\":%.6f,"
+        "\"all_locks_acquired_to_receipt_ms\":%.6f}",dml_ms,assembly_ms,elapsed(&first_request),elapsed(&all_acquired)));
+    p=bl_repair_merge(p,psprintf("{\"timings\":%s}",JsonbToCString(NULL,&timings->root,0)));
+    bl_repair_query(
         "INSERT INTO branchlab_g0.commit_receipts(transaction_id,graph,generation,mode,snapshot,certificate,publication,digest,timings) "
         "SELECT ($1->>'transaction_id')::uuid,$1->>'graph',($1->>'generation')::int,$1->>'mode',$1->>'snapshot',"
         "$1->'certificate',$1->'publication',encode(sha256(convert_to(jsonb_build_array($1->'certificate',$1->'publication')::text,'UTF8')),'hex'),"
-        "jsonb_build_object('lock_and_catalog_ms',%.6f,'lock_acquisition_ms',%.6f,'frame_ms',%.6f,"
-        "'certification_ms',%.6f,'semantic_certification_ms',%.6f,"
-        "'dml_ms',%.6f,'receipt_assembly_ms',%.6f)",lock_ms,acquire_ms,frame_ms,certify_ms,semantic_ms,dml_ms,assembly_ms),p);
+        "$1->'timings'",p);
     return bl_commit_receipt(p);
 }
