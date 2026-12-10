@@ -24,7 +24,7 @@ python3 -m examples.physical_dependency_graph
 python3 -m examples.grouped_cleaning
 ```
 
-扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.7**；PGXS 从 1.0 和七个增量脚本生成完整的 1.1–1.7 安装文件。1.6→1.7 增加 graph execution_mode（旧图默认 legacy）和受保护 PWS 表；不改写旧业务行或图。旧安装链及新 binary 对旧 catalog 的 legacy 兼容保留。实验推荐独立新数据库，保留旧库。旧 backend 不会热加载新 `.so`，跨会话接管未实现；测试证明新 binary + 旧 catalog 的兼容，不是旧 backend 热迁移。
+扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.8**。PGXS 从 1.0 和八个增量脚本生成完整的 1.1–1.8 安装文件。1.7→1.8 增加修复尝试、步骤和复用计划目录。已有图保留历史。升级前创建的 staged 执行缺少原始请求模板，仍可使用 09A 接口。实验推荐使用独立新库。运行中的旧连接继续使用已经加载的 binary。
 
 ## 客户端入口
 
@@ -532,3 +532,32 @@ python3 -m benchmarks.private_write_set --repetitions 5 --output /tmp/pws_benchm
 ```
 
 案例包含真实 A/X 暂存订单 1001、Q4 own read、C1/SVN/G2、第二连接价格更新及真实同键订单；metadata COMMIT 后 orders 为空，release 保留外部事务实际行。benchmark 原始样本及轻量组合缩减理由见任务 09A 报告；计时含 SPI、序列化和往返，allocated 关系空间含其他图和回滚死元组，不是当前图独占存储或修复/提交成本证明。
+
+## 任务 09B 局部重执行与结果复用（扩展 1.8）
+
+先提交源 staged 图的 G0–G2。可以在源图安装一次参数化复用计划，重复安装同一计划返回同一结果。每条契约保护一个单字段 ID 输出，显式列出覆盖的 DATA_FLOW/OUTPUT 边。绑定以完整主键在实际匹配结果中查找唯一外部行，证据含 DataNode、READ 边和物理版本。支持固定键、上游候选输出键和被保护输出键。主键值采用与实际结果相同的 JSON 类型及归一化表示。谓词使用任务 05 的 Numeric AST，安装时要求历史 TRUE。任务语义充分性由规则提供方承担。
+
+```python
+from branchlab.local_reexecution import repair_once
+
+g.call_exact("install_reuse_plan", plan=plan)  # 可选，在 RR 前执行
+with db.transaction():  # 这里从空闲连接开始事务
+    db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+    receipt = repair_once(g, model_for_event)
+    # 此处可检查 CANDIDATE_READY 和 receipt["private_write_set"]。
+# 此次 commit 保存候选元数据。discard_repair 可按 attempt_id 释放候选。
+```
+
+原生操作包括 `compile_reuse_plan`、`install_reuse_plan`、`begin_repair`、`advance_repair`、`record_repair_output`、`finish_repair`、`get_repair_attempt`、`discard_repair`。每次 advance 处理一个 SQL 或 LLM 步骤。begin 调用一次真实 task08，用原图的模板和事件顺序，在独立 staged graph 刷新全部 SQL。服务端按原顺序和重复次数映射实际输入，并用候选输出重新绑定 SQL。改变的控制值仅在历史请求明确标记 `ordering_controls=true` 时支持固定拓扑重放。该声明应只用于顺序依赖。
+
+INVALID 强制调用模型。相同输入允许 REUSE_EXACT，已变化的可验证输入需要完整契约覆盖且当前条件 TRUE 才允许 REUSE_SEMANTIC。发生变化的 OUTPUT 还须参与当前绑定。REUSE_VALIDATED 保留为后续可选优化。`begin_eager_repair` 同样调用一次真实验证，并按 eager closure 强制模型执行，用于对照。两个入口都只接收 graph。
+
+模型回调 `(event, context)` 接收 Decimal 保真的完整输入。原始 JSON 响应用 `branchlab.exact_json.loads` 解析以拒绝重复键和非有限值，再交给 `record_repair_output`。直接 SQL `jsonb` 入口遵循 PostgreSQL 已归一化后的 JSONB 语义。客户端负责模型超时和异常后的事务回滚。服务端将尝试绑定到同一顶层 xid 和原 graph 会话，推进期限五分钟，每轮最多 1000 个执行步骤，JSON 尺寸 64 MiB。误提交半成品后可同会话 discard；回滚撤销本轮候选。
+
+候选的普通 dispatcher 入口只提供诊断。完成后 scratch G0 封存，返回原/新节点映射、决策、验证身份与新 PWS。候选 G1/G2 和版本激活由 09C 接管，业务提交由任务 10 接管。可用以下命令重现实验。
+
+```bash
+python3 -m examples.local_reexecution
+python3 -m pytest -q -rs
+python3 -m benchmarks.local_reexecution --repetitions 5 --output /tmp/repair_benchmark.json
+```

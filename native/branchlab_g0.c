@@ -22,6 +22,7 @@
 #include "conflict_validation.h"
 #include "invalidation_propagation.h"
 #include "private_write_set.h"
+#include "repair_internal.h"
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
@@ -520,21 +521,28 @@ overlay_rows(Jsonb *overlay,uint64 *n)
 static char *
 execute_sql(Jsonb *p, bool insert,bool stage)
 {
+    Jsonb *original = p;
     char *prior;
     char *name, *pk, *oid, *sql, *node, *body, *result;
     char *snapshot = NULL;
     char *write_snapshot = NULL;
     CapturedRow *rows;
     bool staged=bl_pws_is_staged(p);
+    bool replayable=staged && bl_repair_available(p);
     char *normalized=NULL,*visible_refs=NULL,*visible_rows=NULL,*intent_id=NULL;
     uint64 n, i;
     StringInfoData outputs;
     if (insert && staged!=stage) elog(ERROR,"execution mode mismatch: staged graphs require stage_insert; legacy graphs require insert");
-    if (staged) bl_pws_keys(p,insert ? ",graph,event,relation,values,bindings,inputs,controls," : ",graph,event,relation,filter,predicates,bindings,inputs,controls,");
+    if (staged) bl_pws_keys(p,insert ? ",graph,event,relation,values,bindings,inputs,controls,ordering_controls," : ",graph,event,relation,filter,predicates,bindings,inputs,controls,ordering_controls,");
+    if (staged && strcmp(scalar("SELECT NOT($1 ? 'ordering_controls') OR jsonb_typeof($1->'ordering_controls')='boolean'",p),"t"))
+        elog(ERROR,"ordering_controls must be boolean");
     p = DatumGetJsonbP(DirectFunctionCall1(jsonb_in,CStringGetDatum(resolve_bindings(p,insert))));
     prior = existing_event(p, stage ? "stage_insert" : insert ? "insert" : "read");
     if (prior)
     {
+        if (replayable && strcmp(scalar(psprintf("SELECT NOT(body ? 'original_request') OR body->'original_request'=$1 "
+            "FROM branchlab_g0.nodes WHERE graph=$1->>'graph' AND id=%s",prior),original),"t"))
+            elog(ERROR,"event ID reused with a different request template");
         if (stage) return scalar(psprintf("SELECT jsonb_build_object('node',producer_sql_id,'intent_id',intent_id,'staged',true,'duplicate',true) "
             "FROM branchlab_g0.private_write_set WHERE graph=$1->>'graph' AND producer_sql_id=%s",prior),p);
         return psprintf("{\"node\":%s,\"duplicate\":true}", prior);
@@ -657,6 +665,9 @@ execute_sql(Jsonb *p, bool insert,bool stage)
             "'pre_read_keys',(SELECT coalesce(jsonb_agg(x->'key' ORDER BY x->'key'),'[]'::jsonb) FROM jsonb_array_elements(%s::jsonb) x)) %s "
             "WHERE graph=$1->>'graph' AND id=%s",quote_literal_cstr(visible_refs),quote_literal_cstr(visible_rows),
             stage ? psprintf("|| jsonb_build_object('write_mode','staged','intent_id',%s,'staging_snapshot',%s)",quote_literal_cstr(intent_id),quote_literal_cstr(snapshot)) : "",node),p);
+    if (replayable)
+        run(psprintf("UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('original_request',$1) "
+            "WHERE graph=$1->>'graph' AND id=%s",node),original);
     if (stage) return psprintf("{\"node\":%s,\"intent_id\":\"%s\",\"staged\":true,\"duplicate\":false}",node,intent_id);
     return psprintf("{\"node\":%s,\"duplicate\":false}", node);
 }
@@ -675,9 +686,40 @@ execute_llm(Jsonb *p)
                   "'context',$1->'context','inputs',coalesce($1->'inputs','[]'::jsonb),"
                   "'controls',coalesce($1->'controls','[]'::jsonb)),"
                   "'output_ref',$1->'output','provider','client-recorded; no inference about model internals')", p);
+    if (bl_pws_is_staged(p) && bl_repair_available(p))
+    {
+        bl_pws_keys(p,",graph,event,context,output,inputs,controls,ordering_controls,");
+        if (strcmp(scalar("SELECT (NOT($1 ? 'ordering_controls') OR jsonb_typeof($1->'ordering_controls')='boolean')",p),"t"))
+            elog(ERROR,"ordering_controls must be boolean");
+        body = scalar("SELECT $1->'body' || jsonb_build_object('original_request',$1->'request',"
+                      "'execution_origin','executed')",
+                      bl_repair_parse(psprintf("{\"body\":%s,\"request\":%s}",body,
+                      JsonbToCString(NULL,&p->root,0))));
+    }
     node = new_execution(p, "llm", "LLM", body);
     link_inputs(p, node, true);
     return psprintf("{\"node\":%s,\"duplicate\":false}", node);
+}
+
+char *
+bl_repair_resolve_template(Jsonb *p, bool writing)
+{
+    return resolve_bindings(p,writing);
+}
+
+/* Private dispatcher. Only the workspace can reach it, after transaction
+ * identity, step ordering and payload reconstruction have been checked. */
+char *
+bl_repair_execute(const char *op, Jsonb *p)
+{
+    if (!strcmp(op,"llm"))
+        return execute_llm(p);
+    if (!strcmp(op,"read"))
+        return execute_sql(p,false,false);
+    if (!strcmp(op,"stage_insert"))
+        return execute_sql(p,true,true);
+    elog(ERROR,"unsupported repair execution operation");
+    return NULL;
 }
 
 Datum
@@ -711,7 +753,10 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         bool mutate = !strcmp(op,"register") || !strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert") ||
                       !strcmp(op,"llm") || !strcmp(op,"add_edge");
         check_graph(p, mutate);
-        if (!strcmp(op,"get_private_write_set"))
+        bl_repair_guard(op,p);
+        if (bl_repair_operation(op))
+            out=bl_repair_call(op,p);
+        else if (!strcmp(op,"get_private_write_set"))
             out=bl_pws_get(p);
         else if (!strcmp(op,"propagate_invalidations"))
             out = bl_propagate_invalidations(p);

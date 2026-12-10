@@ -2,6 +2,7 @@
  * Only supplied/historical frames are evaluated. No current source reads.
  */
 #include "postgres.h"
+#include "repair_internal.h"
 #include "executor/spi.h"
 #include "lib/stringinfo.h"
 #include "utils/builtins.h"
@@ -316,6 +317,50 @@ static char *
 with_graph(Jsonb *p,const char *fields)
 {
     return psprintf("{\"graph\":%s,%s}",json(get(p,"graph",true)),fields);
+}
+
+/* Share the Task 05 compiler, exact Numeric AST and expression limits.
+ * The repair module supplies only values resolved from actual G0 results. */
+const char *
+bl_reuse_predicate(Jsonb *spec, Jsonb *values)
+{
+    Compiled *r = palloc0(sizeof(Compiled));
+    Jsonb *bindings = array(get(spec,"bindings",true),MAX_BINDINGS);
+    Numeric frame[MAX_BINDINGS];
+    bool unknown = false;
+    Value result;
+    int i, j;
+
+    r->nbindings = JB_ROOT_COUNT(bindings);
+    if (!r->nbindings)
+        elog(ERROR,"reuse contract needs at least one binding");
+    for (i=0;i<r->nbindings;i++)
+    {
+        Jsonb *binding = object(getIthJsonbValueFromContainer(&bindings->root,i));
+        char *name = string(get(binding,"name",true));
+        JsonbValue *value = get(values,name,false);
+
+        if (!identifier(name))
+            elog(ERROR,"invalid reuse binding name");
+        for (j=0;j<i;j++)
+            if (!strcmp(r->bindings[j].name,name))
+                elog(ERROR,"duplicate reuse binding name");
+        r->bindings[i].name = name;
+        if (!value || value->type!=jbvNumeric)
+            unknown = true;
+        else
+            frame[i] = value->val.numeric;
+    }
+    r->root = compile_expr(get(spec,"predicate",true),r,1);
+    if (!r->root->boolean)
+        elog(ERROR,"reuse predicate root must be Bool");
+    for (i=0;i<r->nbindings;i++)
+        if (!r->bindings[i].used)
+            elog(ERROR,"unused reuse binding");
+    if (unknown)
+        return "UNKNOWN";
+    result = evaluate(r->root,frame);
+    return !result.known ? "UNKNOWN" : result.boolean ? "TRUE" : "FALSE";
 }
 
 static Binding

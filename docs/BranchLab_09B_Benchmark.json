@@ -1,0 +1,1107 @@
+{
+    "postgres": "PostgreSQL 16.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit",
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "method": "same committed business state; independent RR per attempt; deterministic callbacks; 1 warmup per strategy",
+    "cases": [
+        {
+            "case": "order_true",
+            "warmup": 1,
+            "plan_generation_calls": 1,
+            "plan_generation_ms": 5.09066699999039,
+            "plan_install_ms": 8.180975000072976,
+            "samples": {
+                "conditional": [
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 1,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 1
+                        },
+                        "total_ms": 89.54573700009405,
+                        "validation_ms": 18.0097,
+                        "begin_with_validation_ms": 31.8232590000207,
+                        "binding_and_ast_ms": 4.649465,
+                        "sql_refresh_ms": 36.8019860000004,
+                        "finish_ms": 5.736215999945671,
+                        "record_model_ms": 2.517127000032815,
+                        "model_callback_ms": 0.002679000090211048,
+                        "model_callback_count": 1,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 1,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 1
+                        },
+                        "total_ms": 85.79525000004651,
+                        "validation_ms": 17.518424,
+                        "begin_with_validation_ms": 30.089888000020437,
+                        "binding_and_ast_ms": 4.134965,
+                        "sql_refresh_ms": 35.92970099987269,
+                        "finish_ms": 5.797082000071896,
+                        "record_model_ms": 2.0444520000637567,
+                        "model_callback_ms": 0.002444999950057536,
+                        "model_callback_count": 1,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 1,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 1
+                        },
+                        "total_ms": 88.53738400000566,
+                        "validation_ms": 16.730531,
+                        "begin_with_validation_ms": 29.098975000010796,
+                        "binding_and_ast_ms": 4.288916,
+                        "sql_refresh_ms": 38.91112700000576,
+                        "finish_ms": 5.804321000027812,
+                        "record_model_ms": 2.314630999990186,
+                        "model_callback_ms": 0.002064000000245869,
+                        "model_callback_count": 1,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 1,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 1
+                        },
+                        "total_ms": 87.12429000001976,
+                        "validation_ms": 17.359235,
+                        "begin_with_validation_ms": 29.83317000007446,
+                        "binding_and_ast_ms": 4.202769,
+                        "sql_refresh_ms": 36.48794700006874,
+                        "finish_ms": 5.93629399998008,
+                        "record_model_ms": 2.0980120000331226,
+                        "model_callback_ms": 0.00218700006371364,
+                        "model_callback_count": 1,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 1,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 1
+                        },
+                        "total_ms": 87.36052699998709,
+                        "validation_ms": 16.950865,
+                        "begin_with_validation_ms": 29.631739000024027,
+                        "binding_and_ast_ms": 4.177901,
+                        "sql_refresh_ms": 36.73333299991555,
+                        "finish_ms": 5.979028999945513,
+                        "record_model_ms": 2.3020939999014445,
+                        "model_callback_ms": 0.0020360000689834123,
+                        "model_callback_count": 1,
+                        "viable": true,
+                        "private_intents": 1
+                    }
+                ],
+                "eager": [
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 85.23434500000349,
+                        "validation_ms": 16.728117,
+                        "begin_with_validation_ms": 29.308525000033114,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 37.63505099993836,
+                        "finish_ms": 5.809731999988799,
+                        "record_model_ms": 5.673780000165607,
+                        "model_callback_ms": 0.008254000022134278,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 84.8012279999466,
+                        "validation_ms": 16.87994,
+                        "begin_with_validation_ms": 29.033734999984517,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 36.92357399972934,
+                        "finish_ms": 5.677227999967727,
+                        "record_model_ms": 4.776997999897503,
+                        "model_callback_ms": 0.007686000003559457,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 82.37614799998028,
+                        "validation_ms": 16.997986,
+                        "begin_with_validation_ms": 29.562189999978727,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 36.05242899993755,
+                        "finish_ms": 5.86714700000357,
+                        "record_model_ms": 4.336028000011538,
+                        "model_callback_ms": 0.007016000040493964,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 83.88844099999915,
+                        "validation_ms": 16.865745,
+                        "begin_with_validation_ms": 29.711182000028202,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 37.01003800017588,
+                        "finish_ms": 6.181715000025179,
+                        "record_model_ms": 4.385236000075565,
+                        "model_callback_ms": 0.006821999932071776,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 83.73039600007814,
+                        "validation_ms": 16.571876,
+                        "begin_with_validation_ms": 29.532775999996375,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 36.636829999906695,
+                        "finish_ms": 5.594368999936705,
+                        "record_model_ms": 5.142409999962183,
+                        "model_callback_ms": 0.006340000027194037,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    }
+                ]
+            },
+            "medians": {
+                "conditional": {
+                    "total_ms": 87.36052699998709,
+                    "validation_ms": 17.359235,
+                    "begin_with_validation_ms": 29.83317000007446,
+                    "binding_and_ast_ms": 4.202769,
+                    "sql_refresh_ms": 36.73333299991555,
+                    "finish_ms": 5.804321000027812,
+                    "record_model_ms": 2.3020939999014445,
+                    "model_callback_ms": 0.00218700006371364,
+                    "model_callback_count": 1
+                },
+                "eager": {
+                    "total_ms": 83.88844099999915,
+                    "validation_ms": 16.865745,
+                    "begin_with_validation_ms": 29.532775999996375,
+                    "binding_and_ast_ms": 0,
+                    "sql_refresh_ms": 36.92357399972934,
+                    "finish_ms": 5.809731999988799,
+                    "record_model_ms": 4.776997999897503,
+                    "model_callback_ms": 0.007016000040493964,
+                    "model_callback_count": 2
+                }
+            }
+        },
+        {
+            "case": "order_false",
+            "warmup": 1,
+            "plan_generation_calls": 1,
+            "plan_generation_ms": 5.012753999949382,
+            "plan_install_ms": 7.509898999956022,
+            "samples": {
+                "conditional": [
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 90.79083299991453,
+                        "validation_ms": 18.045689,
+                        "begin_with_validation_ms": 31.250144999944496,
+                        "binding_and_ast_ms": 4.075598,
+                        "sql_refresh_ms": 36.81492999987768,
+                        "finish_ms": 5.960630999993555,
+                        "record_model_ms": 5.224490000045989,
+                        "model_callback_ms": 0.0063410000166186364,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 89.80200700000296,
+                        "validation_ms": 17.677914,
+                        "begin_with_validation_ms": 30.61295700001665,
+                        "binding_and_ast_ms": 4.309538,
+                        "sql_refresh_ms": 37.214887999880375,
+                        "finish_ms": 5.6310790000679845,
+                        "record_model_ms": 4.641717999902539,
+                        "model_callback_ms": 0.006840000082775077,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 98.235724999995,
+                        "validation_ms": 17.475812,
+                        "begin_with_validation_ms": 30.758332000004884,
+                        "binding_and_ast_ms": 4.820513,
+                        "sql_refresh_ms": 41.244828999879246,
+                        "finish_ms": 9.34876400003759,
+                        "record_model_ms": 4.496549999998933,
+                        "model_callback_ms": 0.007334999963859445,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 90.73440199995275,
+                        "validation_ms": 19.664043,
+                        "begin_with_validation_ms": 33.6170849999462,
+                        "binding_and_ast_ms": 4.321148,
+                        "sql_refresh_ms": 35.51066699992589,
+                        "finish_ms": 5.579342000032739,
+                        "record_model_ms": 4.621379000013803,
+                        "model_callback_ms": 0.007400999948004028,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 88.79858700004206,
+                        "validation_ms": 17.409006,
+                        "begin_with_validation_ms": 30.8682710000312,
+                        "binding_and_ast_ms": 4.090592,
+                        "sql_refresh_ms": 36.145204999911584,
+                        "finish_ms": 5.581801000062114,
+                        "record_model_ms": 4.652776999932939,
+                        "model_callback_ms": 0.007372000141003809,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    }
+                ],
+                "eager": [
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 85.35961800009773,
+                        "validation_ms": 18.806403,
+                        "begin_with_validation_ms": 32.530805000078544,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 35.90691500005505,
+                        "finish_ms": 5.485489000079724,
+                        "record_model_ms": 4.518932999985736,
+                        "model_callback_ms": 0.006494999979622662,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 86.97768100000758,
+                        "validation_ms": 18.965775,
+                        "begin_with_validation_ms": 32.26450199997544,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 37.51946299996689,
+                        "finish_ms": 6.051326000033441,
+                        "record_model_ms": 4.437278999944283,
+                        "model_callback_ms": 0.0067679999347092235,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 86.7072719998987,
+                        "validation_ms": 17.822629,
+                        "begin_with_validation_ms": 31.23043699997652,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 37.51022200015086,
+                        "finish_ms": 5.769315000065944,
+                        "record_model_ms": 5.515312999932576,
+                        "model_callback_ms": 0.006716000029882707,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 84.8405350000121,
+                        "validation_ms": 17.663138,
+                        "begin_with_validation_ms": 30.933400999970218,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 36.66225800009215,
+                        "finish_ms": 6.03404599996793,
+                        "record_model_ms": 4.34044200005701,
+                        "model_callback_ms": 0.006041999995431979,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 2,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 84.39478399998279,
+                        "validation_ms": 17.923175,
+                        "begin_with_validation_ms": 30.612854999958472,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 36.6016310000532,
+                        "finish_ms": 5.781729999966956,
+                        "record_model_ms": 4.611669000041729,
+                        "model_callback_ms": 0.006233999897631293,
+                        "model_callback_count": 2,
+                        "viable": true,
+                        "private_intents": 1
+                    }
+                ]
+            },
+            "medians": {
+                "conditional": {
+                    "total_ms": 90.73440199995275,
+                    "validation_ms": 17.677914,
+                    "begin_with_validation_ms": 30.8682710000312,
+                    "binding_and_ast_ms": 4.309538,
+                    "sql_refresh_ms": 36.81492999987768,
+                    "finish_ms": 5.6310790000679845,
+                    "record_model_ms": 4.641717999902539,
+                    "model_callback_ms": 0.007334999963859445,
+                    "model_callback_count": 2
+                },
+                "eager": {
+                    "total_ms": 85.35961800009773,
+                    "validation_ms": 17.923175,
+                    "begin_with_validation_ms": 31.23043699997652,
+                    "binding_and_ast_ms": 0,
+                    "sql_refresh_ms": 36.66225800009215,
+                    "finish_ms": 5.781729999966956,
+                    "record_model_ms": 4.518932999985736,
+                    "model_callback_ms": 0.006494999979622662,
+                    "model_callback_count": 2
+                }
+            }
+        },
+        {
+            "case": "fan_8_0",
+            "warmup": 1,
+            "plan_generation_calls": 1,
+            "plan_generation_ms": 20.790161000036278,
+            "plan_install_ms": 43.968398000060915,
+            "samples": {
+                "conditional": [
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 181.6126420000046,
+                        "validation_ms": 19.610223,
+                        "begin_with_validation_ms": 34.09639100004824,
+                        "binding_and_ast_ms": 37.332132,
+                        "sql_refresh_ms": 41.469695999921896,
+                        "finish_ms": 7.870947000014894,
+                        "record_model_ms": 25.829176000002008,
+                        "model_callback_ms": 0.05425000017567072,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 209.09543899995242,
+                        "validation_ms": 23.219667,
+                        "begin_with_validation_ms": 39.6945909999431,
+                        "binding_and_ast_ms": 45.317723,
+                        "sql_refresh_ms": 48.45139599990489,
+                        "finish_ms": 7.299704999923051,
+                        "record_model_ms": 29.901260000315233,
+                        "model_callback_ms": 0.0625679999757267,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 180.78912999999375,
+                        "validation_ms": 20.627478,
+                        "begin_with_validation_ms": 35.7843930000854,
+                        "binding_and_ast_ms": 37.724223,
+                        "sql_refresh_ms": 41.03666699995756,
+                        "finish_ms": 7.005830000025526,
+                        "record_model_ms": 24.447419000011905,
+                        "model_callback_ms": 0.056942999890452484,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 176.50962300001538,
+                        "validation_ms": 19.288003,
+                        "begin_with_validation_ms": 33.52294499995878,
+                        "binding_and_ast_ms": 36.279352,
+                        "sql_refresh_ms": 42.20976100009466,
+                        "finish_ms": 6.745640000076492,
+                        "record_model_ms": 24.25236399994901,
+                        "model_callback_ms": 0.07248499980505585,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 177.96480599997722,
+                        "validation_ms": 19.454622,
+                        "begin_with_validation_ms": 34.18183999997382,
+                        "binding_and_ast_ms": 35.749999,
+                        "sql_refresh_ms": 42.03736000022218,
+                        "finish_ms": 7.141308999962348,
+                        "record_model_ms": 24.694720000184134,
+                        "model_callback_ms": 0.06101799988300627,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    }
+                ],
+                "eager": [
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 144.2031980000138,
+                        "validation_ms": 20.047015,
+                        "begin_with_validation_ms": 34.989587999916694,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 43.94514099999469,
+                        "finish_ms": 7.315815999959341,
+                        "record_model_ms": 26.241205000019363,
+                        "model_callback_ms": 0.05496799985849066,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 133.22096499996405,
+                        "validation_ms": 20.458454,
+                        "begin_with_validation_ms": 34.77649499996005,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 41.3560319999533,
+                        "finish_ms": 7.531603999950676,
+                        "record_model_ms": 22.2385869997197,
+                        "model_callback_ms": 0.042301000121369725,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 136.79553599990868,
+                        "validation_ms": 20.178997,
+                        "begin_with_validation_ms": 34.91323699995519,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 42.29026100017563,
+                        "finish_ms": 6.825545999959104,
+                        "record_model_ms": 23.073576000228968,
+                        "model_callback_ms": 0.04340200007391104,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 134.23516499995003,
+                        "validation_ms": 18.202852,
+                        "begin_with_validation_ms": 32.95250600001509,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 42.70050899992839,
+                        "finish_ms": 8.08068200001344,
+                        "record_model_ms": 22.710419000190996,
+                        "model_callback_ms": 0.0445519997356314,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 141.62889199997153,
+                        "validation_ms": 21.255412,
+                        "begin_with_validation_ms": 37.13504200004536,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 42.93178700004319,
+                        "finish_ms": 6.784497000012379,
+                        "record_model_ms": 24.494970999967336,
+                        "model_callback_ms": 0.05694899994068692,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    }
+                ]
+            },
+            "medians": {
+                "conditional": {
+                    "total_ms": 180.78912999999375,
+                    "validation_ms": 19.610223,
+                    "begin_with_validation_ms": 34.18183999997382,
+                    "binding_and_ast_ms": 37.332132,
+                    "sql_refresh_ms": 42.03736000022218,
+                    "finish_ms": 7.141308999962348,
+                    "record_model_ms": 24.694720000184134,
+                    "model_callback_ms": 0.06101799988300627,
+                    "model_callback_count": 9
+                },
+                "eager": {
+                    "total_ms": 136.79553599990868,
+                    "validation_ms": 20.178997,
+                    "begin_with_validation_ms": 34.91323699995519,
+                    "binding_and_ast_ms": 0,
+                    "sql_refresh_ms": 42.70050899992839,
+                    "finish_ms": 7.315815999959341,
+                    "record_model_ms": 23.073576000228968,
+                    "model_callback_ms": 0.0445519997356314,
+                    "model_callback_count": 9
+                }
+            }
+        },
+        {
+            "case": "fan_8_1",
+            "warmup": 1,
+            "plan_generation_calls": 1,
+            "plan_generation_ms": 20.63876599993364,
+            "plan_install_ms": 45.264685000006466,
+            "samples": {
+                "conditional": [
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 1,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 8
+                        },
+                        "total_ms": 158.49980699999833,
+                        "validation_ms": 18.383944,
+                        "begin_with_validation_ms": 32.42463799995221,
+                        "binding_and_ast_ms": 35.459261,
+                        "sql_refresh_ms": 41.17394299998978,
+                        "finish_ms": 7.145816999923227,
+                        "record_model_ms": 2.1038169999201273,
+                        "model_callback_ms": 0.0024160000293704798,
+                        "model_callback_count": 1,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 1,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 8
+                        },
+                        "total_ms": 167.94362300004195,
+                        "validation_ms": 19.864566,
+                        "begin_with_validation_ms": 35.81076800003302,
+                        "binding_and_ast_ms": 37.186915,
+                        "sql_refresh_ms": 42.65120399998068,
+                        "finish_ms": 6.822606000014275,
+                        "record_model_ms": 3.1273130000499805,
+                        "model_callback_ms": 0.0027029999500882695,
+                        "model_callback_count": 1,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 1,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 8
+                        },
+                        "total_ms": 158.25987899995653,
+                        "validation_ms": 19.417765,
+                        "begin_with_validation_ms": 33.623988999920584,
+                        "binding_and_ast_ms": 34.346822,
+                        "sql_refresh_ms": 40.1978729998973,
+                        "finish_ms": 7.22429600000396,
+                        "record_model_ms": 2.32227900005455,
+                        "model_callback_ms": 0.0023570000848849304,
+                        "model_callback_count": 1,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 1,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 8
+                        },
+                        "total_ms": 167.37924100004875,
+                        "validation_ms": 18.951395,
+                        "begin_with_validation_ms": 33.15990500004773,
+                        "binding_and_ast_ms": 38.667248,
+                        "sql_refresh_ms": 41.140669000014896,
+                        "finish_ms": 7.063357999982145,
+                        "record_model_ms": 2.1176109999032633,
+                        "model_callback_ms": 0.0022519999447467853,
+                        "model_callback_count": 1,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 1,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 8
+                        },
+                        "total_ms": 156.99867700004688,
+                        "validation_ms": 18.478718,
+                        "begin_with_validation_ms": 32.657155000038074,
+                        "binding_and_ast_ms": 35.518993,
+                        "sql_refresh_ms": 39.60266599995066,
+                        "finish_ms": 6.454953000002206,
+                        "record_model_ms": 2.3930950000021767,
+                        "model_callback_ms": 0.002481000024090463,
+                        "model_callback_count": 1,
+                        "viable": true,
+                        "private_intents": 1
+                    }
+                ],
+                "eager": [
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 127.95371099991826,
+                        "validation_ms": 18.684949,
+                        "begin_with_validation_ms": 32.6294379999581,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 39.44207799997912,
+                        "finish_ms": 6.664365000006001,
+                        "record_model_ms": 22.554581000122198,
+                        "model_callback_ms": 0.05304000012529286,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 129.92513400001826,
+                        "validation_ms": 18.94368,
+                        "begin_with_validation_ms": 33.270366000010654,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 39.85645000000204,
+                        "finish_ms": 7.337155000072926,
+                        "record_model_ms": 21.950279999941813,
+                        "model_callback_ms": 0.051069999926767196,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 131.80363900005432,
+                        "validation_ms": 19.123638,
+                        "begin_with_validation_ms": 33.59314400006497,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 40.10325099977763,
+                        "finish_ms": 6.259987000021283,
+                        "record_model_ms": 22.9194319998669,
+                        "model_callback_ms": 0.07600600008572655,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 144.61020299995653,
+                        "validation_ms": 21.640309,
+                        "begin_with_validation_ms": 36.630242999990514,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 47.22239799991712,
+                        "finish_ms": 7.315603999927589,
+                        "record_model_ms": 22.959502999924553,
+                        "model_callback_ms": 0.06194899992806313,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 9,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 134.82089499996164,
+                        "validation_ms": 20.524222,
+                        "begin_with_validation_ms": 34.80467099996076,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 42.316255999821806,
+                        "finish_ms": 6.697368000004644,
+                        "record_model_ms": 22.959662999710417,
+                        "model_callback_ms": 0.061010999843347236,
+                        "model_callback_count": 9,
+                        "viable": true,
+                        "private_intents": 1
+                    }
+                ]
+            },
+            "medians": {
+                "conditional": {
+                    "total_ms": 158.49980699999833,
+                    "validation_ms": 18.951395,
+                    "begin_with_validation_ms": 33.15990500004773,
+                    "binding_and_ast_ms": 35.518993,
+                    "sql_refresh_ms": 41.140669000014896,
+                    "finish_ms": 7.063357999982145,
+                    "record_model_ms": 2.32227900005455,
+                    "model_callback_ms": 0.0024160000293704798,
+                    "model_callback_count": 1
+                },
+                "eager": {
+                    "total_ms": 131.80363900005432,
+                    "validation_ms": 19.123638,
+                    "begin_with_validation_ms": 33.59314400006497,
+                    "binding_and_ast_ms": 0,
+                    "sql_refresh_ms": 40.10325099977763,
+                    "finish_ms": 6.697368000004644,
+                    "record_model_ms": 22.9194319998669,
+                    "model_callback_ms": 0.061010999843347236,
+                    "model_callback_count": 9
+                }
+            }
+        },
+        {
+            "case": "fan_32_0.5",
+            "warmup": 1,
+            "plan_generation_calls": 1,
+            "plan_generation_ms": 77.89029499997469,
+            "plan_install_ms": 289.3645510000624,
+            "samples": {
+                "conditional": [
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 17,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 16
+                        },
+                        "total_ms": 474.8406229999773,
+                        "validation_ms": 23.955517,
+                        "begin_with_validation_ms": 43.902858000024025,
+                        "binding_and_ast_ms": 158.203526,
+                        "sql_refresh_ms": 58.3825149999484,
+                        "finish_ms": 12.465542999962054,
+                        "record_model_ms": 48.93395999965833,
+                        "model_callback_ms": 0.14473900000666617,
+                        "model_callback_count": 17,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 17,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 16
+                        },
+                        "total_ms": 467.02370999992127,
+                        "validation_ms": 24.311549,
+                        "begin_with_validation_ms": 43.77530099998239,
+                        "binding_and_ast_ms": 155.962124,
+                        "sql_refresh_ms": 58.68621900015114,
+                        "finish_ms": 12.343876000045384,
+                        "record_model_ms": 47.05665900019085,
+                        "model_callback_ms": 0.1450419998718644,
+                        "model_callback_count": 17,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 17,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 16
+                        },
+                        "total_ms": 526.9955819999268,
+                        "validation_ms": 24.344319,
+                        "begin_with_validation_ms": 43.53055699994002,
+                        "binding_and_ast_ms": 227.754215,
+                        "sql_refresh_ms": 57.912432000080116,
+                        "finish_ms": 13.369231000069703,
+                        "record_model_ms": 46.551656999895386,
+                        "model_callback_ms": 0.19421600006808148,
+                        "model_callback_count": 17,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 17,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 16
+                        },
+                        "total_ms": 525.102382,
+                        "validation_ms": 22.347496,
+                        "begin_with_validation_ms": 40.424369999982446,
+                        "binding_and_ast_ms": 231.987769,
+                        "sql_refresh_ms": 54.82513699996616,
+                        "finish_ms": 13.100108999992699,
+                        "record_model_ms": 46.571690999940074,
+                        "model_callback_ms": 0.17636399979892303,
+                        "model_callback_count": 17,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "conditional",
+                        "counts": {
+                            "REEXECUTE": 17,
+                            "SQL_REFRESH": 4,
+                            "REUSE_SEMANTIC": 16
+                        },
+                        "total_ms": 529.1991870000174,
+                        "validation_ms": 22.788026,
+                        "begin_with_validation_ms": 40.66855799999303,
+                        "binding_and_ast_ms": 230.397303,
+                        "sql_refresh_ms": 58.240305000140324,
+                        "finish_ms": 13.010654999902727,
+                        "record_model_ms": 47.38411300002099,
+                        "model_callback_ms": 0.17763500045475666,
+                        "model_callback_count": 17,
+                        "viable": true,
+                        "private_intents": 1
+                    }
+                ],
+                "eager": [
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 33,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 318.0022970000209,
+                        "validation_ms": 23.390328,
+                        "begin_with_validation_ms": 42.76684199999181,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 59.79876399987916,
+                        "finish_ms": 11.244732999898588,
+                        "record_model_ms": 90.18215100024918,
+                        "model_callback_ms": 0.3377089999503369,
+                        "model_callback_count": 33,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 33,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 302.9516679999915,
+                        "validation_ms": 26.685275,
+                        "begin_with_validation_ms": 46.57929799998328,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 56.05387300010989,
+                        "finish_ms": 11.798407000014777,
+                        "record_model_ms": 83.21621799984769,
+                        "model_callback_ms": 0.271752000116976,
+                        "model_callback_count": 33,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 33,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 292.5932229999262,
+                        "validation_ms": 22.930921,
+                        "begin_with_validation_ms": 40.96568099998876,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 56.80606799990073,
+                        "finish_ms": 12.02384099997289,
+                        "record_model_ms": 82.1670619999395,
+                        "model_callback_ms": 0.23289300031592575,
+                        "model_callback_count": 33,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 33,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 292.30122599994957,
+                        "validation_ms": 22.265856,
+                        "begin_with_validation_ms": 40.360542000030364,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 56.38861999989331,
+                        "finish_ms": 12.512114000060137,
+                        "record_model_ms": 80.59177100005854,
+                        "model_callback_ms": 0.23279200001979916,
+                        "model_callback_count": 33,
+                        "viable": true,
+                        "private_intents": 1
+                    },
+                    {
+                        "strategy": "eager",
+                        "counts": {
+                            "REEXECUTE": 33,
+                            "SQL_REFRESH": 4
+                        },
+                        "total_ms": 293.0590689999235,
+                        "validation_ms": 23.024671,
+                        "begin_with_validation_ms": 42.584229999988565,
+                        "binding_and_ast_ms": 0,
+                        "sql_refresh_ms": 56.87854900008915,
+                        "finish_ms": 12.130297999988215,
+                        "record_model_ms": 80.39733700013585,
+                        "model_callback_ms": 0.2380879999464014,
+                        "model_callback_count": 33,
+                        "viable": true,
+                        "private_intents": 1
+                    }
+                ]
+            },
+            "medians": {
+                "conditional": {
+                    "total_ms": 525.102382,
+                    "validation_ms": 23.955517,
+                    "begin_with_validation_ms": 43.53055699994002,
+                    "binding_and_ast_ms": 227.754215,
+                    "sql_refresh_ms": 58.240305000140324,
+                    "finish_ms": 13.010654999902727,
+                    "record_model_ms": 47.05665900019085,
+                    "model_callback_ms": 0.17636399979892303,
+                    "model_callback_count": 17
+                },
+                "eager": {
+                    "total_ms": 293.0590689999235,
+                    "validation_ms": 23.024671,
+                    "begin_with_validation_ms": 42.584229999988565,
+                    "binding_and_ast_ms": 0,
+                    "sql_refresh_ms": 56.80606799990073,
+                    "finish_ms": 12.02384099997289,
+                    "record_model_ms": 82.1670619999395,
+                    "model_callback_ms": 0.2380879999464014,
+                    "model_callback_count": 33
+                }
+            }
+        }
+    ]
+}

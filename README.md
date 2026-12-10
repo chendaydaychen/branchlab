@@ -35,6 +35,10 @@ intents and reads of their historical private view. Validation keeps private
 provenance and independent key-collision obligations; see the
 [task 09A report](docs/BranchLab_09A_Implementation_Report.md).
 Legacy graphs still execute real INSERTs. Staged metadata COMMIT publishes no business rows.
+Extension 1.8 adds task 09B's local model reexecution and parameterized reuse.
+Repair refreshes controlled SQL in a separate staged graph within one RR
+transaction and records the origin of each candidate output. See the
+[task 09B report](docs/BranchLab_09B_Implementation_Report.md).
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

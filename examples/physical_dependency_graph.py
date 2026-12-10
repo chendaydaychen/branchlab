@@ -9,15 +9,16 @@ from psycopg import sql
 from branchlab.physical_graph import PhysicalGraph
 
 
-def run(db, *, on_sealed=None, on_released=None, server_predicates=None, staged=False):
+def run(db, *, on_sealed=None, on_released=None, server_predicates=None, staged=False,
+        b_weight=20, y_capacity=10, logistics_filter=None):
     schema = "g0_demo_" + uuid4().hex
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
     servers, logistics, orders = (f"{schema}.{name}" for name in ("servers", "logistics", "orders"))
     db.execute(f"CREATE TABLE {servers}(id text PRIMARY KEY, price int, memory int, weight int, brand text)")
     db.execute(f"CREATE TABLE {logistics}(id text PRIMARY KEY, max_weight int)")
     db.execute(f"CREATE TABLE {orders}(id int PRIMARY KEY, server_id text, logistics_id text)")
-    db.execute(f"INSERT INTO {servers} VALUES ('A',8000,128,15,'BrandA'),('B',7000,64,20,'BrandB')")
-    db.execute(f"INSERT INTO {logistics} VALUES ('X',30),('Y',10)")
+    db.execute(f"INSERT INTO {servers} VALUES ('A',8000,128,15,'BrandA'),('B',7000,64,%s,'BrandB')", (b_weight,))
+    db.execute(f"INSERT INTO {logistics} VALUES ('X',30),('Y',%s)", (y_capacity,))
     graph = PhysicalGraph(db, "order_" + uuid4().hex, staged=staged)
     for relation in (servers, logistics, orders):
         graph.register(relation)
@@ -27,7 +28,7 @@ def run(db, *, on_sealed=None, on_released=None, server_predicates=None, staged=
     ] if server_predicates is None else server_predicates)
     l1 = graph.invoke_llm("L1", lambda ctx: {"server": ctx["inputs"][0]["value"][0]["id"]},
                           "选择符合价格和内存要求的服务器", inputs=[q1])
-    q2 = graph.read("Q2", logistics, controls=[l1])
+    q2 = graph.read("Q2", logistics, controls=[l1], ordering_controls=staged, filter=logistics_filter)
 
     def choose_logistics(ctx):
         server = next(row for row in ctx["inputs"][0]["value"]
@@ -42,7 +43,7 @@ def run(db, *, on_sealed=None, on_released=None, server_predicates=None, staged=
     q3 = write("Q3", orders, {"id": order_id}, bindings=[
         {"column": "server_id", "node": l1, "key": "server"},
         {"column": "logistics_id", "node": l2, "key": "logistics"},
-    ], controls=[l2])
+    ], controls=[l2], **({"ordering_controls": True} if staged else {}))
     if staged:
         q4 = graph.read("Q4", orders, filter={"id": order_id})
         assert graph.record(q4)["result_ref"] == [{"id": order_id, "server_id": "A", "logistics_id": "X"}]

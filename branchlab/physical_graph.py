@@ -4,6 +4,7 @@ The caller owns physical transactions and logical graph lifetime. This module
 does not commit, publish, or change the legacy runtime's behavior.
 """
 from psycopg.types.json import Jsonb
+from branchlab.exact_json import dumps, loads
 
 
 class PhysicalGraph:
@@ -22,18 +23,27 @@ class PhysicalGraph:
     def register(self, relation):
         return self.call("register", relation=relation)
 
-    def read(self, event, relation, *, filter=None, predicates=(), bindings=(), controls=()):
+    def call_exact(self, operation, **payload):
+        result = self.db.execute(
+            "SELECT branchlab_g0.call(%s,%s::jsonb)::text",
+            (operation, dumps(dict(payload, graph=self.transaction_id))),
+        ).fetchone()[0]
+        return loads(result)
+
+    def read(self, event, relation, *, filter=None, predicates=(), bindings=(), controls=(), ordering_controls=False):
         return self.call("read", event=event, relation=relation, filter=filter or {},
                          predicates=list(predicates), bindings=list(bindings),
-                         controls=list(controls))["node"]
+                         controls=list(controls),
+                         **({"ordering_controls": True} if ordering_controls else {}))["node"]
 
     def insert(self, event, relation, values, *, bindings=(), controls=()):
         return self.call("insert", event=event, relation=relation, values=values,
                          bindings=list(bindings), controls=list(controls))["node"]
 
-    def stage_insert(self, event, relation, values, *, bindings=(), controls=()):
+    def stage_insert(self, event, relation, values, *, bindings=(), controls=(), ordering_controls=False):
         return self.call("stage_insert",event=event,relation=relation,values=values,
-                         bindings=list(bindings),controls=list(controls))["node"]
+                         bindings=list(bindings),controls=list(controls),
+                         **({"ordering_controls": True} if ordering_controls else {}))["node"]
 
     def private_write_set(self):
         return self.call("get_private_write_set")
