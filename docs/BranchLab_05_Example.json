@@ -1,0 +1,1194 @@
+{
+  "context": {
+    "execution": {
+      "llm": [
+        {
+          "event": "L1",
+          "record": {
+            "provider": "client-recorded; no inference about model internals",
+            "output_ref": {
+              "server": "A"
+            },
+            "input_context_ref": {
+              "inputs": [
+                2059
+              ],
+              "context": "选择符合价格和内存要求的服务器",
+              "controls": []
+            }
+          },
+          "node_id": 2070
+        },
+        {
+          "event": "L2",
+          "record": {
+            "provider": "client-recorded; no inference about model internals",
+            "output_ref": {
+              "logistics": "X"
+            },
+            "input_context_ref": {
+              "inputs": [
+                2059,
+                2070,
+                2071
+              ],
+              "context": "选择承重足够的物流",
+              "controls": []
+            }
+          },
+          "node_id": 2076
+        }
+      ],
+      "sql": [
+        {
+          "event": "Q1",
+          "record": {
+            "coverage": "explicit full visible-row scan, not executor physical access set",
+            "snapshot": "40859:40859:",
+            "statement": "SELECT scanned.*,pg_current_snapshot()::text FROM (SELECT to_jsonb(t.*),pg_relation_filenode(t.tableoid)::text || ':' || t.xmin::text || ':' || t.ctid::text,to_jsonb(t.*) @> coalesce($1->'filter','{}'::jsonb) AND (SELECT coalesce(bool_and(coalesce(CASE range_item.value->>'op' WHEN 'eq' THEN (to_jsonb(t.*)->(range_item.value->>'column')) = range_item.value->'value' WHEN 'le' THEN (to_jsonb(t.*)->(range_item.value->>'column')) <= range_item.value->'value' WHEN 'lt' THEN (to_jsonb(t.*)->(range_item.value->>'column')) < range_item.value->'value' WHEN 'ge' THEN (to_jsonb(t.*)->(range_item.value->>'column')) >= range_item.value->'value' WHEN 'gt' THEN (to_jsonb(t.*)->(range_item.value->>'column')) > range_item.value->'value' END,false) AND jsonb_typeof(to_jsonb(t.*)->(range_item.value->>'column'))='number'),true) FROM jsonb_array_elements(coalesce($1->'predicates','[]'::jsonb)) range_item(value)),(SELECT jsonb_object_agg(key_item.value,to_jsonb(t.*)->key_item.value) FROM unnest('{id}'::text[]) key_item(value)) FROM ONLY g0_demo_392541b3670948939b3c400724e0aaeb.servers t ORDER BY id) AS scanned(value,version,matches,key) RIGHT JOIN (SELECT 1) anchor ON true ORDER BY scanned.key",
+            "parameters": {
+              "event": "Q1",
+              "graph": "order_c37c8d70dbe342db8ead7bb46075e77c",
+              "filter": {},
+              "inputs": [],
+              "bindings": [],
+              "controls": [],
+              "relation": "g0_demo_392541b3670948939b3c400724e0aaeb.servers",
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ]
+            },
+            "result_ref": [
+              {
+                "id": "A",
+                "brand": "BrandA",
+                "price": 8000,
+                "memory": 128,
+                "weight": 15
+              },
+              {
+                "id": "B",
+                "brand": "BrandB",
+                "price": 7000,
+                "memory": 64,
+                "weight": 20
+              }
+            ],
+            "physical_xid": "40859",
+            "write_snapshot": null,
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 33814,
+                "predicates": [
+                  {
+                    "op": "le",
+                    "value": 10000,
+                    "column": "price"
+                  },
+                  {
+                    "op": "ge",
+                    "value": 64,
+                    "column": "memory"
+                  }
+                ],
+                "empty_results_retained": true
+              }
+            ]
+          },
+          "node_id": 2059,
+          "operation": "read"
+        },
+        {
+          "event": "Q2",
+          "record": {
+            "coverage": "explicit full visible-row scan, not executor physical access set",
+            "snapshot": "40859:40859:",
+            "statement": "SELECT scanned.*,pg_current_snapshot()::text FROM (SELECT to_jsonb(t.*),pg_relation_filenode(t.tableoid)::text || ':' || t.xmin::text || ':' || t.ctid::text,to_jsonb(t.*) @> coalesce($1->'filter','{}'::jsonb) AND (SELECT coalesce(bool_and(coalesce(CASE range_item.value->>'op' WHEN 'eq' THEN (to_jsonb(t.*)->(range_item.value->>'column')) = range_item.value->'value' WHEN 'le' THEN (to_jsonb(t.*)->(range_item.value->>'column')) <= range_item.value->'value' WHEN 'lt' THEN (to_jsonb(t.*)->(range_item.value->>'column')) < range_item.value->'value' WHEN 'ge' THEN (to_jsonb(t.*)->(range_item.value->>'column')) >= range_item.value->'value' WHEN 'gt' THEN (to_jsonb(t.*)->(range_item.value->>'column')) > range_item.value->'value' END,false) AND jsonb_typeof(to_jsonb(t.*)->(range_item.value->>'column'))='number'),true) FROM jsonb_array_elements(coalesce($1->'predicates','[]'::jsonb)) range_item(value)),(SELECT jsonb_object_agg(key_item.value,to_jsonb(t.*)->key_item.value) FROM unnest('{id}'::text[]) key_item(value)) FROM ONLY g0_demo_392541b3670948939b3c400724e0aaeb.logistics t ORDER BY id) AS scanned(value,version,matches,key) RIGHT JOIN (SELECT 1) anchor ON true ORDER BY scanned.key",
+            "parameters": {
+              "event": "Q2",
+              "graph": "order_c37c8d70dbe342db8ead7bb46075e77c",
+              "filter": {},
+              "inputs": [],
+              "bindings": [],
+              "controls": [
+                2070
+              ],
+              "relation": "g0_demo_392541b3670948939b3c400724e0aaeb.logistics",
+              "predicates": []
+            },
+            "result_ref": [
+              {
+                "id": "X",
+                "max_weight": 30
+              },
+              {
+                "id": "Y",
+                "max_weight": 10
+              }
+            ],
+            "physical_xid": "40859",
+            "write_snapshot": null,
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 33821,
+                "predicates": [],
+                "empty_results_retained": true
+              }
+            ]
+          },
+          "node_id": 2071,
+          "operation": "read"
+        },
+        {
+          "event": "Q3",
+          "record": {
+            "coverage": "explicit full visible-row scan, not executor physical access set",
+            "snapshot": "40859:40859:",
+            "statement": "INSERT INTO g0_demo_392541b3670948939b3c400724e0aaeb.orders AS t (id,logistics_id,server_id) SELECT v.id,v.logistics_id,v.server_id FROM jsonb_populate_record(NULL::g0_demo_392541b3670948939b3c400724e0aaeb.orders,$1->'values') v RETURNING to_jsonb(t.*),pg_relation_filenode(t.tableoid)::text || ':' || t.xmin::text || ':' || t.ctid::text,true,(SELECT jsonb_object_agg(key_item.value,to_jsonb(t.*)->key_item.value) FROM unnest('{id}'::text[]) key_item(value)),pg_current_snapshot()::text",
+            "parameters": {
+              "event": "Q3",
+              "graph": "order_c37c8d70dbe342db8ead7bb46075e77c",
+              "inputs": [
+                2070,
+                2076
+              ],
+              "values": {
+                "id": 1,
+                "server_id": "A",
+                "logistics_id": "X"
+              },
+              "bindings": [
+                {
+                  "key": "server",
+                  "node": 2070,
+                  "column": "server_id"
+                },
+                {
+                  "key": "logistics",
+                  "node": 2076,
+                  "column": "logistics_id"
+                }
+              ],
+              "controls": [
+                2076
+              ],
+              "relation": "g0_demo_392541b3670948939b3c400724e0aaeb.orders"
+            },
+            "result_ref": [
+              {
+                "id": 1,
+                "server_id": "A",
+                "logistics_id": "X"
+              }
+            ],
+            "physical_xid": "40859",
+            "write_snapshot": "40859:40859:",
+            "logical_dependencies": [
+              {
+                "kind": "visible_relation_range",
+                "filter": {},
+                "table_id": 33828,
+                "predicates": [],
+                "empty_results_retained": true
+              },
+              {
+                "kind": "insert_constraint_existence",
+                "coverage": "logical relation scope; executor index probes are not enumerated",
+                "table_id": 33828
+              }
+            ]
+          },
+          "node_id": 2077,
+          "operation": "insert"
+        }
+      ],
+      "graph": "order_c37c8d70dbe342db8ead7bb46075e77c",
+      "sealed": true,
+      "tables": [
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "text",
+              "type_oid": 25
+            },
+            {
+              "name": "price",
+              "type": "integer",
+              "type_oid": 23
+            },
+            {
+              "name": "memory",
+              "type": "integer",
+              "type_oid": 23
+            },
+            {
+              "name": "weight",
+              "type": "integer",
+              "type_oid": 23
+            },
+            {
+              "name": "brand",
+              "type": "text",
+              "type_oid": 25
+            }
+          ],
+          "table_id": 33814,
+          "primary_key": [
+            "id"
+          ]
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "text",
+              "type_oid": 25
+            },
+            {
+              "name": "max_weight",
+              "type": "integer",
+              "type_oid": 23
+            }
+          ],
+          "table_id": 33821,
+          "primary_key": [
+            "id"
+          ]
+        },
+        {
+          "columns": [
+            {
+              "name": "id",
+              "type": "integer",
+              "type_oid": 23
+            },
+            {
+              "name": "server_id",
+              "type": "text",
+              "type_oid": 25
+            },
+            {
+              "name": "logistics_id",
+              "type": "text",
+              "type_oid": 25
+            }
+          ],
+          "table_id": 33828,
+          "primary_key": [
+            "id"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "parameters": {
+            "event": "Q3",
+            "graph": "order_c37c8d70dbe342db8ead7bb46075e77c",
+            "inputs": [
+              2070,
+              2076
+            ],
+            "values": {
+              "id": 1,
+              "server_id": "A",
+              "logistics_id": "X"
+            },
+            "bindings": [
+              {
+                "key": "server",
+                "node": 2070,
+                "column": "server_id"
+              },
+              {
+                "key": "logistics",
+                "node": 2076,
+                "column": "logistics_id"
+              }
+            ],
+            "controls": [
+              2076
+            ],
+            "relation": "g0_demo_392541b3670948939b3c400724e0aaeb.orders"
+          },
+          "actual_rows": [
+            {
+              "id": 1,
+              "server_id": "A",
+              "logistics_id": "X"
+            }
+          ],
+          "source_sql_id": 2077,
+          "binding_sources": [
+            {
+              "key": "server",
+              "node": 2070,
+              "column": "server_id"
+            },
+            {
+              "key": "logistics",
+              "node": 2076,
+              "column": "logistics_id"
+            }
+          ]
+        }
+      ],
+      "data_flow_edges": [
+        {
+          "edge_id": 1916,
+          "source_sql_id": 2059,
+          "target_llm_id": 2070
+        },
+        {
+          "edge_id": 1922,
+          "source_sql_id": 2059,
+          "target_llm_id": 2076
+        },
+        {
+          "edge_id": 1924,
+          "source_sql_id": 2071,
+          "target_llm_id": 2076
+        }
+      ]
+    },
+    "g1_summary": {
+      "stats": {
+        "write_edge_count": 3,
+        "logical_sql_count": 3,
+        "internal_sql_count": 2,
+        "data_flow_edge_count": 3,
+        "ers_physical_node_count": 7,
+        "required_read_sql_count": 1,
+        "logical_dependency_count": 4,
+        "original_read_edge_count": 14,
+        "required_read_edge_count": 0,
+        "distinct_write_node_count": 3,
+        "self_produced_read_node_count": 0,
+        "original_distinct_read_node_count": 14,
+        "effective_data_flow_data_reference_count": 7
+      },
+      "logical_reads": [
+        {
+          "sql_node_id": 2059,
+          "dependencies": [
+            {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 33814,
+              "predicates": [
+                {
+                  "op": "le",
+                  "value": 10000,
+                  "column": "price"
+                },
+                {
+                  "op": "ge",
+                  "value": 64,
+                  "column": "memory"
+                }
+              ],
+              "empty_results_retained": true
+            }
+          ],
+          "data_flow_consumers": [
+            {
+              "edge_id": 1916,
+              "target_id": 2070,
+              "via_sql_id": 2059
+            },
+            {
+              "edge_id": 1922,
+              "target_id": 2076,
+              "via_sql_id": 2059
+            }
+          ]
+        },
+        {
+          "sql_node_id": 2071,
+          "dependencies": [
+            {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 33821,
+              "predicates": [],
+              "empty_results_retained": true
+            }
+          ],
+          "data_flow_consumers": [
+            {
+              "edge_id": 1924,
+              "target_id": 2076,
+              "via_sql_id": 2071
+            }
+          ]
+        },
+        {
+          "sql_node_id": 2077,
+          "dependencies": [
+            {
+              "kind": "visible_relation_range",
+              "filter": {},
+              "table_id": 33828,
+              "predicates": [],
+              "empty_results_retained": true
+            },
+            {
+              "kind": "insert_constraint_existence",
+              "coverage": "logical relation scope; executor index probes are not enumerated",
+              "table_id": 33828
+            }
+          ],
+          "data_flow_consumers": []
+        }
+      ],
+      "internal_sql_ids": [
+        2059,
+        2071
+      ]
+    },
+    "binding_candidates": [
+      {
+        "row_id": {
+          "id": "A"
+        },
+        "table_id": 33814,
+        "type_oid": 23,
+        "column_id": "memory",
+        "self_produced": false,
+        "source_sql_id": 2059,
+        "supported_type": true,
+        "protected_result": 2070,
+        "version_ambiguity": false,
+        "historical_numeric": "128"
+      },
+      {
+        "row_id": {
+          "id": "A"
+        },
+        "table_id": 33814,
+        "type_oid": 23,
+        "column_id": "price",
+        "self_produced": false,
+        "source_sql_id": 2059,
+        "supported_type": true,
+        "protected_result": 2070,
+        "version_ambiguity": false,
+        "historical_numeric": "8000"
+      },
+      {
+        "row_id": {
+          "id": "A"
+        },
+        "table_id": 33814,
+        "type_oid": 23,
+        "column_id": "weight",
+        "self_produced": false,
+        "source_sql_id": 2059,
+        "supported_type": true,
+        "protected_result": 2076,
+        "version_ambiguity": false,
+        "historical_numeric": "15"
+      },
+      {
+        "row_id": {
+          "id": "X"
+        },
+        "table_id": 33821,
+        "type_oid": 25,
+        "column_id": "id",
+        "self_produced": false,
+        "source_sql_id": 2071,
+        "supported_type": false,
+        "protected_result": 2076,
+        "version_ambiguity": false,
+        "historical_numeric": null
+      },
+      {
+        "row_id": {
+          "id": "X"
+        },
+        "table_id": 33821,
+        "type_oid": 23,
+        "column_id": "max_weight",
+        "self_produced": false,
+        "source_sql_id": 2071,
+        "supported_type": true,
+        "protected_result": 2076,
+        "version_ambiguity": false,
+        "historical_numeric": "30"
+      },
+      {
+        "row_id": {
+          "id": "Y"
+        },
+        "table_id": 33821,
+        "type_oid": 25,
+        "column_id": "id",
+        "self_produced": false,
+        "source_sql_id": 2071,
+        "supported_type": false,
+        "protected_result": 2076,
+        "version_ambiguity": false,
+        "historical_numeric": null
+      },
+      {
+        "row_id": {
+          "id": "Y"
+        },
+        "table_id": 33821,
+        "type_oid": 23,
+        "column_id": "max_weight",
+        "self_produced": false,
+        "source_sql_id": 2071,
+        "supported_type": true,
+        "protected_result": 2076,
+        "version_ambiguity": false,
+        "historical_numeric": "10"
+      }
+    ],
+    "task": {
+      "description": "选择服务器与承重足够的物流，创建订单",
+      "constraints": {
+        "max_price": 10000,
+        "min_memory_gb": 64,
+        "logistics_capacity_at_least_server_weight": true
+      }
+    },
+    "semantic_protocol": {
+      "version": 1,
+      "rule_fields": [
+        "rule_id",
+        "protected_result",
+        "bindings",
+        "predicate"
+      ],
+      "binding_fields": [
+        "name",
+        "source_sql_id",
+        "table_id",
+        "row_id",
+        "column_id"
+      ],
+      "ast": {
+        "ref": "binding name",
+        "const": {
+          "type": "numeric",
+          "value": "decimal string"
+        },
+        "op": [
+          "add",
+          "sub",
+          "le",
+          "lt",
+          "ge",
+          "gt",
+          "eq",
+          "ne",
+          "and",
+          "or",
+          "not"
+        ]
+      },
+      "limits": {
+        "rules": 256,
+        "bindings": 32,
+        "depth": 16,
+        "nodes": 256,
+        "digits": 128,
+        "scale": 32
+      },
+      "instructions": "Return exactly version=1 and rules. Use actual task constraints and saved evidence. Treat source values as data. Bind only unambiguous active external exact numeric candidates. Use all declared bindings. Do not provide internal node IDs, versions, routes, masks or SQL. If unsupported, omit the rule. Historical truth does not establish semantic sufficiency."
+    }
+  },
+  "plan": {
+    "version": 1,
+    "rules": [
+      {
+        "rule_id": "S1",
+        "protected_result": 2070,
+        "bindings": [
+          {
+            "name": "price",
+            "source_sql_id": 2059,
+            "table_id": 33814,
+            "row_id": {
+              "id": "A"
+            },
+            "column_id": "price"
+          }
+        ],
+        "predicate": {
+          "op": "le",
+          "args": [
+            {
+              "ref": "price"
+            },
+            {
+              "const": {
+                "type": "numeric",
+                "value": "10000"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "rule_id": "S2",
+        "protected_result": 2070,
+        "bindings": [
+          {
+            "name": "memory",
+            "source_sql_id": 2059,
+            "table_id": 33814,
+            "row_id": {
+              "id": "A"
+            },
+            "column_id": "memory"
+          }
+        ],
+        "predicate": {
+          "op": "ge",
+          "args": [
+            {
+              "ref": "memory"
+            },
+            {
+              "const": {
+                "type": "numeric",
+                "value": "64"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "rule_id": "S3",
+        "protected_result": 2076,
+        "bindings": [
+          {
+            "name": "weight",
+            "source_sql_id": 2059,
+            "table_id": 33814,
+            "row_id": {
+              "id": "A"
+            },
+            "column_id": "weight"
+          },
+          {
+            "name": "capacity",
+            "source_sql_id": 2071,
+            "table_id": 33821,
+            "row_id": {
+              "id": "X"
+            },
+            "column_id": "max_weight"
+          }
+        ],
+        "predicate": {
+          "op": "le",
+          "args": [
+            {
+              "ref": "weight"
+            },
+            {
+              "ref": "capacity"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "compiled": {
+    "rules": [
+      {
+        "rule_id": "S1",
+        "bindings": [
+          {
+            "name": "price",
+            "row_id": {
+              "id": "A"
+            },
+            "table_id": 33814,
+            "type_oid": 23,
+            "column_id": "price",
+            "route_ref": {
+              "edge_id": 1916,
+              "target_id": 2070,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 2059,
+              "data_node_id": 2063
+            },
+            "type_kind": "numeric",
+            "data_node_id": 2063,
+            "source_sql_id": 2059,
+            "historical_value": "8000",
+            "historical_version_ref": "33814:40859:(0,1)"
+          }
+        ],
+        "predicate": {
+          "op": "le",
+          "args": [
+            {
+              "ref": "price"
+            },
+            {
+              "const": {
+                "type": "numeric",
+                "value": "10000"
+              }
+            }
+          ]
+        },
+        "covered_routes": [
+          {
+            "edge_id": 1916,
+            "target_id": 2070,
+            "route_type": "MASKED_DATA_FLOW",
+            "via_sql_id": 2059,
+            "data_node_id": 2063
+          }
+        ],
+        "original_result": "TRUE",
+        "protected_result_id": 2070
+      },
+      {
+        "rule_id": "S2",
+        "bindings": [
+          {
+            "name": "memory",
+            "row_id": {
+              "id": "A"
+            },
+            "table_id": 33814,
+            "type_oid": 23,
+            "column_id": "memory",
+            "route_ref": {
+              "edge_id": 1916,
+              "target_id": 2070,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 2059,
+              "data_node_id": 2062
+            },
+            "type_kind": "numeric",
+            "data_node_id": 2062,
+            "source_sql_id": 2059,
+            "historical_value": "128",
+            "historical_version_ref": "33814:40859:(0,1)"
+          }
+        ],
+        "predicate": {
+          "op": "ge",
+          "args": [
+            {
+              "ref": "memory"
+            },
+            {
+              "const": {
+                "type": "numeric",
+                "value": "64"
+              }
+            }
+          ]
+        },
+        "covered_routes": [
+          {
+            "edge_id": 1916,
+            "target_id": 2070,
+            "route_type": "MASKED_DATA_FLOW",
+            "via_sql_id": 2059,
+            "data_node_id": 2062
+          }
+        ],
+        "original_result": "TRUE",
+        "protected_result_id": 2070
+      },
+      {
+        "rule_id": "S3",
+        "bindings": [
+          {
+            "name": "weight",
+            "row_id": {
+              "id": "A"
+            },
+            "table_id": 33814,
+            "type_oid": 23,
+            "column_id": "weight",
+            "route_ref": {
+              "edge_id": 1922,
+              "target_id": 2076,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 2059,
+              "data_node_id": 2064
+            },
+            "type_kind": "numeric",
+            "data_node_id": 2064,
+            "source_sql_id": 2059,
+            "historical_value": "15",
+            "historical_version_ref": "33814:40859:(0,1)"
+          },
+          {
+            "name": "capacity",
+            "row_id": {
+              "id": "X"
+            },
+            "table_id": 33821,
+            "type_oid": 23,
+            "column_id": "max_weight",
+            "route_ref": {
+              "edge_id": 1924,
+              "target_id": 2076,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 2071,
+              "data_node_id": 2073
+            },
+            "type_kind": "numeric",
+            "data_node_id": 2073,
+            "source_sql_id": 2071,
+            "historical_value": "30",
+            "historical_version_ref": "33821:40859:(0,1)"
+          }
+        ],
+        "predicate": {
+          "op": "le",
+          "args": [
+            {
+              "ref": "weight"
+            },
+            {
+              "ref": "capacity"
+            }
+          ]
+        },
+        "covered_routes": [
+          {
+            "edge_id": 1922,
+            "target_id": 2076,
+            "route_type": "MASKED_DATA_FLOW",
+            "via_sql_id": 2059,
+            "data_node_id": 2064
+          },
+          {
+            "edge_id": 1924,
+            "target_id": 2076,
+            "route_type": "MASKED_DATA_FLOW",
+            "via_sql_id": 2071,
+            "data_node_id": 2073
+          }
+        ],
+        "original_result": "TRUE",
+        "protected_result_id": 2076
+      }
+    ],
+    "version": 1,
+    "rule_count": 3
+  },
+  "installed": {
+    "nodes": [
+      {
+        "svn_id": 1,
+        "rule_id": "S1",
+        "bindings": [
+          {
+            "name": "price",
+            "row_id": {
+              "id": "A"
+            },
+            "table_id": 33814,
+            "type_oid": 23,
+            "column_id": "price",
+            "route_ref": {
+              "edge_id": 1916,
+              "target_id": 2070,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 2059,
+              "data_node_id": 2063
+            },
+            "type_kind": "numeric",
+            "data_node_id": 2063,
+            "source_sql_id": 2059,
+            "historical_value": "8000",
+            "historical_version_ref": "33814:40859:(0,1)"
+          }
+        ],
+        "predicate": {
+          "op": "le",
+          "args": [
+            {
+              "ref": "price"
+            },
+            {
+              "const": {
+                "type": "numeric",
+                "value": "10000"
+              }
+            }
+          ]
+        },
+        "covered_routes": [
+          {
+            "edge_id": 1916,
+            "target_id": 2070,
+            "route_type": "MASKED_DATA_FLOW",
+            "via_sql_id": 2059,
+            "data_node_id": 2063
+          }
+        ],
+        "original_result": "TRUE",
+        "protected_result_id": 2070
+      },
+      {
+        "svn_id": 2,
+        "rule_id": "S2",
+        "bindings": [
+          {
+            "name": "memory",
+            "row_id": {
+              "id": "A"
+            },
+            "table_id": 33814,
+            "type_oid": 23,
+            "column_id": "memory",
+            "route_ref": {
+              "edge_id": 1916,
+              "target_id": 2070,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 2059,
+              "data_node_id": 2062
+            },
+            "type_kind": "numeric",
+            "data_node_id": 2062,
+            "source_sql_id": 2059,
+            "historical_value": "128",
+            "historical_version_ref": "33814:40859:(0,1)"
+          }
+        ],
+        "predicate": {
+          "op": "ge",
+          "args": [
+            {
+              "ref": "memory"
+            },
+            {
+              "const": {
+                "type": "numeric",
+                "value": "64"
+              }
+            }
+          ]
+        },
+        "covered_routes": [
+          {
+            "edge_id": 1916,
+            "target_id": 2070,
+            "route_type": "MASKED_DATA_FLOW",
+            "via_sql_id": 2059,
+            "data_node_id": 2062
+          }
+        ],
+        "original_result": "TRUE",
+        "protected_result_id": 2070
+      },
+      {
+        "svn_id": 3,
+        "rule_id": "S3",
+        "bindings": [
+          {
+            "name": "weight",
+            "row_id": {
+              "id": "A"
+            },
+            "table_id": 33814,
+            "type_oid": 23,
+            "column_id": "weight",
+            "route_ref": {
+              "edge_id": 1922,
+              "target_id": 2076,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 2059,
+              "data_node_id": 2064
+            },
+            "type_kind": "numeric",
+            "data_node_id": 2064,
+            "source_sql_id": 2059,
+            "historical_value": "15",
+            "historical_version_ref": "33814:40859:(0,1)"
+          },
+          {
+            "name": "capacity",
+            "row_id": {
+              "id": "X"
+            },
+            "table_id": 33821,
+            "type_oid": 23,
+            "column_id": "max_weight",
+            "route_ref": {
+              "edge_id": 1924,
+              "target_id": 2076,
+              "route_type": "MASKED_DATA_FLOW",
+              "via_sql_id": 2071,
+              "data_node_id": 2073
+            },
+            "type_kind": "numeric",
+            "data_node_id": 2073,
+            "source_sql_id": 2071,
+            "historical_value": "30",
+            "historical_version_ref": "33821:40859:(0,1)"
+          }
+        ],
+        "predicate": {
+          "op": "le",
+          "args": [
+            {
+              "ref": "weight"
+            },
+            {
+              "ref": "capacity"
+            }
+          ]
+        },
+        "covered_routes": [
+          {
+            "edge_id": 1922,
+            "target_id": 2076,
+            "route_type": "MASKED_DATA_FLOW",
+            "via_sql_id": 2059,
+            "data_node_id": 2064
+          },
+          {
+            "edge_id": 1924,
+            "target_id": 2076,
+            "route_type": "MASKED_DATA_FLOW",
+            "via_sql_id": 2071,
+            "data_node_id": 2073
+          }
+        ],
+        "original_result": "TRUE",
+        "protected_result_id": 2076
+      }
+    ],
+    "installed": true,
+    "rule_count": 3
+  },
+  "historical": [
+    {
+      "reason": "predicate_true",
+      "result": "TRUE",
+      "svn_id": 1,
+      "rule_id": "S1",
+      "input_source": "historical"
+    },
+    {
+      "reason": "predicate_true",
+      "result": "TRUE",
+      "svn_id": 2,
+      "rule_id": "S2",
+      "input_source": "historical"
+    },
+    {
+      "reason": "predicate_true",
+      "result": "TRUE",
+      "svn_id": 3,
+      "rule_id": "S3",
+      "input_source": "historical"
+    }
+  ],
+  "supplied": [
+    {
+      "reason": "predicate_true",
+      "result": "TRUE",
+      "svn_id": 1,
+      "rule_id": "S1",
+      "input_source": "supplied"
+    },
+    {
+      "reason": "predicate_false",
+      "result": "FALSE",
+      "svn_id": 1,
+      "rule_id": "S1",
+      "input_source": "supplied"
+    },
+    {
+      "reason": "predicate_true",
+      "result": "TRUE",
+      "svn_id": 1,
+      "rule_id": "S1",
+      "input_source": "supplied"
+    },
+    {
+      "reason": "predicate_false",
+      "result": "FALSE",
+      "svn_id": 2,
+      "rule_id": "S2",
+      "input_source": "supplied"
+    },
+    {
+      "reason": "predicate_true",
+      "result": "TRUE",
+      "svn_id": 3,
+      "rule_id": "S3",
+      "input_source": "supplied"
+    },
+    {
+      "reason": "predicate_false",
+      "result": "FALSE",
+      "svn_id": 3,
+      "rule_id": "S3",
+      "input_source": "supplied"
+    },
+    {
+      "reason": "missing_input",
+      "result": "UNKNOWN",
+      "svn_id": 3,
+      "rule_id": "S3",
+      "input_source": "supplied"
+    }
+  ],
+  "original_routes_after_install": [
+    {
+      "edge_id": 1916,
+      "target_id": 2070,
+      "route_type": "MASKED_DATA_FLOW",
+      "via_sql_id": 2059,
+      "data_node_id": 2062,
+      "producer_sql_id": null
+    },
+    {
+      "edge_id": 1916,
+      "target_id": 2070,
+      "route_type": "MASKED_DATA_FLOW",
+      "via_sql_id": 2059,
+      "data_node_id": 2063,
+      "producer_sql_id": null
+    },
+    {
+      "edge_id": 1922,
+      "target_id": 2076,
+      "route_type": "MASKED_DATA_FLOW",
+      "via_sql_id": 2059,
+      "data_node_id": 2064,
+      "producer_sql_id": null
+    },
+    {
+      "edge_id": 1924,
+      "target_id": 2076,
+      "route_type": "MASKED_DATA_FLOW",
+      "via_sql_id": 2071,
+      "data_node_id": 2073,
+      "producer_sql_id": null
+    }
+  ],
+  "unchanged": true
+}

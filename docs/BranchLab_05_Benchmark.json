@@ -1,0 +1,885 @@
+{
+  "environment": {
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "postgresql": "PostgreSQL 16.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit",
+    "extension": "1.3"
+  },
+  "method": "one warmup; client round-trip wall time in ms; first-install samples rolled back; no idempotent timing; no real model or conflicts",
+  "failures": [],
+  "cases": [
+    {
+      "bindings": 1,
+      "ast_depth": 2,
+      "rules": 1,
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          24.008939
+        ],
+        "note": "single setup observation"
+      },
+      "setup_sets_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          10.537918
+        ],
+        "note": "single setup observation"
+      },
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 6.139023,
+        "p95_ms": 7.02565,
+        "samples_ms": [
+          7.02565,
+          6.199144,
+          6.123347,
+          6.139023,
+          5.991822
+        ]
+      },
+      "model_stub": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 0.127748,
+        "p95_ms": 0.160072,
+        "samples_ms": [
+          0.132756,
+          0.127748,
+          0.126573,
+          0.160072,
+          0.122428
+        ]
+      },
+      "compile_bind": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.482556,
+        "p95_ms": 4.653272,
+        "samples_ms": [
+          4.653272,
+          4.461282,
+          4.416681,
+          4.482556,
+          4.51628
+        ]
+      },
+      "first_install": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.881658,
+        "p95_ms": 3.086978,
+        "samples_ms": [
+          3.086978,
+          2.923613,
+          2.881658,
+          2.849088,
+          2.862454
+        ]
+      },
+      "historical": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.262938,
+        "p95_ms": 3.378906,
+        "samples_ms": [
+          2.262938,
+          2.24801,
+          2.296079,
+          2.255787,
+          3.378906
+        ]
+      },
+      "supplied": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 3.607324,
+        "p95_ms": 3.972012,
+        "samples_ms": [
+          3.607324,
+          3.855154,
+          3.972012,
+          2.791234,
+          2.670869
+        ]
+      }
+    },
+    {
+      "bindings": 1,
+      "ast_depth": 8,
+      "rules": 1,
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          20.362287
+        ],
+        "note": "single setup observation"
+      },
+      "setup_sets_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          8.900662
+        ],
+        "note": "single setup observation"
+      },
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 6.340013,
+        "p95_ms": 6.924806,
+        "samples_ms": [
+          6.391541,
+          6.298431,
+          6.167987,
+          6.340013,
+          6.924806
+        ]
+      },
+      "model_stub": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 0.133537,
+        "p95_ms": 0.202302,
+        "samples_ms": [
+          0.202302,
+          0.14557,
+          0.133537,
+          0.130176,
+          0.126586
+        ]
+      },
+      "compile_bind": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.724165,
+        "p95_ms": 5.014428,
+        "samples_ms": [
+          5.014428,
+          4.935326,
+          4.724165,
+          4.600252,
+          4.56648
+        ]
+      },
+      "first_install": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.995396,
+        "p95_ms": 3.23636,
+        "samples_ms": [
+          2.981288,
+          2.909013,
+          3.23636,
+          3.107575,
+          2.995396
+        ]
+      },
+      "historical": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.281414,
+        "p95_ms": 2.520235,
+        "samples_ms": [
+          2.232995,
+          2.137262,
+          2.520235,
+          2.281414,
+          2.326999
+        ]
+      },
+      "supplied": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.199463,
+        "p95_ms": 2.210492,
+        "samples_ms": [
+          2.201247,
+          2.210492,
+          2.173416,
+          2.155504,
+          2.199463
+        ]
+      }
+    },
+    {
+      "bindings": 1,
+      "ast_depth": 16,
+      "rules": 1,
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          18.851812
+        ],
+        "note": "single setup observation"
+      },
+      "setup_sets_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          8.922117
+        ],
+        "note": "single setup observation"
+      },
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 6.492538,
+        "p95_ms": 6.564059,
+        "samples_ms": [
+          6.065615,
+          6.137551,
+          6.492538,
+          6.564059,
+          6.518325
+        ]
+      },
+      "model_stub": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 0.153764,
+        "p95_ms": 0.207611,
+        "samples_ms": [
+          0.160936,
+          0.153764,
+          0.152177,
+          0.207611,
+          0.14863
+        ]
+      },
+      "compile_bind": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 4.662374,
+        "p95_ms": 4.86687,
+        "samples_ms": [
+          4.673428,
+          4.86687,
+          4.635212,
+          4.662374,
+          4.55573
+        ]
+      },
+      "first_install": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 3.105227,
+        "p95_ms": 3.540026,
+        "samples_ms": [
+          3.540026,
+          3.043538,
+          3.105227,
+          3.227248,
+          3.099226
+        ]
+      },
+      "historical": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.454374,
+        "p95_ms": 2.677099,
+        "samples_ms": [
+          2.677099,
+          2.454374,
+          2.488842,
+          2.425354,
+          2.276627
+        ]
+      },
+      "supplied": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.251842,
+        "p95_ms": 2.301654,
+        "samples_ms": [
+          2.301654,
+          2.251842,
+          2.251324,
+          2.157211,
+          2.271602
+        ]
+      }
+    },
+    {
+      "bindings": 4,
+      "ast_depth": 4,
+      "rules": 1,
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          19.684512
+        ],
+        "note": "single setup observation"
+      },
+      "setup_sets_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          9.022526
+        ],
+        "note": "single setup observation"
+      },
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 6.365308,
+        "p95_ms": 6.496401,
+        "samples_ms": [
+          6.41948,
+          6.122213,
+          6.365308,
+          6.190249,
+          6.496401
+        ]
+      },
+      "model_stub": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 0.184068,
+        "p95_ms": 0.229081,
+        "samples_ms": [
+          0.192376,
+          0.229081,
+          0.184068,
+          0.178955,
+          0.176894
+        ]
+      },
+      "compile_bind": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 11.445099,
+        "p95_ms": 11.954042,
+        "samples_ms": [
+          11.445099,
+          11.771935,
+          11.954042,
+          11.055809,
+          11.32887
+        ]
+      },
+      "first_install": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 9.864891,
+        "p95_ms": 10.085025,
+        "samples_ms": [
+          9.624435,
+          9.904336,
+          9.864891,
+          10.085025,
+          9.754709
+        ]
+      },
+      "historical": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.495175,
+        "p95_ms": 2.595812,
+        "samples_ms": [
+          2.595812,
+          2.528165,
+          2.413242,
+          2.495175,
+          2.368943
+        ]
+      },
+      "supplied": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.486311,
+        "p95_ms": 2.646268,
+        "samples_ms": [
+          2.484882,
+          2.500975,
+          2.646268,
+          2.484534,
+          2.486311
+        ]
+      }
+    },
+    {
+      "bindings": 16,
+      "ast_depth": 6,
+      "rules": 1,
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          21.496018
+        ],
+        "note": "single setup observation"
+      },
+      "setup_sets_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          10.741954
+        ],
+        "note": "single setup observation"
+      },
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 7.073622,
+        "p95_ms": 7.448882,
+        "samples_ms": [
+          6.767614,
+          7.146594,
+          7.073622,
+          6.626927,
+          7.448882
+        ]
+      },
+      "model_stub": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 0.42653,
+        "p95_ms": 0.463539,
+        "samples_ms": [
+          0.445267,
+          0.426281,
+          0.463539,
+          0.42653,
+          0.418959
+        ]
+      },
+      "compile_bind": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 38.284024,
+        "p95_ms": 40.103858,
+        "samples_ms": [
+          38.896973,
+          40.103858,
+          38.284024,
+          36.084467,
+          37.744402
+        ]
+      },
+      "first_install": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 33.84224,
+        "p95_ms": 38.907587,
+        "samples_ms": [
+          38.907587,
+          36.176128,
+          33.665843,
+          33.730198,
+          33.84224
+        ]
+      },
+      "historical": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.590911,
+        "p95_ms": 2.946489,
+        "samples_ms": [
+          2.453717,
+          2.590911,
+          2.946489,
+          2.423901,
+          2.605463
+        ]
+      },
+      "supplied": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.640405,
+        "p95_ms": 2.683658,
+        "samples_ms": [
+          2.683658,
+          2.640405,
+          2.682841,
+          2.60615,
+          2.345539
+        ]
+      }
+    },
+    {
+      "bindings": 32,
+      "ast_depth": 7,
+      "rules": 1,
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          22.491099
+        ],
+        "note": "single setup observation"
+      },
+      "setup_sets_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          10.147369
+        ],
+        "note": "single setup observation"
+      },
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 7.084576,
+        "p95_ms": 7.347459,
+        "samples_ms": [
+          6.952395,
+          7.084576,
+          6.757897,
+          7.347459,
+          7.109798
+        ]
+      },
+      "model_stub": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 0.699658,
+        "p95_ms": 0.803607,
+        "samples_ms": [
+          0.803607,
+          0.699658,
+          0.706579,
+          0.677703,
+          0.691766
+        ]
+      },
+      "compile_bind": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 75.297827,
+        "p95_ms": 78.012821,
+        "samples_ms": [
+          71.253073,
+          78.012821,
+          75.297827,
+          75.610773,
+          75.027011
+        ]
+      },
+      "first_install": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 74.029592,
+        "p95_ms": 76.133114,
+        "samples_ms": [
+          74.685486,
+          73.908732,
+          76.133114,
+          74.029592,
+          73.192854
+        ]
+      },
+      "historical": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.672425,
+        "p95_ms": 3.156231,
+        "samples_ms": [
+          3.156231,
+          2.704335,
+          2.60792,
+          2.532992,
+          2.672425
+        ]
+      },
+      "supplied": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.668366,
+        "p95_ms": 2.87072,
+        "samples_ms": [
+          2.561613,
+          2.668366,
+          2.826181,
+          2.87072,
+          2.5197
+        ]
+      }
+    },
+    {
+      "bindings": 1,
+      "ast_depth": 2,
+      "rules": 8,
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          18.864972
+        ],
+        "note": "single setup observation"
+      },
+      "setup_sets_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          8.84375
+        ],
+        "note": "single setup observation"
+      },
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 6.566556,
+        "p95_ms": 7.364922,
+        "samples_ms": [
+          7.364922,
+          6.566556,
+          6.604287,
+          6.289936,
+          6.340383
+        ]
+      },
+      "model_stub": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 0.156313,
+        "p95_ms": 0.163842,
+        "samples_ms": [
+          0.163842,
+          0.158323,
+          0.156313,
+          0.152497,
+          0.14974
+        ]
+      },
+      "compile_bind": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 22.985048,
+        "p95_ms": 24.432874,
+        "samples_ms": [
+          20.763239,
+          22.985048,
+          23.436612,
+          21.703978,
+          24.432874
+        ]
+      },
+      "first_install": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 20.073335,
+        "p95_ms": 20.80189,
+        "samples_ms": [
+          20.80189,
+          20.073335,
+          19.628337,
+          20.58352,
+          18.969965
+        ]
+      },
+      "historical": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.215315,
+        "p95_ms": 2.288835,
+        "samples_ms": [
+          2.288835,
+          2.171748,
+          2.189359,
+          2.215315,
+          2.268683
+        ]
+      },
+      "supplied": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.375152,
+        "p95_ms": 2.475483,
+        "samples_ms": [
+          2.262281,
+          2.29764,
+          2.375152,
+          2.475483,
+          2.462431
+        ]
+      }
+    },
+    {
+      "bindings": 1,
+      "ast_depth": 2,
+      "rules": 32,
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          18.719533
+        ],
+        "note": "single setup observation"
+      },
+      "setup_sets_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          9.187652
+        ],
+        "note": "single setup observation"
+      },
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 6.309137,
+        "p95_ms": 6.6709,
+        "samples_ms": [
+          5.985274,
+          6.312379,
+          6.6709,
+          6.131105,
+          6.309137
+        ]
+      },
+      "model_stub": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 0.255016,
+        "p95_ms": 0.284063,
+        "samples_ms": [
+          0.284063,
+          0.255016,
+          0.245828,
+          0.241433,
+          0.255594
+        ]
+      },
+      "compile_bind": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 72.436999,
+        "p95_ms": 80.479884,
+        "samples_ms": [
+          75.655463,
+          80.479884,
+          72.436999,
+          70.467022,
+          69.18405
+        ]
+      },
+      "first_install": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 74.003703,
+        "p95_ms": 77.091332,
+        "samples_ms": [
+          69.961362,
+          67.601963,
+          75.241082,
+          77.091332,
+          74.003703
+        ]
+      },
+      "historical": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.283846,
+        "p95_ms": 2.376596,
+        "samples_ms": [
+          2.283846,
+          2.376596,
+          2.243788,
+          2.366539,
+          2.217699
+        ]
+      },
+      "supplied": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.247418,
+        "p95_ms": 2.745379,
+        "samples_ms": [
+          2.247418,
+          2.218186,
+          2.465727,
+          2.745379,
+          2.187875
+        ]
+      }
+    },
+    {
+      "bindings": 1,
+      "ast_depth": 2,
+      "rules": 256,
+      "setup_g0": {
+        "repetitions": 1,
+        "samples_ms": [
+          21.101887
+        ],
+        "note": "single setup observation"
+      },
+      "setup_sets_g1": {
+        "repetitions": 1,
+        "samples_ms": [
+          8.680294
+        ],
+        "note": "single setup observation"
+      },
+      "context": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 5.994974,
+        "p95_ms": 6.911219,
+        "samples_ms": [
+          5.994974,
+          5.957018,
+          6.181447,
+          5.946287,
+          6.911219
+        ]
+      },
+      "model_stub": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 1.073091,
+        "p95_ms": 1.130141,
+        "samples_ms": [
+          1.130141,
+          1.085834,
+          1.067414,
+          1.073091,
+          1.064681
+        ]
+      },
+      "compile_bind": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 574.52438,
+        "p95_ms": 586.83233,
+        "samples_ms": [
+          570.884359,
+          566.726953,
+          574.52438,
+          586.83233,
+          577.189983
+        ]
+      },
+      "first_install": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 552.150194,
+        "p95_ms": 566.112789,
+        "samples_ms": [
+          538.593634,
+          541.884753,
+          564.125696,
+          552.150194,
+          566.112789
+        ]
+      },
+      "historical": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.193366,
+        "p95_ms": 2.344395,
+        "samples_ms": [
+          2.344395,
+          2.193366,
+          2.224022,
+          2.113922,
+          2.176261
+        ]
+      },
+      "supplied": {
+        "repetitions": 5,
+        "warmup": 1,
+        "median_ms": 2.201253,
+        "p95_ms": 2.276541,
+        "samples_ms": [
+          2.085021,
+          2.221271,
+          2.276541,
+          2.195395,
+          2.201253
+        ]
+      }
+    }
+  ]
+}

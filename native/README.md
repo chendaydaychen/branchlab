@@ -1,6 +1,6 @@
 # BranchLab G0 服务端扩展
 
-任务范围：`G0 → C1 → C2 → C3` 中的 G0、共享集合/位图、C1 v1 规则编译/剪枝，以及任务 04 的冻结 G1 有效投影、ERS 与有效首跳查询。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。尚无 C2/C3、冲突检测或失效传播调度。
+任务范围：`G0 → C1 → C2 → C3` 中的 G0、共享集合/位图、C1 v1 规则编译/剪枝、任务 04 的冻结 G1/ERS/有效首跳，以及任务 05 的 C2 基础 SVN 定义与原生求值。C 扩展通过受控 SPI 执行入口增量构图；不安装 executor hook，不修改原型的并发控制或发布逻辑。尚无 G2 路径门控、C3、冲突检测或失效传播调度。
 
 ## 构建与运行
 
@@ -24,7 +24,7 @@ python3 -m examples.physical_dependency_graph
 python3 -m examples.grouped_cleaning
 ```
 
-扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.2**，新增任务 04 的 core_graphs；PGXS 从 1.0 和两个增量脚本生成完整的 1.1/1.2 安装文件。保留经过测试的 1.0→1.1 路径；已有 1.1 库可 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.2'`。升级不改写旧 G0 或掩码，不自动剪枝或冻结。实验推荐创建独立新数据库，不删除原实验库。二进制更新不会为已加载旧库的 backend 热更新函数；跨会话接管旧图仍未实现，新连接应创建新图。升级测试验证同一会话在新二进制、旧 catalog 下的 SQL 升级兼容性。
+扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.3**；PGXS 从 1.0 和三个增量脚本生成完整的 1.1/1.2/1.3 安装文件。保留原升级路径；已有 1.2 库可 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.3'`，只创建空的 semantic_plans/semantic_nodes。升级不改写旧 G0/G1、ERS 或掩码，不自动安装 SVN。实验推荐创建独立新数据库，不删除原实验库。二进制更新不会为已加载旧库的 backend 热更新函数；跨会话接管旧图仍未实现，新连接应创建新图。升级测试验证同一会话在新二进制、旧 catalog 下的 SQL 升级兼容性。
 
 ## 客户端入口
 
@@ -281,3 +281,51 @@ python3 -m benchmarks.core_graph --sizes 100 1000 10000 --edges 2 10 30 \
 ```
 
 benchmark 将首次 G1 build 放在回滚事务中采样，保证每次都重建，不拿幂等查询作首次构建。冻结提交后才测命中/未命中/多边/批量路由，不再改掩码；覆盖率不足时“无 masked 命中”的节点仍可能走 REQUIRED_READ。各阶段、候选数/route 数/ERS 数、live tuple 大小与关系级空间增量独立记录。计时含 SPI/验证/序列化/往返，G0 为单次实际观测，其他操作一次 warm-up+五个正式样本；小样本与统计信息/死元组/执行计划等影响不能被当作纯算法成本或普遍加速。没有真实冲突/失效调度实验。详见 `../docs/BranchLab_04_Implementation_Report.md` 与原始测量 JSON。
+
+## 任务 05：原生语义验证节点（SVN，扩展 1.3）
+
+SVN 是独立的 C2 基础定义，不混入 G0，不改变 G1、ERS、mask 或业务表。只有已封存 G0、已冻结 G1 的拥有者会话可调用，复用 graph 行锁及登录角色/PID/backend_start 校验。TRUE 表示某个固定历史绑定的谓词对某帧为真，没有提交或路径门控效力。
+
+| operation | graph 以外的字段 | 返回 |
+| --- | --- | --- |
+| `get_semantic_context` | 无 | execution、g1_summary、binding_candidates |
+| `compile_semantic_plan` | plan | version、rule_count、规范化 rules；不写任何 SVN |
+| `install_semantic_nodes` | plan | installed、rule_count、带 svn_id 的 nodes |
+| `get_semantic_nodes` | 无 | 同上；未安装时 installed=false |
+| `evaluate_semantic_node` | svn_id、mode；supplied 必须附 values | svn_id、rule_id、input_source、result、reason |
+
+模型协议详见任务 05 规范及 `examples/semantic_nodes.py`。规则只接收 rule_id/protected_result/bindings/predicate；binding 只接收 name/source_sql_id/table_id/row_id/column_id。模型不得提供内部 DataNode、版本、route、mask、SVN ID、SQL 或 graph。使用全部声明变量，禁止同规则的重复名字/同一路由别名，允许跨规则重叠。名称为 1–64 字符的 ASCII 标识符；首字符为字母或下划线。
+
+上下文只读取保存的 SQL/LLM/写入、注册 schema 与冻结 G1。候选按有效 DATA_FLOW 位置生成，含逻辑位置、源 SQL、目标 LLM、原类型 OID、历史数值字符串、自产/多版本/支持类型标志，不枚举 DataNode ID。缺失数值以 null 表示，编译器独立拒绝不支持的位置。C 上下文和 Python 加入任务/协议后的上下文均有 1 MiB 上限，超限报错，无截断、重新读源表或推测补值。历史执行记录仍含原始返回值；精确数值绑定使用 C 中的历史 JSONB Numeric 与候选十进制字符串。
+
+绑定必须在源 SQL 的 universe 中恰好命中一个历史位置，完整主键/列/表类型使用注册元数据验证；目标边冻结 mask 为 1，且权威 `get_affected_routes` 返回对应 MASKED_DATA_FLOW。保存确切 data_node_id、historical_version_ref、type_oid、historical_value、route_ref。不同 SQL 的同一逻辑键可绑定不同真实版本，不能合并为最新值。拒绝自产数据、仅有 REQUIRED_READ 的项、被剪项、NULL 和不支持的类型。一个历史输入帧不保证来自同一实际数据库快照。
+
+AST 为封闭形状 ref、const(type=numeric,value=十进制字符串)、op/args；add/sub 为数值，le/lt/ge/gt/eq/ne 为比较，and/or 二元、not 一元。严格检查字段、arity、类型和所有分支，根必须 Bool。每计划最多 256 规则、每规则 32 绑定、AST 深度 16（根为 1）及节点数 256；序列化 JSONB 计划最多 1 MiB。仅支持 OID 21/23/20/1700 的有限 exact numeric，拒绝 float4/float8 和域等其他 OID。常量及 supplied 值符合 `-?[0-9]+(\.[0-9]+)?`，数字总数≤128、scale≤32，拒绝指数、空白、+、NaN/Infinity。C 使用 PostgreSQL Numeric 输入、加减及比较，不转 double，不执行表达式 SQL。中间结果也受数字/scale 上限约束。
+
+整数绑定接受 `1.00` 等规范化后为整数的值，仍检查原 smallint/int/bigint 范围。numeric typmod 不由外部实验帧模拟；未来可信读取器应负责实际列版本和一致快照。JSONB 本身已经规范化数值 ID 的部分写法；JSON 文本重复键只能在转 JSONB 前由严格客户端解析器拒绝。
+
+每图 semantic_plans 一行保存精确 JSONB 计划和安装标记，semantic_nodes 按 `(graph,svn_id)` 保存系统解析定义；外键级联、PUBLIC 无表权限。全部规则先独立编译且历史求值 TRUE，才原子写入。空计划也安装标记；同 JSONB 计划重复安装幂等、ID 稳定，不同计划拒绝；规则/绑定/args 数组顺序影响身份。svn_id 按规则顺序从 1 分配，是与 G0 分离的命名空间。install 总是独立重编译，不接收客户端编译结果；事务/子事务失败撤销标记和所有节点，跨 COMMIT 同会话保留，release 级联删除。
+
+```python
+from branchlab.semantic import generate_and_install_semantic_nodes
+result = generate_and_install_semantic_nodes(g, actual_task, injected_model)
+historical = g.evaluate_semantic_node(1)
+supplied = g.evaluate_semantic_node(1, mode="supplied", values={
+    "price": {"type": "numeric", "value": "9000"},
+})
+```
+
+模型适配器只调用一次，复用严格 JSON 解析（重复键、NaN、代码围栏及非法根拒绝），无重试、自动修复或隐式 fallback。原生编译器拒绝未知规则字段。supplied 模式必须明确提供 values 对象，拒绝额外变量/字段；不持久保存帧或求值状态。任一引用输入缺失、NULL、类型不支持、非法十进制或越界返回 UNKNOWN，即使 OR 另一侧为真；所有输入都检查，绝不从历史补齐。标量代替 typed 对象、未知 SVN/mode、越权属于调用错误。系统错误（取消/OOM/SPI）正常中止事务，没有 catch-all 转 UNKNOWN。
+
+reason 包括 predicate_true/predicate_false、missing_input、null_input、missing_value_field、unsupported_input_type、invalid_decimal_type、invalid_decimal、input_out_of_range、intermediate_out_of_range。历史模式读保存的绑定值；supplied 仅是显式实验输入。固定 A/X 的绑定不会随 LLM 选择变化而重绑，OUTPUT/CONTROL/LOGICAL_READ/REQUIRED_READ 等原路径全部保留，任务 06 才定义 G2。
+
+```bash
+# WSL，独立 UTF8 1.3 库，普通角色及管理员故障注入 DSN；旧原型也需要 TASK_DSN。
+export BRANCHLAB_TASK_DSN="$BRANCHLAB_G0_DSN"
+python3 -m pytest -q
+python3 -m examples.semantic_nodes
+python3 -m examples.grouped_cleaning
+python3 -m benchmarks.semantic_nodes --repetitions 5 --output /tmp/semantic_nodes_benchmark.json
+```
+
+benchmark 独立记录 G0/G1 单次准备、模型桩、context、compile/bind、回滚后的首次 install、historical/supplied 单节点求值；深度 2/8/16、绑定 1/4/16/32、规则 1/8/32/256。除 setup 外一次 warm-up + 五次样本，含序列化/SPI/客户端往返，原始 median/p95 见任务 05 报告和 JSON。这些计时不是纯 AST 指令成本，也不表示冲突率或提交率变化。

@@ -119,3 +119,18 @@ class PhysicalGraph:
 
     def logical_routes(self, sql_node_ids):
         return self.call("get_logical_routes", sql_node_ids=list(sql_node_ids))
+
+    def compile_semantic_plan(self, plan):
+        return self.call("compile_semantic_plan", plan=plan)
+
+    def install_semantic_nodes(self, plan):
+        return self.call("install_semantic_nodes", plan=plan)
+
+    def semantic_nodes(self):
+        return self.call("get_semantic_nodes")
+
+    def evaluate_semantic_node(self, svn_id, *, mode="historical", values=None):
+        payload = dict(svn_id=svn_id, mode=mode)
+        if values is not None:
+            payload["values"] = values
+        return self.call("evaluate_semantic_node", **payload)

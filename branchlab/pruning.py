@@ -67,7 +67,11 @@ def generate_pruning_plan(model, context):
     """
     if encoded_size(context) > MAX_CONTEXT_BYTES:
         raise ValueError("pruning context exceeds default model-adapter limit")
-    raw = model(deepcopy(context))
+    return parse_model_plan(model(deepcopy(context)))
+
+
+def parse_model_plan(raw):
+    """Shared strict v1 JSON transport; native compilers validate rule fields."""
     if isinstance(raw, str):
         if len(raw.encode("utf-8")) > MAX_PLAN_BYTES:
             raise ValueError("pruning plan exceeds limit")

@@ -14,6 +14,10 @@ atomic, table-scoped pruning of independent edge bitmaps; see the
 Extension 1.2 adds task 04's frozen G1 projection, effective read set and
 mask-aware historical-data first-hop routing; see the
 [task 04 report](docs/BranchLab_04_Implementation_Report.md).
+Extension 1.3 adds task 05's immutable semantic validation nodes, exact historical
+bindings and native typed Numeric evaluation; see the
+[task 05 report](docs/BranchLab_05_Implementation_Report.md).
+These evaluations do not rewrite paths or authorize transaction publication.
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 
