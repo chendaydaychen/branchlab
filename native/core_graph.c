@@ -11,6 +11,7 @@
 #include "catalog/pg_type_d.h"
 #include "core_graph.h"
 #include "effective_sets.h"
+#include "private_write_set.h"
 
 #define MAX_ROUTE_INPUTS 100000
 
@@ -153,6 +154,7 @@ bl_core_validate_data_ids(Jsonb *p)
 static void
 validate_history(Jsonb *p)
 {
+    bl_pws_validate_history(p);
     require_true(
         "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.edges e JOIN branchlab_g0.nodes s ON s.graph=e.graph AND s.id=e.src "
         "JOIN branchlab_g0.nodes d ON d.graph=e.graph AND d.id=e.dst WHERE e.graph=$1->>'graph' AND NOT ("

@@ -21,6 +21,7 @@
 #include "execution_helpers.h"
 #include "conflict_validation.h"
 #include "invalidation_propagation.h"
+#include "private_write_set.h"
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
@@ -31,6 +32,7 @@ typedef struct CapturedRow
     char *version;
     char *key;
     bool matches;
+    char *producer,*intent;
 } CapturedRow;
 
 static void
@@ -202,6 +204,12 @@ relation_catalog(const char *sql,Jsonb *p,bool latest)
     }
 }
 
+void
+bl_g0_run_current_catalog(const char *sql,Jsonb *p)
+{
+    relation_catalog(sql,p,true);
+}
+
 /* Reject features whose hidden reads/writes this first adapter cannot trace. */
 static char *
 validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oid,bool current_catalog)
@@ -337,10 +345,11 @@ capture_row(Jsonb *p, const char *sqlnode, const char *oid,
     run(psprintf(
         "INSERT INTO branchlab_g0.nodes(graph,kind,body) "
         "SELECT $1->>'graph','Data',jsonb_build_object('table_id',%s::bigint,'row_id',%s::jsonb,"
-        "'column_id',key,'version_ref',%s,'version_granularity','row','value_ref',value,'producer',%s) "
+        "'column_id',key,'version_ref',%s,'version_granularity','row','value_ref',value,'producer',%s) %s "
         "FROM jsonb_each(%s::jsonb) ORDER BY key "
         "ON CONFLICT DO NOTHING", oid, quote_literal_cstr(r->key),
-        quote_literal_cstr(r->version), write ? sqlnode : "NULL::bigint",
+        quote_literal_cstr(r->version), write ? sqlnode : r->producer ? r->producer : "NULL::bigint",
+        r->intent ? psprintf("|| jsonb_build_object('version_source','private_intent','intent_id',%s)",quote_literal_cstr(r->intent)) : "",
         quote_literal_cstr(r->value)), p);
     run(psprintf("SELECT id FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
                  "AND kind='Data' AND body->>'table_id'=%s AND body->'row_id'=%s::jsonb "
@@ -459,22 +468,82 @@ bl_g0_match_expression(const char *row,const char *filter,const char *predicates
         row,filter,row,row,row,row,row,row,predicates);
 }
 
+static JsonbValue *
+row_field(Jsonb *j,const char *name)
+{
+    JsonbValue k,*v;
+    k.type=jbvString; k.val.string.val=(char *)name; k.val.string.len=strlen(name);
+    v=findJsonbValueFromContainer(&j->root,JB_FOBJECT,&k);
+    if (!v) elog(ERROR,"missing staged row frame field");
+    return v;
+}
+
 static char *
-execute_sql(Jsonb *p, bool insert)
+row_json(Jsonb *j,const char *name)
+{
+    return JsonbToCString(NULL,&JsonbValueToJsonb(row_field(j,name))->root,0);
+}
+
+static char *
+external_rows(CapturedRow *rows,uint64 n)
+{
+    StringInfoData out;
+    uint64 i;
+    initStringInfo(&out); appendStringInfoChar(&out,'[');
+    for (i=0;i<n;i++)
+    {
+        appendStringInfo(&out,"%s{\"value\":%s,\"key\":%s,\"version\":\"%s\"}",i ? "," : "",rows[i].value,rows[i].key,rows[i].version);
+        if (out.len>64*1024*1024) elog(ERROR,"staged external frame exceeds 64 MiB");
+    }
+    appendStringInfoChar(&out,']'); return out.data;
+}
+
+static CapturedRow *
+overlay_rows(Jsonb *overlay,uint64 *n)
+{
+    Jsonb *a=JsonbValueToJsonb(row_field(overlay,"rows"));
+    CapturedRow *rows;
+    uint64 i;
+    *n=JB_ROOT_COUNT(a); rows=palloc0(sizeof(CapturedRow)*Max(*n,1));
+    for (i=0;i<*n;i++)
+    {
+        Jsonb *r=JsonbValueToJsonb(getIthJsonbValueFromContainer(&a->root,i));
+        rows[i].value=row_json(r,"value"); rows[i].key=row_json(r,"key");
+        rows[i].version=field(r,"version",true); rows[i].intent=field(r,"intent_id",false);
+        rows[i].matches=row_field(r,"matches")->val.boolean;
+        if (row_field(r,"producer")->type!=jbvNull)
+            rows[i].producer=psprintf(INT64_FORMAT,pg_strtoint64(row_json(r,"producer")));
+    }
+    return rows;
+}
+
+static char *
+execute_sql(Jsonb *p, bool insert,bool stage)
 {
     char *prior;
     char *name, *pk, *oid, *sql, *node, *body, *result;
     char *snapshot = NULL;
     char *write_snapshot = NULL;
     CapturedRow *rows;
+    bool staged=bl_pws_is_staged(p);
+    char *normalized=NULL,*visible_refs=NULL,*visible_rows=NULL,*intent_id=NULL;
     uint64 n, i;
     StringInfoData outputs;
+    if (insert && staged!=stage) elog(ERROR,"execution mode mismatch: staged graphs require stage_insert; legacy graphs require insert");
+    if (staged) bl_pws_keys(p,insert ? ",graph,event,relation,values,bindings,inputs,controls," : ",graph,event,relation,filter,predicates,bindings,inputs,controls,");
     p = DatumGetJsonbP(DirectFunctionCall1(jsonb_in,CStringGetDatum(resolve_bindings(p,insert))));
-    prior = existing_event(p, insert ? "insert" : "read");
+    prior = existing_event(p, stage ? "stage_insert" : insert ? "insert" : "read");
     if (prior)
+    {
+        if (stage) return scalar(psprintf("SELECT jsonb_build_object('node',producer_sql_id,'intent_id',intent_id,'staged',true,'duplicate',true) "
+            "FROM branchlab_g0.private_write_set WHERE graph=$1->>'graph' AND producer_sql_id=%s",prior),p);
         return psprintf("{\"node\":%s,\"duplicate\":true}", prior);
+    }
+    if (staged) bl_pws_validate_history(p);
     field(p, "relation", true);
-    name = bl_g0_validate_relation(p, false, insert, &pk, &oid);
+    name = staged ? bl_g0_validate_current_relation(p,&pk,&oid) : bl_g0_validate_relation(p, false, insert, &pk, &oid);
+    if (staged && (stage || bl_pws_has_table(p,(Oid)pg_strtoint64(oid)))) bl_pws_validate_target(p,oid);
+    if (stage) normalized=bl_pws_normalize(p,name,oid);
     if (!insert && strcmp(scalar("SELECT jsonb_typeof(coalesce($1->'filter','{}'::jsonb))='object'", p), "t"))
         elog(ERROR, "filter must be a JSON object (equality containment only)");
     if (!insert && strcmp(scalar(psprintf(
@@ -517,10 +586,16 @@ execute_sql(Jsonb *p, bool insert)
             "'kind','insert_constraint_existence','table_id',%s::bigint,"
             "'coverage','logical relation scope; executor index probes are not enumerated')))",
             quote_literal_cstr(body),quote_literal_cstr(body),oid),p);
-    node = new_execution(p, insert ? "insert" : "read", "SQL", body);
+    node = new_execution(p, stage ? "stage_insert" : insert ? "insert" : "read", "SQL", body);
     link_inputs(p, node, false);
     run_source(sql, p);
     rows = copy_rows(&n,&snapshot);
+    if (staged)
+    {
+        Jsonb *overlay=DatumGetJsonbP(DirectFunctionCall1(jsonb_in,CStringGetDatum(bl_pws_overlay(p,oid,external_rows(rows,n),insert))));
+        visible_refs=row_json(overlay,"visible_intent_refs"); visible_rows=row_json(overlay,"rows");
+        rows=overlay_rows(overlay,&n);
+    }
     initStringInfo(&outputs);
     appendStringInfoChar(&outputs, '[');
     for (i = 0; i < n; i++)
@@ -535,7 +610,16 @@ execute_sql(Jsonb *p, bool insert)
     }
     appendStringInfoChar(&outputs, ']');
     result = outputs.data;
-    if (insert)
+    if (stage)
+    {
+        Jsonb *intent=DatumGetJsonbP(DirectFunctionCall1(jsonb_in,CStringGetDatum(bl_pws_add(p,node,oid,normalized,pk,snapshot,visible_rows))));
+        CapturedRow row;
+        memset(&row,0,sizeof(row));
+        row.value=row_json(intent,"value"); row.key=row_json(intent,"key"); row.version=field(intent,"version",true);
+        row.intent=field(intent,"intent_id",true); row.producer=node; row.matches=true; intent_id=row.intent;
+        capture_row(p,node,oid,&row,true); result=psprintf("[%s]",row.value);
+    }
+    else if (insert)
     {
         char *cols;
         char *select_cols;
@@ -568,6 +652,12 @@ execute_sql(Jsonb *p, bool insert)
         "WHERE graph=$1->>'graph' AND id=%s", quote_literal_cstr(sql), quote_literal_cstr(result),
         quote_literal_cstr(dataset(p, node)), quote_literal_cstr(snapshot),
         write_snapshot ? quote_literal_cstr(write_snapshot) : "NULL::text",node, node), p);
+    if (staged)
+        run(psprintf("UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('execution_mode','staged','visible_intent_refs',%s::jsonb,"
+            "'pre_read_keys',(SELECT coalesce(jsonb_agg(x->'key' ORDER BY x->'key'),'[]'::jsonb) FROM jsonb_array_elements(%s::jsonb) x)) %s "
+            "WHERE graph=$1->>'graph' AND id=%s",quote_literal_cstr(visible_refs),quote_literal_cstr(visible_rows),
+            stage ? psprintf("|| jsonb_build_object('write_mode','staged','intent_id',%s,'staging_snapshot',%s)",quote_literal_cstr(intent_id),quote_literal_cstr(snapshot)) : "",node),p);
+    if (stage) return psprintf("{\"node\":%s,\"intent_id\":\"%s\",\"staged\":true,\"duplicate\":false}",node,intent_id);
     return psprintf("{\"node\":%s,\"duplicate\":false}", node);
 }
 
@@ -600,8 +690,17 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
     if (!JB_ROOT_IS_OBJECT(p))
         elog(ERROR, "payload must be an object");
     SPI_connect();
-    if (!strcmp(op, "create_graph"))
+    if (!strcmp(op,"create_staged_graph"))
     {
+        bl_pws_keys(p,",graph,"); field(p,"graph",true);
+        if (strcmp(scalar("SELECT to_regclass('branchlab_g0.private_write_set') IS NOT NULL",p),"t")) elog(ERROR,"staged graphs require extension 1.7");
+        run("INSERT INTO branchlab_g0.graphs(id,backend_start,execution_mode) VALUES($1->>'graph',"
+            "(SELECT backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()),'staged')",p);
+        out="{\"created\":true,\"execution_mode\":\"staged\"}";
+    }
+    else if (!strcmp(op, "create_graph"))
+    {
+        bl_pws_keys(p,",graph,");
         field(p, "graph", true);
         run("INSERT INTO branchlab_g0.graphs(id,backend_start) VALUES($1->>'graph',"
             "(SELECT backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()))", p);
@@ -609,10 +708,12 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
     }
     else
     {
-        bool mutate = !strcmp(op,"register") || !strcmp(op,"read") || !strcmp(op,"insert") ||
+        bool mutate = !strcmp(op,"register") || !strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert") ||
                       !strcmp(op,"llm") || !strcmp(op,"add_edge");
         check_graph(p, mutate);
-        if (!strcmp(op,"propagate_invalidations"))
+        if (!strcmp(op,"get_private_write_set"))
+            out=bl_pws_get(p);
+        else if (!strcmp(op,"propagate_invalidations"))
             out = bl_propagate_invalidations(p);
         else if (!strcmp(op,"validate_conflicts"))
             out = bl_validate_conflicts(p);
@@ -633,12 +734,13 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
             bl_g0_validate_relation(p, true, false, &pk, &oid);
             out = psprintf("{\"registered\":%s}", oid);
         }
-        else if (!strcmp(op,"read") || !strcmp(op,"insert"))
-            out = execute_sql(p, !strcmp(op,"insert"));
+        else if (!strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert"))
+            out = execute_sql(p, strcmp(op,"read")!=0,!strcmp(op,"stage_insert"));
         else if (!strcmp(op,"llm"))
             out = execute_llm(p);
         else if (!strcmp(op,"seal"))
         {
+            bl_pws_validate_history(p);
             run("UPDATE branchlab_g0.graphs SET sealed=true WHERE id=$1->>'graph'", p);
             out = "{\"sealed\":true}";
         }

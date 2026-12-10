@@ -1,6 +1,6 @@
 # BranchLab G0 服务端扩展
 
-任务范围：`G0 → C1 → C2 → C3` 中的 G0、C1/共享集合、G1/ERS、原生 SVN、G2、RR 真实验证，以及任务 08 的条件失效传播和依赖修复前沿。C 扩展通过受控 SPI 入口构图；不安装 executor hook，不修改旧原型发布逻辑。尚无局部重执行、暂存写集、动态重绑、版本修复或最终 OCC/提交授权。
+任务范围：`G0 → C1 → C2 → C3` 中的 G0、C1/共享集合、G1/ERS、原生 SVN、G2、RR 真实验证、条件失效传播和任务 09A 的私有 INSERT 暂存环境。C 扩展通过受控 SPI 入口构图；不安装 executor hook，不修改旧原型发布逻辑。尚无局部重执行、动态重绑、派生版本或最终 OCC/提交授权。
 
 ## 构建与运行
 
@@ -24,7 +24,7 @@ python3 -m examples.physical_dependency_graph
 python3 -m examples.grouped_cleaning
 ```
 
-扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.6**；PGXS 从 1.0 和六个增量脚本生成完整的 1.1–1.6 安装文件。1.4→1.5、1.5→1.6 脚本只有说明注释，没有 DDL；任务 07/08 不增加持久表。保留旧链，新 binary 可在已有 1.5 catalog 的已提交 G2 上传播。升级不改写旧 G0/G1/G2、ERS、掩码或 SVN。实验推荐独立新数据库，保留旧库。旧 backend 不会热加载新 `.so`，跨会话接管未实现；测试证明新 binary + 旧 catalog 的兼容，不是旧 backend 热迁移。
+扩展没有 `shared_preload_libraries` 要求。更新 `.so` 后，用新数据库连接测试。默认版本为 **1.7**；PGXS 从 1.0 和七个增量脚本生成完整的 1.1–1.7 安装文件。1.6→1.7 增加 graph execution_mode（旧图默认 legacy）和受保护 PWS 表；不改写旧业务行或图。旧安装链及新 binary 对旧 catalog 的 legacy 兼容保留。实验推荐独立新数据库，保留旧库。旧 backend 不会热加载新 `.so`，跨会话接管未实现；测试证明新 binary + 旧 catalog 的兼容，不是旧 backend 热迁移。
 
 ## 客户端入口
 
@@ -51,9 +51,12 @@ g.release()             # 导出/使用完历史后显式释放
 | operation | 其他字段 | 效果 |
 | --- | --- | --- |
 | `create_graph` | 无 | 创建当前登录角色、当前 backend 专属图 |
+| `create_staged_graph` | 无 | 创建不可变 staged 模式的专属图（需 1.7 catalog） |
 | `register` | `relation`：可解析的表名 | 注册表 OID、主键和 schema 签名 |
 | `read` | `event, relation`；可选 `filter, predicates, bindings, controls` | 真实扫描、构建 SQL/Data/READ 记录，返回 `node` |
 | `insert` | `event, relation, values`；可选 `bindings, controls` | 预读关系范围后实际插入一行，记录 READ/WRITE |
+| `stage_insert` | 同 insert，完整显式列值（可由 bindings 补齐） | 仅 staged；归一化后生成私有 INSERT 意图，返回 node/intent_id/staged/duplicate |
+| `get_private_write_set` | 无 | 模式、冻结标志、完整行意图、producer/版本/WRITE refs；legacy 返回空集合 |
 | `llm` | `event, context, output`；可选 `inputs, controls` | 登记调用记录与实际上下文引用，返回 `node` |
 | `add_edge` | `src, dst, type` | 显式登记已发生的 DATA_FLOW/OUTPUT/CONTROL；验证类型、方向和端点 |
 | `get_node`, `get_execution_record` | `node` | 返回节点及原始记录 |
@@ -490,3 +493,42 @@ python3 -m benchmarks.invalidation_propagation --repetitions 5 --output /tmp/inv
 ```
 
 15 个独立真实订单轮次包括过滤与未过滤 Q1：S3 TRUE 仍不能清除 L1→L2 OUTPUT 的 Pending；L2 独立失败保持 INVALID 且受 L1/Q2 阻塞。另测真实新成员、空 mask、自产链和随机 DAG。benchmark 选择链/分支/菱形/随机、32–512 LLM、不同根/覆盖比例；一 warm-up+五个新 RR 样本，保留客户端/阶段/报告大小/内存及状态对照。没有重执行、动态重绑、暂存写集、版本修复或最终提交协议；任务 09 执行业务写前须先引入真正暂存写集，不能重放当前已真实执行的 INSERT。
+
+## 任务 09A：私有 INSERT 暂存环境（扩展 1.7）
+
+```python
+g = PhysicalGraph(db, "private-order", staged=True)
+g.register("public.orders")
+w = g.stage_insert("Q3", "public.orders", {
+    "id": 1001, "server_id": "A", "logistics_id": "X"})
+q = g.read("Q4", "public.orders", filter={"id": 1001})
+assert g.record(q)["result_ref"][0]["server_id"] == "A"
+pws = g.private_write_set()
+# db.commit() 保存图目录/PWS；普通 SELECT orders 仍没有此订单。
+```
+
+模式在建图时选定，原默认 legacy 和真实 insert 保留；服务端拒绝跨模式写及客户端伪造的 intent/producer/version/visible refs。PWS 受扩展 ACL、owner/session_user/backend PID/backend_start 和 graph 行锁保护；不同图独立、不同后端不能接管。元数据可跨物理 COMMIT，失败/ROLLBACK/SAVEPOINT 原子撤销。封存后不追加/替换，release 级联清理目录且不做业务补偿。管理员可访问内部状态；会话断开后不自动回收，管理员可按离线图生命周期安排清理。
+
+stage_insert 复用 G0 的参数绑定、实际输入/控制边和保守全表 pre-read。它执行源 SELECT 和 jsonb_populate_record 类型归一化，仅写扩展目录，从不执行业务 INSERT 再回滚。所有普通列显式给出（nullable 也须 null），类型严格为 JSON number/bool/string/null；NOT NULL 和数值越界拒绝，numeric typmod 接受 PostgreSQL 舍入，原生路径不经过 double。Python JSON 默认解码 decimal 为 float 的行为不构成精确数传输保证；需要精确小数时用参数化原生 JSONB 文本入口，服务端保存和计算始终为 Numeric/JSONB。
+
+源表沿用 plain table、立即 PK、内建类型/opclass、无继承/RLS/规则/用户触发器/外键和签名校验。staged 写目标还要求 SELECT+INSERT、所有列仅 smallint/int/bigint/numeric/bool/text/varchar、确定性文本 collation、内建默认 B-tree PK；禁止默认值/identity/generated/CHECK/其他 unique 或 exclusion/独立 unique index/partial 或 expression index。普通非唯一索引允许。注册只做原受控关系检查，目标附加约束在首次 stage 和含 PWS 的后续受控读取/当前验证时检查；只读来源不被强制要求 INSERT 权限。当前目录检查使用 latest catalog snapshot，真实业务值仍来自该轮源 statement/RR snapshot；ACCESS SHARE 保持至物理事务结束。
+
+staged read 一次真实源扫描取得外部行与实际 snapshot（空表 sentinel），随后在保留的 JSONB 帧上与本图先前成功意图 UNION ALL，使用原 G0 匹配表达式过滤。真实行/私有行完整 PK 重叠则拒绝新读/新 stage，不覆盖真实行。合并 pre-read ≤10000 行，外部/overlay JSON 帧及单条归一化意图 ≤64 MiB，超限报错不截断。全部可见行仍捕获 READ，含非匹配项。每条 staged SQL 保存当时全量 visible_intent_refs（包括 []），当前正在产生的 intent 不在本次 pre-read 中。
+
+每个意图是一条完整行，G0 WRITE/WS 仍按列计数。暂存 Data 版本为 staged:<UUID>，version_source=private_intent，保留 intent_id 和 producer，未伪造业务 xmin/ctid。重复读复用 Data；Data→SQL READ、producer SQL→reader SQL READ_OWN_WRITE 及 producer→Data WRITE 均为真实现有 G0 表示。write_snapshot=null，staging_snapshot 记录观察证据。成功事件同请求重投递直接返回原 node/intent，不重新读取外部状态；新请求、同 PK 新 event 和 sealed 后写入拒绝。
+
+seal、G1 构建与 frozen RR 验证核验 PWS/SQL、完整 WRITE、值/键/token/producer、历史 refs/READ/RAW。G1/G2 不剪写意图；own Data 不能绑定外部固定 SVN。当前物理观察的 own 值读取冻结 PWS，不会因业务表缺行进入 external DeltaV/U；独立 own_read_obligations 继续保留。每条 read 的逻辑当前成员只合并它原来看过的历史 intent refs，后来的意图不回填旧范围。外部同键与其历史 refs 碰撞时逻辑为 UNVERIFIABLE，附 private_key_collision=true；写 SQL 的范围/存在性仍为 UNRESOLVED_WRITE_DEPENDENCY。
+
+private_write_observations 逐 intent 从同一个真实外部 RR 帧输出 OBSERVED_KEY_ABSENT 或 KEY_COLLISION；碰撞带真实外部 token 和 commit_candidate_blocked=true。所有意图均有 final_constraint_validation_required=true。task08 unresolved_obligations.private_writes 引用该数组及碰撞数；写义务本身不成为无条件 Invalid 种子。生产者状态变化沿真实执行/自产路由传播 Pending；看到碰撞键的历史 reader 可独立因范围 UNVERIFIABLE 而 Invalid。验证/传播不变更图、PWS 或业务数据。
+
+本阶段仅提供环境，不提供 publish/replay/replace_intent/update/delete、派生 generation、修复调度、LLM 重执行或最终提交。观察不存在、全节点 VALID、物理元数据 COMMIT 都不代表可发布；未来仍需真实 PostgreSQL 唯一性/约束验证和原子写入。
+
+```bash
+# WSL；普通角色 G0/TASK DSN 与隔离故障/升级所用 ADMIN DSN。
+python3 -m pytest -q -rs
+python3 -m examples.private_write_set
+python3 -m examples.grouped_cleaning
+python3 -m benchmarks.private_write_set --repetitions 5 --output /tmp/pws_benchmark.json
+```
+
+案例包含真实 A/X 暂存订单 1001、Q4 own read、C1/SVN/G2、第二连接价格更新及真实同键订单；metadata COMMIT 后 orders 为空，release 保留外部事务实际行。benchmark 原始样本及轻量组合缩减理由见任务 09A 报告；计时含 SPI、序列化和往返，allocated 关系空间含其他图和回滚死元组，不是当前图独占存储或修复/提交成本证明。

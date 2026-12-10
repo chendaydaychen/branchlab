@@ -656,7 +656,8 @@ bl_propagate_invalidations(Jsonb *p)
         "\"repair_candidates\":%s,\"frontier_semantics\":\"dependency_order_only; no business execution authorization\","
         "\"eager_closure_node_ids\":%s,\"eager_pending_seed_policy\":\"pending-only gate seeds excluded and separately counted\","
         "\"unresolved_obligations\":{\"own_reads\":{\"evidence_ref\":\"/validation_report/own_read_obligations\",\"count\":%u},"
-        "\"writes\":{\"evidence_ref\":\"/validation_report/write_obligations\",\"count\":%u},\"logical\":%s},"
+        "\"writes\":{\"evidence_ref\":\"/validation_report/write_obligations\",\"count\":%u},\"logical\":%s,"
+        "\"private_writes\":{\"evidence_ref\":\"/validation_report/private_write_observations\",\"count\":%s,\"key_collision_count\":%s}},"
         "\"stats\":{\"validation_call_count\":1,\"execution_node_count\":%d,\"dag_dependency_count\":%d,\"dag_unique_pair_count\":%d,"
         "\"visited_dependency_count\":%d,\"visited_pair_count\":%d,\"physical_invalid_reason_count\":%d,\"logical_invalid_reason_count\":%d,"
         "\"direct_invalid_seed_count\":%d,\"direct_pending_seed_count\":%d,\"pending_gate_reason_count\":%d,\"blocked_physical_path_count\":%d,"
@@ -669,6 +670,7 @@ bl_propagate_invalidations(Jsonb *p)
         json(get(report,"graph")),json(get(report,"validation_id")),json(get(report,"snapshot")),json(get(report,"snapshot_scope")),validation,
         nodes.data,dependencies.data,topo.data,invalid.data,pending.data,valid.data,ready.data,blocked.data,independent.data,candidates.data,eager.data,
         JB_ROOT_COUNT(array(get(report,"own_read_obligations"))),JB_ROOT_COUNT(array(get(report,"write_obligations"))),unresolved.data,
+        json(get(object(get(report,"stats")),"private_intent_count")),json(get(object(get(report,"stats")),"private_key_collision_count")),
         g->n,g->ne,g->np,visited,visited_pairs,physical_reasons,logical_reasons,invalid_n,direct_pending_n,pending_gates,blocked_paths,
         invalid_n,pending_n,valid_n,ready_n,blocked_n,independent_n,eager_n,eager_pairs,
         sql[VALID],sql[PENDING],sql[INVALID],llm[VALID],llm[PENDING],llm[INVALID],memory_bytes,

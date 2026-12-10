@@ -1,0 +1,852 @@
+{
+  "environment": {
+    "postgresql": "PostgreSQL 16.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit",
+    "extension": "1.7",
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "role": "branchlab_g0_runner"
+  },
+  "method": "1 warmup + fresh samples; read/stage samples rollback; validation fresh RR; client timings include SPI/transport/JSON; no real INSERT performance comparison",
+  "storage_scope": "graph live tuples exact; allocated heap/index relation-wide includes other graphs and dead rollback tuples; dead tuple estimate asynchronous; no VACUUM FULL",
+  "scope_reduction": "Selected (0,1),(0,10),(100,1),(100,10),(1000,1); no 100-intent case: conservative pre-reads create quadratic own READ provenance; lightweight coverage is not a scaling proof",
+  "cases": [
+    {
+      "external_rows": 0,
+      "intents": 1,
+      "metrics": {
+        "first_stage_insert": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 6.921215,
+          "p95_ms": 7.229447,
+          "samples_ms": [
+            7.229447,
+            6.838239,
+            6.645795,
+            7.026582,
+            6.921215
+          ]
+        },
+        "read_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 5.241357,
+          "p95_ms": 7.629685,
+          "samples_ms": [
+            7.629685,
+            6.339797,
+            5.107759,
+            5.241357,
+            5.187359
+          ]
+        },
+        "read_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 7.272803,
+          "p95_ms": 8.670489,
+          "samples_ms": [
+            7.809131,
+            7.068322,
+            7.272803,
+            6.650213,
+            8.670489
+          ]
+        },
+        "get_private_write_set": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 4.226883,
+          "p95_ms": 4.784368,
+          "samples_ms": [
+            4.225866,
+            4.226883,
+            4.456283,
+            4.163098,
+            4.784368
+          ]
+        },
+        "validate_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 13.941601,
+          "p95_ms": 14.715928,
+          "samples_ms": [
+            13.109773,
+            13.941601,
+            12.94692,
+            14.715928,
+            14.166147
+          ]
+        },
+        "propagate_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 18.995908,
+          "p95_ms": 19.537844,
+          "samples_ms": [
+            17.698156,
+            19.505859,
+            17.946286,
+            18.995908,
+            19.537844
+          ]
+        },
+        "validate_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 15.585697,
+          "p95_ms": 16.234524,
+          "samples_ms": [
+            15.223185,
+            16.234524,
+            15.135185,
+            15.585697,
+            15.874961
+          ]
+        },
+        "propagate_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 20.894009,
+          "p95_ms": 22.314182,
+          "samples_ms": [
+            22.314182,
+            20.296548,
+            20.296315,
+            21.843191,
+            20.894009
+          ]
+        },
+        "propagate_key_collision": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 20.936997,
+          "p95_ms": 22.183456,
+          "samples_ms": [
+            22.183456,
+            20.104689,
+            20.936997,
+            20.949697,
+            20.522955
+          ]
+        }
+      },
+      "storage_before": {
+        "graph_live_intents": 0,
+        "heap_allocated_bytes": 8192,
+        "index_allocated_bytes": 49152,
+        "total_allocated_bytes": 98304,
+        "graph_live_tuple_bytes": 0,
+        "relation_estimated_dead_tuples": 52
+      },
+      "setup_and_sampling_ms": 224.56391100013207,
+      "counts": {
+        "external_rows": 0,
+        "visible_rows_with_own": 1,
+        "intent_count": 1,
+        "write_data_nodes": 3
+      },
+      "storage_after": {
+        "graph_live_intents": 1,
+        "heap_allocated_bytes": 8192,
+        "index_allocated_bytes": 49152,
+        "total_allocated_bytes": 98304,
+        "graph_live_tuple_bytes": 244,
+        "relation_estimated_dead_tuples": 52
+      },
+      "collision_observation": {
+        "row_id": {
+          "id": 10001
+        },
+        "status": "UNRESOLVED_WRITE_DEPENDENCY",
+        "table_id": 93652,
+        "intent_id": "43b06185-6534-43be-869e-8a32afe8c953",
+        "key_status": "KEY_COLLISION",
+        "producer_sql_id": 99564,
+        "intent_version_ref": "staged:43b06185-6534-43be-869e-8a32afe8c953",
+        "external_version_ref": "93652:209657:(0,1)",
+        "commit_candidate_blocked": true,
+        "final_constraint_validation_required": true
+      }
+    },
+    {
+      "external_rows": 0,
+      "intents": 10,
+      "metrics": {
+        "first_stage_insert": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 6.801879,
+          "p95_ms": 8.064892,
+          "samples_ms": [
+            7.305867,
+            6.663777,
+            6.661295,
+            6.801879,
+            8.064892
+          ]
+        },
+        "read_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 5.658471,
+          "p95_ms": 6.163555,
+          "samples_ms": [
+            5.658471,
+            5.30474,
+            6.163555,
+            5.888936,
+            5.324938
+          ]
+        },
+        "read_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 17.52031,
+          "p95_ms": 18.032796,
+          "samples_ms": [
+            17.666625,
+            16.798157,
+            16.991736,
+            18.032796,
+            17.52031
+          ]
+        },
+        "get_private_write_set": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 8.431076,
+          "p95_ms": 8.947821,
+          "samples_ms": [
+            8.947821,
+            8.431076,
+            8.312932,
+            8.314994,
+            8.687623
+          ]
+        },
+        "validate_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 15.027479,
+          "p95_ms": 15.718656,
+          "samples_ms": [
+            13.845611,
+            15.027479,
+            15.718656,
+            14.587696,
+            15.188592
+          ]
+        },
+        "propagate_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 18.509165,
+          "p95_ms": 19.077084,
+          "samples_ms": [
+            18.509165,
+            18.477447,
+            19.077084,
+            18.178049,
+            18.69787
+          ]
+        },
+        "validate_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 25.524371,
+          "p95_ms": 26.823269,
+          "samples_ms": [
+            25.253255,
+            25.524371,
+            26.823269,
+            25.503369,
+            26.158628
+          ]
+        },
+        "propagate_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 57.508148,
+          "p95_ms": 59.436919,
+          "samples_ms": [
+            59.436919,
+            57.887504,
+            56.69788,
+            57.156893,
+            57.508148
+          ]
+        },
+        "propagate_key_collision": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 56.653442,
+          "p95_ms": 57.891864,
+          "samples_ms": [
+            57.824711,
+            56.237091,
+            57.891864,
+            56.653442,
+            55.980379
+          ]
+        }
+      },
+      "storage_before": {
+        "graph_live_intents": 0,
+        "heap_allocated_bytes": 8192,
+        "index_allocated_bytes": 49152,
+        "total_allocated_bytes": 98304,
+        "graph_live_tuple_bytes": 0,
+        "relation_estimated_dead_tuples": 52
+      },
+      "setup_and_sampling_ms": 429.4643610001003,
+      "counts": {
+        "external_rows": 0,
+        "visible_rows_with_own": 10,
+        "intent_count": 10,
+        "write_data_nodes": 30
+      },
+      "storage_after": {
+        "graph_live_intents": 10,
+        "heap_allocated_bytes": 8192,
+        "index_allocated_bytes": 49152,
+        "total_allocated_bytes": 98304,
+        "graph_live_tuple_bytes": 2440,
+        "relation_estimated_dead_tuples": 65
+      },
+      "collision_observation": {
+        "row_id": {
+          "id": 10001
+        },
+        "status": "UNRESOLVED_WRITE_DEPENDENCY",
+        "table_id": 93660,
+        "intent_id": "9f26a174-902b-4114-abfe-9b357609e2f7",
+        "key_status": "KEY_COLLISION",
+        "producer_sql_id": 99627,
+        "intent_version_ref": "staged:9f26a174-902b-4114-abfe-9b357609e2f7",
+        "external_version_ref": "93660:209748:(0,1)",
+        "commit_candidate_blocked": true,
+        "final_constraint_validation_required": true
+      }
+    },
+    {
+      "external_rows": 100,
+      "intents": 1,
+      "metrics": {
+        "first_stage_insert": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 77.161761,
+          "p95_ms": 80.013456,
+          "samples_ms": [
+            74.071422,
+            80.013456,
+            77.161761,
+            78.118067,
+            75.74093
+          ]
+        },
+        "read_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 73.477905,
+          "p95_ms": 84.537005,
+          "samples_ms": [
+            71.567516,
+            73.477905,
+            71.191212,
+            76.543932,
+            84.537005
+          ]
+        },
+        "read_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 88.059459,
+          "p95_ms": 90.871181,
+          "samples_ms": [
+            86.679049,
+            88.059459,
+            90.225634,
+            85.55469,
+            90.871181
+          ]
+        },
+        "get_private_write_set": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 19.476934,
+          "p95_ms": 20.025995,
+          "samples_ms": [
+            19.278465,
+            20.025995,
+            19.353819,
+            19.767643,
+            19.476934
+          ]
+        },
+        "validate_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 104.385948,
+          "p95_ms": 106.441863,
+          "samples_ms": [
+            103.965859,
+            103.239975,
+            104.385948,
+            106.441863,
+            104.552652
+          ]
+        },
+        "propagate_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 152.136046,
+          "p95_ms": 157.328137,
+          "samples_ms": [
+            157.328137,
+            154.01048,
+            152.136046,
+            151.692788,
+            151.644159
+          ]
+        },
+        "validate_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 113.173503,
+          "p95_ms": 114.936348,
+          "samples_ms": [
+            112.816893,
+            114.242331,
+            113.173503,
+            114.936348,
+            111.062777
+          ]
+        },
+        "propagate_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 249.877667,
+          "p95_ms": 251.762201,
+          "samples_ms": [
+            248.783673,
+            248.699344,
+            251.762201,
+            249.877667,
+            249.937542
+          ]
+        },
+        "propagate_external_update": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 258.274513,
+          "p95_ms": 262.185556,
+          "samples_ms": [
+            262.185556,
+            258.274513,
+            259.180528,
+            251.055085,
+            256.19571
+          ]
+        },
+        "propagate_key_collision": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 245.041035,
+          "p95_ms": 248.752271,
+          "samples_ms": [
+            245.041035,
+            244.011992,
+            248.752271,
+            245.265804,
+            244.665802
+          ]
+        }
+      },
+      "storage_before": {
+        "graph_live_intents": 0,
+        "heap_allocated_bytes": 8192,
+        "index_allocated_bytes": 49152,
+        "total_allocated_bytes": 98304,
+        "graph_live_tuple_bytes": 0,
+        "relation_estimated_dead_tuples": 65
+      },
+      "setup_and_sampling_ms": 1849.9213380000583,
+      "counts": {
+        "external_rows": 100,
+        "visible_rows_with_own": 101,
+        "intent_count": 1,
+        "write_data_nodes": 3
+      },
+      "storage_after": {
+        "graph_live_intents": 1,
+        "heap_allocated_bytes": 8192,
+        "index_allocated_bytes": 49152,
+        "total_allocated_bytes": 98304,
+        "graph_live_tuple_bytes": 244,
+        "relation_estimated_dead_tuples": 81
+      },
+      "collision_observation": {
+        "row_id": {
+          "id": 10001
+        },
+        "status": "UNRESOLVED_WRITE_DEPENDENCY",
+        "table_id": 93675,
+        "intent_id": "eaa5b2de-6464-43da-95e8-0de089650d8c",
+        "key_status": "KEY_COLLISION",
+        "producer_sql_id": 101850,
+        "intent_version_ref": "staged:eaa5b2de-6464-43da-95e8-0de089650d8c",
+        "external_version_ref": "93675:209838:(0,102)",
+        "commit_candidate_blocked": true,
+        "final_constraint_validation_required": true
+      }
+    },
+    {
+      "external_rows": 100,
+      "intents": 10,
+      "metrics": {
+        "first_stage_insert": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 75.367185,
+          "p95_ms": 77.048734,
+          "samples_ms": [
+            73.251897,
+            75.454959,
+            73.594203,
+            77.048734,
+            75.367185
+          ]
+        },
+        "read_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 73.295453,
+          "p95_ms": 76.195098,
+          "samples_ms": [
+            73.034024,
+            73.861114,
+            73.295453,
+            73.010858,
+            76.195098
+          ]
+        },
+        "read_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 404.718017,
+          "p95_ms": 414.564135,
+          "samples_ms": [
+            405.794086,
+            400.058445,
+            404.718017,
+            402.933195,
+            414.564135
+          ]
+        },
+        "get_private_write_set": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 328.015604,
+          "p95_ms": 330.325593,
+          "samples_ms": [
+            329.947305,
+            322.65974,
+            327.962831,
+            328.015604,
+            330.325593
+          ]
+        },
+        "validate_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 56.649554,
+          "p95_ms": 57.040216,
+          "samples_ms": [
+            56.974376,
+            56.649554,
+            56.291882,
+            55.296875,
+            57.040216
+          ]
+        },
+        "propagate_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 75.575978,
+          "p95_ms": 77.840846,
+          "samples_ms": [
+            75.575978,
+            77.840846,
+            74.08476,
+            75.960868,
+            74.762398
+          ]
+        },
+        "validate_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 563.476167,
+          "p95_ms": 565.69534,
+          "samples_ms": [
+            565.69534,
+            563.476167,
+            560.757069,
+            565.277653,
+            560.018226
+          ]
+        },
+        "propagate_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1733.532718,
+          "p95_ms": 1745.33826,
+          "samples_ms": [
+            1745.33826,
+            1740.110558,
+            1730.731532,
+            1733.532718,
+            1725.019622
+          ]
+        },
+        "propagate_external_update": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 82.686286,
+          "p95_ms": 84.438301,
+          "samples_ms": [
+            78.441407,
+            80.566794,
+            82.686286,
+            83.356152,
+            84.438301
+          ]
+        },
+        "propagate_key_collision": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 77.987718,
+          "p95_ms": 87.04707,
+          "samples_ms": [
+            77.200278,
+            79.451797,
+            87.04707,
+            77.987718,
+            76.286274
+          ]
+        }
+      },
+      "storage_before": {
+        "graph_live_intents": 0,
+        "heap_allocated_bytes": 8192,
+        "index_allocated_bytes": 49152,
+        "total_allocated_bytes": 98304,
+        "graph_live_tuple_bytes": 0,
+        "relation_estimated_dead_tuples": 81
+      },
+      "setup_and_sampling_ms": 7743.499120000024,
+      "counts": {
+        "external_rows": 100,
+        "visible_rows_with_own": 110,
+        "intent_count": 10,
+        "write_data_nodes": 30
+      },
+      "storage_after": {
+        "graph_live_intents": 10,
+        "heap_allocated_bytes": 8192,
+        "index_allocated_bytes": 49152,
+        "total_allocated_bytes": 98304,
+        "graph_live_tuple_bytes": 2440,
+        "relation_estimated_dead_tuples": 88
+      },
+      "collision_observation": {
+        "row_id": {
+          "id": 10001
+        },
+        "status": "UNRESOLVED_WRITE_DEPENDENCY",
+        "table_id": 93725,
+        "intent_id": "5dcd9fae-3ddb-4d67-8e4b-5cc2ae3c95a3",
+        "key_status": "KEY_COLLISION",
+        "producer_sql_id": 108213,
+        "intent_version_ref": "staged:5dcd9fae-3ddb-4d67-8e4b-5cc2ae3c95a3",
+        "external_version_ref": "93725:209958:(0,102)",
+        "commit_candidate_blocked": true,
+        "final_constraint_validation_required": true
+      }
+    },
+    {
+      "external_rows": 1000,
+      "intents": 1,
+      "metrics": {
+        "first_stage_insert": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 674.111236,
+          "p95_ms": 1235.168877,
+          "samples_ms": [
+            654.624966,
+            674.111236,
+            853.375423,
+            1235.168877,
+            640.123731
+          ]
+        },
+        "read_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 617.83018,
+          "p95_ms": 627.632361,
+          "samples_ms": [
+            617.593853,
+            627.632361,
+            617.83018,
+            623.88139,
+            616.472211
+          ]
+        },
+        "read_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1546.877354,
+          "p95_ms": 1623.652145,
+          "samples_ms": [
+            1538.561449,
+            1623.652145,
+            1546.877354,
+            1556.668821,
+            1528.550203
+          ]
+        },
+        "get_private_write_set": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 975.936979,
+          "p95_ms": 988.017947,
+          "samples_ms": [
+            971.353213,
+            965.15985,
+            978.101068,
+            988.017947,
+            975.936979
+          ]
+        },
+        "validate_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 1316.289859,
+          "p95_ms": 1371.992036,
+          "samples_ms": [
+            1316.289859,
+            1371.992036,
+            1335.03954,
+            1275.180376,
+            1255.563996
+          ]
+        },
+        "propagate_without_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 2271.813987,
+          "p95_ms": 2356.209393,
+          "samples_ms": [
+            2271.813987,
+            2266.127389,
+            2238.531549,
+            2356.209393,
+            2351.258601
+          ]
+        },
+        "validate_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 347.475163,
+          "p95_ms": 379.703006,
+          "samples_ms": [
+            327.784253,
+            379.703006,
+            359.036632,
+            347.475163,
+            310.454801
+          ]
+        },
+        "propagate_with_own": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 331.897074,
+          "p95_ms": 342.172338,
+          "samples_ms": [
+            342.172338,
+            331.897074,
+            332.519362,
+            322.679614,
+            329.88937
+          ]
+        },
+        "propagate_external_update": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 322.417587,
+          "p95_ms": 340.724583,
+          "samples_ms": [
+            340.724583,
+            329.719356,
+            315.160315,
+            322.417587,
+            319.033753
+          ]
+        },
+        "propagate_key_collision": {
+          "repetitions": 5,
+          "warmup": 1,
+          "median_ms": 297.080823,
+          "p95_ms": 300.214068,
+          "samples_ms": [
+            289.661114,
+            297.257913,
+            291.695934,
+            300.214068,
+            297.080823
+          ]
+        }
+      },
+      "storage_before": {
+        "graph_live_intents": 0,
+        "heap_allocated_bytes": 8192,
+        "index_allocated_bytes": 49152,
+        "total_allocated_bytes": 98304,
+        "graph_live_tuple_bytes": 0,
+        "relation_estimated_dead_tuples": 0
+      },
+      "setup_and_sampling_ms": 26489.394863999907,
+      "counts": {
+        "external_rows": 1000,
+        "visible_rows_with_own": 1001,
+        "intent_count": 1,
+        "write_data_nodes": 3
+      },
+      "storage_after": {
+        "graph_live_intents": 1,
+        "heap_allocated_bytes": 8192,
+        "index_allocated_bytes": 49152,
+        "total_allocated_bytes": 98304,
+        "graph_live_tuple_bytes": 244,
+        "relation_estimated_dead_tuples": 16
+      },
+      "collision_observation": {
+        "row_id": {
+          "id": 10001
+        },
+        "status": "UNRESOLVED_WRITE_DEPENDENCY",
+        "table_id": 93797,
+        "intent_id": "19cda221-15d7-4ac4-b4f1-1dca4dfcc0e1",
+        "key_status": "KEY_COLLISION",
+        "producer_sql_id": 133836,
+        "intent_version_ref": "staged:19cda221-15d7-4ac4-b4f1-1dca4dfcc0e1",
+        "external_version_ref": "93797:210051:(6,60)",
+        "commit_candidate_blocked": true,
+        "final_constraint_validation_required": true
+      }
+    }
+  ]
+}

@@ -9,7 +9,7 @@ from psycopg import sql
 from branchlab.physical_graph import PhysicalGraph
 
 
-def run(db, *, on_sealed=None, server_predicates=None):
+def run(db, *, on_sealed=None, on_released=None, server_predicates=None, staged=False):
     schema = "g0_demo_" + uuid4().hex
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
     servers, logistics, orders = (f"{schema}.{name}" for name in ("servers", "logistics", "orders"))
@@ -18,7 +18,7 @@ def run(db, *, on_sealed=None, server_predicates=None):
     db.execute(f"CREATE TABLE {orders}(id int PRIMARY KEY, server_id text, logistics_id text)")
     db.execute(f"INSERT INTO {servers} VALUES ('A',8000,128,15,'BrandA'),('B',7000,64,20,'BrandB')")
     db.execute(f"INSERT INTO {logistics} VALUES ('X',30),('Y',10)")
-    graph = PhysicalGraph(db, "order_" + uuid4().hex)
+    graph = PhysicalGraph(db, "order_" + uuid4().hex, staged=staged)
     for relation in (servers, logistics, orders):
         graph.register(relation)
     q1 = graph.read("Q1", servers, predicates=[
@@ -37,18 +37,25 @@ def run(db, *, on_sealed=None, server_predicates=None):
         return {"logistics": carrier["id"]}
 
     l2 = graph.invoke_llm("L2", choose_logistics, "选择承重足够的物流", inputs=[q1, l1, q2])
-    q3 = graph.insert("Q3", orders, {"id": 1}, bindings=[
+    order_id = 1001 if staged else 1
+    write = graph.stage_insert if staged else graph.insert
+    q3 = write("Q3", orders, {"id": order_id}, bindings=[
         {"column": "server_id", "node": l1, "key": "server"},
         {"column": "logistics_id", "node": l2, "key": "logistics"},
     ], controls=[l2])
+    if staged:
+        q4 = graph.read("Q4", orders, filter={"id": order_id})
+        assert graph.record(q4)["result_ref"] == [{"id": order_id, "server_id": "A", "logistics_id": "X"}]
     graph.seal()
     snapshot = graph.snapshot()
     if on_sealed is not None:
         on_sealed(graph)
-    assert graph.record(q3)["result_ref"] == [{"id": 1, "server_id": "A", "logistics_id": "X"}]
+    assert graph.record(q3)["result_ref"] == [{"id": order_id, "server_id": "A", "logistics_id": "X"}]
     # Caller can export this history before releasing it. The example leaves
     # neither source tables nor retained graph records in the database.
     graph.release()
+    if on_released is not None:
+        on_released()
     db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
     return snapshot
 

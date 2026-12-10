@@ -7,11 +7,11 @@ from psycopg.types.json import Jsonb
 
 
 class PhysicalGraph:
-    def __init__(self, db, transaction_id, *, create=True):
+    def __init__(self, db, transaction_id, *, create=True, staged=False):
         self.db = db
         self.transaction_id = transaction_id
         if create:
-            self.call("create_graph")
+            self.call("create_staged_graph" if staged else "create_graph")
 
     def call(self, operation, **payload):
         return self.db.execute(
@@ -30,6 +30,13 @@ class PhysicalGraph:
     def insert(self, event, relation, values, *, bindings=(), controls=()):
         return self.call("insert", event=event, relation=relation, values=values,
                          bindings=list(bindings), controls=list(controls))["node"]
+
+    def stage_insert(self, event, relation, values, *, bindings=(), controls=()):
+        return self.call("stage_insert",event=event,relation=relation,values=values,
+                         bindings=list(bindings),controls=list(controls))["node"]
+
+    def private_write_set(self):
+        return self.call("get_private_write_set")
 
     def record(self, node):
         return self.call("get_execution_record", node=node)["record"]
