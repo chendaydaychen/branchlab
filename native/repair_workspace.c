@@ -19,9 +19,13 @@ bl_repair_query(const char *sql, Jsonb *p)
 {
     Oid type = JSONBOID;
     Datum value = JsonbPGetDatum(p);
+    MemoryContext caller = CurrentMemoryContext;
 
     if (SPI_execute_with_args(sql,1,&type,&value,NULL,false,0)<0)
         elog(ERROR,"repair SPI failure");
+    /* SPI restores the context saved at SPI_connect, not a subsequently
+     * created batch context. Preserve the actual C caller's allocation scope. */
+    MemoryContextSwitchTo(caller);
 }
 
 char *

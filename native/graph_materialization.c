@@ -113,6 +113,9 @@ resolve_cells(Jsonb *args,BlMaterializationStats *s,uint64 count)
     uint64 i,found=0;
     StringInfoData out;
     TimestampTz start=GetCurrentTimestamp();
+    MemoryContext workspace=CurrentMemoryContext;
+    MemoryContext temporary=AllocSetContextCreate(workspace,"BranchLab identity probe",ALLOCSET_SMALL_SIZES);
+    double prior_ms=s->ms[BL_MAT_RESOLVE];
     for (i=0;i<count;i++)
     {
         JsonbValue *value=getIthJsonbValueFromContainer(&cells->root,i);
@@ -126,21 +129,28 @@ resolve_cells(Jsonb *args,BlMaterializationStats *s,uint64 count)
      * (which can be one row even immediately after 5000 INSERTs). */
     bl_materialization_query("SELECT id,body FROM branchlab_g0.nodes WHERE graph=$1->>'graph' AND kind='Data' "
         "AND body->>'table_id'=$1->>'table'",args,s,BL_MAT_RESOLVE);
+    MemoryContextSwitchTo(workspace);
     for (i=0;i<SPI_processed;i++)
     {
-        Jsonb *body=bl_repair_parse(bl_repair_cell(i,2));
-        CellRef needle=cell_ref(body);
-        CellRef *match=bsearch(&needle,refs,count,sizeof(CellRef),identity_compare);
+        Jsonb *body;
+        CellRef needle,*match;
+        MemoryContextSwitchTo(temporary);
+        body=bl_repair_parse(bl_repair_cell(i,2));
+        needle=cell_ref(body);
+        match=bsearch(&needle,refs,count,sizeof(CellRef),identity_compare);
         CHECK_FOR_INTERRUPTS();
-        if (!match) continue;
+        if (!match) { MemoryContextSwitchTo(workspace); MemoryContextReset(temporary); continue; }
         if (match->id || strcmp(JsonbToCString(NULL,&match->body->root,0),JsonbToCString(NULL,&body->root,0)))
             elog(ERROR,"candidate DataNode identity or exact body mismatch");
         match->id=pg_strtoint64(bl_repair_cell(i,1));
+        MemoryContextSwitchTo(workspace);
         match->producer=bl_repair_json(member(body,"producer"));
+        MemoryContextReset(temporary);
         found++;
         if (MemoryContextMemAllocated(CurrentMemoryContext,true)>64*1024*1024)
-            elog(ERROR,"READ batch memory exceeds 64 MiB capacity");
+            elog(ERROR,"READ batch memory exceeds 64 MiB capacity in %s (%zu bytes)",CurrentMemoryContext->name,MemoryContextMemAllocated(CurrentMemoryContext,true));
     }
+    MemoryContextDelete(temporary);
     if (found!=count) elog(ERROR,"READ batch identity resolution is incomplete");
     initStringInfo(&out); appendStringInfoString(&out,"{\"resolved\":[");
     for (i=0;i<count;i++)
@@ -151,7 +161,7 @@ resolve_cells(Jsonb *args,BlMaterializationStats *s,uint64 count)
     }
     appendStringInfoString(&out,"]}");
     /* Include native lookup/representation checking in resolution timing. */
-    s->ms[BL_MAT_RESOLVE]+=(GetCurrentTimestamp()-start)/1000.0;
+    s->ms[BL_MAT_RESOLVE]=prior_ms+(GetCurrentTimestamp()-start)/1000.0;
     return out.data;
 }
 
@@ -188,9 +198,9 @@ bl_capture_read_batch(Jsonb *p, const char *sqlnode, const char *oid,
             uint64 cols=JB_ROOT_COUNT(v);
             uint64 size=strlen(r->value)+strlen(r->key)+strlen(r->version);
             uint64 budget=size+cols*(strlen(r->key)+strlen(r->version)+256);
-            if (!JB_ROOT_IS_OBJECT(v) || !cols || cols>4096 || budget>4*1024*1024)
+            if (!JB_ROOT_IS_OBJECT(v) || !cols || cols>2048 || budget>1024*1024)
                 elog(ERROR,"READ materialization row exceeds bounded batch capacity");
-            if (nrows && (ncells+cols>4096 || estimate+budget>4*1024*1024)) break;
+            if (nrows && (ncells+cols>2048 || estimate+budget>1024*1024)) break;
             appendStringInfo(&wire,"%s{\"v\":%s,\"k\":%s,\"t\":%s,\"p\":%s,\"i\":%s}",
                 nrows ? ",":"",r->value,r->key,
                 json_string(r->version),
@@ -207,7 +217,7 @@ bl_capture_read_batch(Jsonb *p, const char *sqlnode, const char *oid,
             "FROM rows CROSS JOIN LATERAL jsonb_each(x->'v') c) "
             "SELECT coalesce(jsonb_agg(body ORDER BY ord,col),'[]') FROM cells",args,s,BL_MAT_RESOLVE);
         expanded=bl_repair_cell(0,1);
-        if (strlen(expanded)>4*1024*1024) elog(ERROR,"expanded READ batch exceeds 4 MiB");
+        if (strlen(expanded)>1024*1024) elog(ERROR,"expanded READ batch exceeds 1 MiB");
         args=bl_repair_merge(args,psprintf("{\"cells\":%s}",expanded));
         if (!strcmp(s->mode,"transfer"))
         {
