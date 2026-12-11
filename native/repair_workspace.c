@@ -313,7 +313,7 @@ bl_repair_start_mode(Jsonb *p, bool eager, const char *report,
             quote_literal_cstr(frame_stats)),attempt);
 
         bl_repair_query("UPDATE branchlab_g0.repair_attempts SET report=report || "
-            "jsonb_build_object('sql_replay_stats',$1->'sql_replay_stats') "
+            "jsonb_build_object('sql_replay_stats',$1->'sql_replay_stats','graph_materialization',coalesce($1->>'graph_materialization','row')) "
             "WHERE id=($1->>'attempt_id')::uuid",
             bl_repair_merge(attempt,psprintf("{\"sql_replay_stats\":%s}",stats)));
         return bl_repair_one("SELECT ($1->'started') || jsonb_build_object('sql_replay_stats',$1->'stats')",
@@ -347,7 +347,7 @@ load_attempt(Jsonb *p, bool active)
         "'within_time',clock_timestamp()-started_at<=interval '5 minutes','eager',eager,"
         "'eager_closure',report->'eager_closure_node_ids',"
         "'validation_id',report->'validation_id','snapshot',report->'snapshot',"
-        "'frame_replay',report->'sql_replay_stats'->>'actual_mode'='frame') "
+        "'frame_replay',report->'sql_replay_stats'->>'actual_mode'='frame','graph_materialization',coalesce(report->>'graph_materialization','row')) "
         "FROM branchlab_g0.repair_attempts WHERE source=$1->>'graph' AND id=($1->>'attempt_id')::uuid FOR UPDATE",p));
 }
 
@@ -519,7 +519,7 @@ diagnostic(Jsonb *p)
         "WHEN a.xid<>pg_current_xact_id() OR clock_timestamp()-a.started_at>interval '5 minutes' THEN 'EXPIRED' ELSE 'IN_PROGRESS' END,"
         "'attempt_id',a.id,'source_graph',a.source,'scratch_graph',a.scratch,'validation_id',a.report->'validation_id',"
         "'snapshot',a.report->'snapshot','strategy',CASE WHEN a.eager THEN 'eager' ELSE 'conditional' END,"
-        "'sql_replay_stats',(a.report->'sql_replay_stats') || (SELECT jsonb_build_object("
+        "'graph_materialization',coalesce(a.report->>'graph_materialization','row'),'sql_replay_stats',(a.report->'sql_replay_stats') || (SELECT jsonb_build_object("
         "'sql_steps',count(*) FILTER(WHERE decision LIKE 'SQL_%'),"
         "'real_scan_steps',count(*) FILTER(WHERE decision='SQL_REFRESH'),"
         "'exact_reuse_steps',count(*) FILTER(WHERE decision='SQL_REUSE_EXACT'),"

@@ -672,16 +672,21 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
     }
     initStringInfo(&outputs);
     appendStringInfoChar(&outputs, '[');
-    metrics.mode="row";
+    metrics.mode=attempt ? bl_repair_one("SELECT coalesce($1->>'graph_materialization','row')",attempt):"row";
     metrics.rows=n;
+    if (strcmp(metrics.mode,"row"))
+        bl_capture_read_batch(p,node,oid,rows,n,attempt,&metrics);
     for (i = 0; i < n; i++)
     {
         TimestampTz started=GetCurrentTimestamp();
+        if (!strcmp(metrics.mode,"row"))
+        {
         Jsonb *value=bl_repair_parse(rows[i].value);
         metrics.cells+=JB_ROOT_COUNT(value);
         metrics.bytes+=strlen(rows[i].value)+strlen(rows[i].key)+strlen(rows[i].version);
         capture_row(p, node, oid, &rows[i], false,attempt ? &metrics : NULL);
         metrics.total_ms+=(GetCurrentTimestamp()-started)/1000.0;
+        }
         if (!reused_result && rows[i].matches)
         {
             if (outputs.len > 1)

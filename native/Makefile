@@ -34,6 +34,8 @@ DATA += branchlab_g0--1.15--1.16.sql
 DATA_built += branchlab_g0--1.16.sql
 DATA += branchlab_g0--1.16--1.17.sql
 DATA_built += branchlab_g0--1.17.sql
+DATA += branchlab_g0--1.17--1.18.sql
+DATA_built += branchlab_g0--1.18.sql
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
@@ -104,3 +106,8 @@ repair_workspace.o: conflict_validation.h
 final_commit.o semantic_commit.o: semantic_commit.h
 final_commit.o graph_runtime.o graph_generations.o: graph_runtime.h
 frozen_graph_runtime.o branchlab_g0.o graph_generations.o final_commit.o semantic_commit.o conflict_validation.o: frozen_graph_runtime.h
+
+branchlab_g0--1.18.sql: branchlab_g0--1.17.sql branchlab_g0--1.17--1.18.sql
+	cat $^ > $@
+
+branchlab_g0.o graph_materialization.o: graph_materialization.h

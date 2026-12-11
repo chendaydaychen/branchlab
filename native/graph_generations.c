@@ -188,6 +188,7 @@ begin_round(Jsonb *p, bool refresh, bool incremental)
             "THEN CASE WHEN $1 ? 'raw_check' THEN 'NO_REFRESH_NEEDED' ELSE 'NO_REPAIR_NEEDED' END "
             "ELSE 'REPAIR_LIMIT' END,'report',$1->'report','raw_check',$1->'raw_check',"
             "'active_graph',$1->'graph','generation',$1->'generation','authoritative_for_commit',false)",p);
+    source=bl_repair_merge(source,bl_repair_one("SELECT jsonb_build_object('graph_materialization',coalesce($1->>'graph_materialization','row'))",p));
     p = bl_repair_merge(p,bl_repair_start_mode(source,bl_repair_field(p,"eager")->val.boolean,
         result,frame_replay,frame_replay ? frame : NULL));
     bl_repair_query("INSERT INTO branchlab_g0.transaction_generations(transaction_id,graph,generation,parent,attempt,state,stage) "
@@ -413,7 +414,7 @@ bl_generation_call(const char *op, Jsonb *p)
     else if (!strcmp(op,"try_commit_transaction"))
         fields = ",transaction_id,expected_generation,mode,";
     else if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"begin_transaction_round_incremental"))
-        fields = ",transaction_id,expected_generation,sql_replay,";
+        fields = ",transaction_id,expected_generation,sql_replay,graph_materialization,";
     else if (!strcmp(op,"begin_transaction_refresh") || !strcmp(op,"cancel_transaction"))
         fields = ",transaction_id,expected_generation,";
     else if (!strcmp(op,"record_transaction_output"))
@@ -427,6 +428,7 @@ bl_generation_call(const char *op, Jsonb *p)
     bl_pws_keys(p,fields);
     bl_repair_require("SELECT NOT($1 ? 'sql_replay') OR ($1->>'sql_replay' IN ('full','frame')) IS TRUE",
         p,"sql_replay must be full or frame");
+    bl_repair_require("SELECT NOT($1 ? 'graph_materialization') OR ($1->>'graph_materialization' IN ('row','batch')) IS TRUE",p,"graph_materialization must be row or batch");
     p = load_transaction(p);
     if (!strcmp(op,"get_transaction"))
     {

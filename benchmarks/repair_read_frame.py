@@ -20,7 +20,7 @@ from examples.semantic_commit import build
 from examples.semantic_nodes import example_model as svn_model
 
 
-def trial(db, writer, rows, observation, replay):
+def trial(db, writer, rows, observation, replay, materialization="row"):
     result = {}
     started = perf_counter()
 
@@ -37,6 +37,7 @@ def trial(db, writer, rows, observation, replay):
         outcome = repair_to_commit(
             txn, order_model, pruning=pruning_model, svn=svn_model, reuse=candidate_contract,
             observation_mode=observation, sql_replay=replay, plan_origin="stub",
+            **({"graph_materialization": materialization} if materialization != "row" else {}),
         )
         finished_at = perf_counter()
         preparation = outcome["preparations"][0]

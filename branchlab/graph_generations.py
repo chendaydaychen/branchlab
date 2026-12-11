@@ -29,7 +29,7 @@ class LogicalTransaction:
 
 def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, reuse=None,
                                 plan_origin="model", after_finish=None, after_ready=None, after_activate=None,
-                                refresh=False, observation_mode="full", sql_replay="full"):
+                                refresh=False, observation_mode="full", sql_replay="full", graph_materialization="row"):
     """Own short transactions on an idle autocommit connection.
 
     Plan callbacks receive server-produced contexts and return a plan or raw JSON.
@@ -39,6 +39,8 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
         raise ValueError("observation_mode must be 'full' or 'incremental'")
     if sql_replay not in ("full", "frame"):
         raise ValueError("sql_replay must be 'full' or 'frame'")
+    if graph_materialization not in ("row", "batch"):
+        raise ValueError("graph_materialization must be row or batch")
     if refresh:
         round_operation = "begin_transaction_refresh"
     elif observation_mode == "incremental":
@@ -78,7 +80,7 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
         try:
             with db.transaction():
                 db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-                observation = call(round_operation, **({"sql_replay": "frame"} if not refresh and sql_replay == "frame" else {}))
+                observation = call(round_operation, **(dict(sql_replay=sql_replay, graph_materialization=graph_materialization) if not refresh else {}))
                 entry["observation_mode"] = observation["report"]["validation_report"].get(
                     "observation_mode", "full_diagnostic")
                 entry["observation"] = observation

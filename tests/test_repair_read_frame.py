@@ -23,8 +23,9 @@ from test_private_write_set import freeze
 from test_private_write_set import staged
 
 
+@pytest.mark.parametrize("graph_materialization", ["row", "batch"])
 @pytest.mark.parametrize("observation", ["full", "incremental"])
-def test_order_frame_replays_each_sql_and_publishes(db, concurrent, observation):
+def test_order_frame_replays_each_sql_and_publishes(db, concurrent, observation, graph_materialization):
     def check(graph):
         baseline, events, _ = build(graph)
         txn = LogicalTransaction.adopt(graph, task=TASK)
@@ -33,7 +34,7 @@ def test_order_frame_replays_each_sql_and_publishes(db, concurrent, observation)
         concurrent.execute(f"UPDATE {servers} SET price=12000 WHERE id='A'")
         result = repair_until_observed_valid(
             txn, order_model, pruning=pruning_model, svn=svn_model, reuse=candidate_contract,
-            plan_origin="stub", observation_mode=observation, sql_replay="frame",
+            plan_origin="stub", observation_mode=observation, sql_replay="frame", graph_materialization=graph_materialization,
         )
         assert result["status"] == "NO_REPAIR_NEEDED", result.get("error", result["status"])
         prepared = result["rounds"][0]

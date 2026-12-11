@@ -1,0 +1,1 @@
+-- 1.18: call-local candidate materialization; no persistent schema change.
