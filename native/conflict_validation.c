@@ -687,17 +687,29 @@ filter_observations(Jsonb *p)
 }
 
 char *
-bl_observe_replay_unverifiable(Jsonb *p)
+bl_collect_repair_frame(Jsonb *p)
 {
     int table_count, row_count;
     Source *sources=lock_sources(p,true,true,&table_count);
-    char *frame=collect_frame(p,sources,table_count,&row_count);
+
+    return collect_frame(p,sources,table_count,&row_count);
+}
+
+char *
+bl_replay_unverifiable_from_frame(Jsonb *p, const char *frame)
+{
     char *all=physical_observations(payload(p,psprintf("\"frame\":%s",frame)),true,false);
 
     bounded(strlen(all));
     return one("SELECT coalesce(jsonb_agg(x ORDER BY (x->>'data_node_id')::bigint),'[]') "
         "FROM jsonb_array_elements($1->'observations') x WHERE (x->>'unverifiable')::bool",
         payload(p,psprintf("\"observations\":%s",all)));
+}
+
+char *
+bl_observe_replay_unverifiable(Jsonb *p)
+{
+    return bl_replay_unverifiable_from_frame(p,bl_collect_repair_frame(p));
 }
 
 static char *
@@ -905,8 +917,6 @@ bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
         if (isnull || TransactionIdIsCurrentTransactionId(DatumGetTransactionId(xmin)))
             elog(ERROR,"committed G2 required before validation");
     }
-    if (incremental && observed_frame)
-        elog(ERROR,"incremental observation cannot supply a full certification frame");
     staged=bl_pws_is_staged(p);
     if (staged) bl_pws_validate_history(p);
     identity=one("SELECT jsonb_build_object('validation_id',gen_random_uuid(),'snapshot',pg_current_snapshot()::text,"
@@ -925,8 +935,10 @@ bl_validate_conflicts_mode(Jsonb *p, char **observed_frame, bool incremental)
     sparse=incremental && !observation.fallback;
     frame=sparse ? observation.frame : collect_frame(p,sources,tables,&rows);
     frame_ms=elapsed(&phase);
+    /* Supply a frame only when all values and keys came from the full scan.
+     * Sparse callers requesting a repair frame must explicitly acquire it. */
     if (observed_frame)
-        *observed_frame=frame;
+        *observed_frame=sparse ? NULL : frame;
     q=payload(p,psprintf("\"frame\":%s",frame));
     compare_args_ms=elapsed(&phase);
     write_observations=staged ? bl_pws_write_observations(q) : "[]";

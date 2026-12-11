@@ -14,7 +14,10 @@ extern char *bl_repair_observe(Jsonb *p);
 extern char *bl_repair_observe_frame(Jsonb *p, char **frame);
 extern char *bl_repair_observe_mode(Jsonb *p, char **frame, bool incremental);
 extern char *bl_repair_start(Jsonb *p, bool eager, const char *report);
+extern char *bl_repair_start_mode(Jsonb *p, bool eager, const char *report,
+                                 bool frame_replay, const char *full_observation);
 extern char *bl_repair_execute(const char *op, Jsonb *p);
+extern char *bl_repair_execute_frame(const char *op, Jsonb *p, Jsonb *attempt);
 extern char *bl_repair_resolve_template(Jsonb *p, bool writing);
 extern char *bl_reuse_plan(Jsonb *p, bool install);
 extern Jsonb *bl_reuse_evidence(Jsonb *p);

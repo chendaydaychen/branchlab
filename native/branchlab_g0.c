@@ -23,6 +23,7 @@
 #include "invalidation_propagation.h"
 #include "private_write_set.h"
 #include "repair_internal.h"
+#include "repair_read_frame.h"
 #include "graph_generations.h"
 #include "frozen_graph_runtime.h"
 
@@ -534,7 +535,7 @@ overlay_rows(Jsonb *overlay,uint64 *n)
 }
 
 static char *
-execute_sql(Jsonb *p, bool insert,bool stage)
+execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
 {
     Jsonb *original = p;
     char *prior;
@@ -545,6 +546,7 @@ execute_sql(Jsonb *p, bool insert,bool stage)
     bool staged=bl_pws_is_staged(p);
     bool replayable=staged && bl_repair_available(p);
     char *normalized=NULL,*visible_refs=NULL,*visible_rows=NULL,*intent_id=NULL;
+    char *reused_result=NULL;
     uint64 n, i;
     StringInfoData outputs;
     if (insert && staged!=stage) elog(ERROR,"execution mode mismatch: staged graphs require stage_insert; legacy graphs require insert");
@@ -611,20 +613,69 @@ execute_sql(Jsonb *p, bool insert,bool stage)
             quote_literal_cstr(body),quote_literal_cstr(body),oid),p);
     node = new_execution(p, stage ? "stage_insert" : insert ? "insert" : "read", "SQL", body);
     link_inputs(p, node, false);
-    run_source(sql, p);
-    rows = copy_rows(&n,&snapshot);
-    if (staged)
+    if (attempt)
     {
-        Jsonb *overlay=DatumGetJsonbP(DirectFunctionCall1(jsonb_in,CStringGetDatum(bl_pws_overlay(p,oid,external_rows(rows,n),insert))));
+        Jsonb *slice=bl_repair_frame_load(attempt,oid);
+        char *external=row_json(slice,"external");
+        Jsonb *overlay;
+
+        snapshot=field(slice,"snapshot",true);
+        if (!insert)
+            reused_result=bl_repair_frame_exact(attempt,p,slice,oid);
+        overlay=bl_repair_parse(bl_pws_overlay(p,oid,external,insert || reused_result!=NULL));
         visible_refs=row_json(overlay,"visible_intent_refs"); visible_rows=row_json(overlay,"rows");
         rows=overlay_rows(overlay,&n);
+#ifdef BRANCHLAB_COMPARE_REPAIR_FRAME
+        {
+            uint64 reference_count;
+            char *reference_snapshot;
+            CapturedRow *reference;
+            const char *reference_overlay;
+            Jsonb *reference_json,*comparison;
+
+            bl_g0_run_source(sql,p,true);
+            reference=copy_rows(&reference_count,&reference_snapshot);
+            reference_overlay=bl_pws_overlay(p,oid,external_rows(reference,reference_count),insert);
+            reference_json=bl_repair_parse(reference_overlay);
+            if (strcmp(snapshot,reference_snapshot) ||
+                strcmp(visible_refs,row_json(reference_json,"visible_intent_refs")))
+                elog(ERROR,"repair frame snapshot or private prefix differs from full replay");
+            comparison=bl_repair_parse(psprintf("{\"candidate\":%s,\"reference\":%s,\"result\":%s}",
+                visible_rows,row_json(reference_json,"rows"),reused_result ? reused_result : "null"));
+            bl_repair_require(
+                "SELECT (SELECT coalesce(jsonb_agg(x - 'matches' ORDER BY ord),'[]')::text COLLATE \"C\" "
+                "FROM jsonb_array_elements($1->'candidate') WITH ORDINALITY a(x,ord)) = "
+                "(SELECT coalesce(jsonb_agg(x - 'matches' ORDER BY ord),'[]')::text COLLATE \"C\" "
+                "FROM jsonb_array_elements($1->'reference') WITH ORDINALITY a(x,ord)) "
+                "AND CASE WHEN $1->'result'='null' THEN ($1->'candidate')::text COLLATE \"C\"=($1->'reference')::text COLLATE \"C\" "
+                "ELSE ($1->'result')::text COLLATE \"C\"=(SELECT coalesce(jsonb_agg(x->'value' ORDER BY ord),'[]')::text COLLATE \"C\" "
+                "FROM jsonb_array_elements($1->'reference') WITH ORDINALITY a(x,ord) WHERE (x->>'matches')::bool) END",
+                comparison,"repair frame rows or result differ from full replay");
+        }
+#endif
+    }
+    else
+    if (staged)
+    {
+        Jsonb *overlay;
+
+        run_source(sql, p);
+        rows = copy_rows(&n,&snapshot);
+        overlay=bl_repair_parse(bl_pws_overlay(p,oid,external_rows(rows,n),insert));
+        visible_refs=row_json(overlay,"visible_intent_refs"); visible_rows=row_json(overlay,"rows");
+        rows=overlay_rows(overlay,&n);
+    }
+    else
+    {
+        run_source(sql,p);
+        rows=copy_rows(&n,&snapshot);
     }
     initStringInfo(&outputs);
     appendStringInfoChar(&outputs, '[');
     for (i = 0; i < n; i++)
     {
         capture_row(p, node, oid, &rows[i], false);
-        if (rows[i].matches)
+        if (!reused_result && rows[i].matches)
         {
             if (outputs.len > 1)
                 appendStringInfoChar(&outputs, ',');
@@ -632,7 +683,7 @@ execute_sql(Jsonb *p, bool insert,bool stage)
         }
     }
     appendStringInfoChar(&outputs, ']');
-    result = outputs.data;
+    result = reused_result ? reused_result : outputs.data;
     if (stage)
     {
         Jsonb *intent=DatumGetJsonbP(DirectFunctionCall1(jsonb_in,CStringGetDatum(bl_pws_add(p,node,oid,normalized,pk,snapshot,visible_rows))));
@@ -683,6 +734,25 @@ execute_sql(Jsonb *p, bool insert,bool stage)
     if (replayable)
         run(psprintf("UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('original_request',$1) "
             "WHERE graph=$1->>'graph' AND id=%s",node),original);
+    if (attempt)
+    {
+        const char *decision=stage ? "SQL_STAGE_REFRESH" : reused_result ? "SQL_REUSE_EXACT" : "SQL_FRAME_REFRESH";
+        const char *origin=stage ? "sql_frame_stage" : reused_result ? "sql_reused_exact" : "sql_frame_recomputed";
+        Jsonb *identity=bl_repair_merge(attempt,psprintf("{\"candidate\":%s,\"table_id\":%s}",node,oid));
+
+        return bl_repair_one(psprintf(
+            "WITH details AS (SELECT jsonb_build_object("
+            "'execution_origin','%s','source_graph',$1->'graph','source_node',$1->'original',"
+            "'source_validation_id',$1->'validation_id','repair_attempt_id',$1->'attempt_id',"
+            "'frame_ref',jsonb_build_array($1->'attempt_id',$1->'table_id'),"
+            "'observation_source','repair_read_frame','source_scan_performed',false,"
+            "'coverage','complete external observation plus current staged intents',"
+            "'predicate_recomputed',%s,'historical_result_verified',%s,'visible_rows'," UINT64_FORMAT ") evidence),"
+            "saved AS (UPDATE branchlab_g0.nodes n SET body=n.body || details.evidence FROM details "
+            "WHERE n.graph=$1->>'scratch' AND n.id=($1->>'candidate')::bigint RETURNING details.evidence) "
+            "SELECT jsonb_build_object('node',$1->'candidate','sql_decision','%s','sql_evidence',evidence) FROM saved",
+            origin,!stage && !reused_result ? "true" : "false",reused_result ? "true" : "false",n,decision),identity);
+    }
     if (stage) return psprintf("{\"node\":%s,\"intent_id\":\"%s\",\"staged\":true,\"duplicate\":false}",node,intent_id);
     return psprintf("{\"node\":%s,\"duplicate\":false}", node);
 }
@@ -730,11 +800,21 @@ bl_repair_execute(const char *op, Jsonb *p)
     if (!strcmp(op,"llm"))
         return execute_llm(p);
     if (!strcmp(op,"read"))
-        return execute_sql(p,false,false);
+        return execute_sql(p,false,false,NULL);
     if (!strcmp(op,"stage_insert"))
-        return execute_sql(p,true,true);
+        return execute_sql(p,true,true,NULL);
     elog(ERROR,"unsupported repair execution operation");
     return NULL;
+}
+
+char *
+bl_repair_execute_frame(const char *op, Jsonb *p, Jsonb *attempt)
+{
+    bool stage=!strcmp(op,"stage_insert");
+
+    if (!stage && strcmp(op,"read"))
+        elog(ERROR,"unsupported frame replay operation");
+    return execute_sql(p,stage,stage,attempt);
 }
 
 Datum
@@ -802,7 +882,7 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
             out = psprintf("{\"registered\":%s}", oid);
         }
         else if (!strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert"))
-            out = execute_sql(p, strcmp(op,"read")!=0,!strcmp(op,"stage_insert"));
+            out = execute_sql(p, strcmp(op,"read")!=0,!strcmp(op,"stage_insert"),NULL);
         else if (!strcmp(op,"llm"))
             out = execute_llm(p);
         else if (!strcmp(op,"seal"))

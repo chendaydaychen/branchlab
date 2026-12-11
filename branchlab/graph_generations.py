@@ -29,7 +29,7 @@ class LogicalTransaction:
 
 def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, reuse=None,
                                 plan_origin="model", after_finish=None, after_ready=None, after_activate=None,
-                                refresh=False, observation_mode="full"):
+                                refresh=False, observation_mode="full", sql_replay="full"):
     """Own short transactions on an idle autocommit connection.
 
     Plan callbacks receive server-produced contexts and return a plan or raw JSON.
@@ -37,6 +37,8 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
     """
     if observation_mode not in ("full", "incremental"):
         raise ValueError("observation_mode must be 'full' or 'incremental'")
+    if sql_replay not in ("full", "frame"):
+        raise ValueError("sql_replay must be 'full' or 'frame'")
     if refresh:
         round_operation = "begin_transaction_refresh"
     elif observation_mode == "incremental":
@@ -76,7 +78,7 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
         try:
             with db.transaction():
                 db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-                observation = call(round_operation)
+                observation = call(round_operation, **({"sql_replay": "frame"} if not refresh and sql_replay == "frame" else {}))
                 entry["observation_mode"] = observation["report"]["validation_report"].get(
                     "observation_mode", "full_diagnostic")
                 entry["observation"] = observation
@@ -95,6 +97,7 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
                                                                ms=(perf_counter() - start) * 1000))
                             call("record_transaction_output", **candidate, step_token=step["step_token"], output=output)
                     entry["finish"] = call("finish_transaction_repair", **candidate)
+            entry["rr_through_finish_ms"] = (perf_counter() - started) * 1000
             if candidate is None:
                 entry["total_ms"] = (perf_counter() - started) * 1000
                 return dict(status=observation["status"], rounds=rounds, transaction=transaction.get())

@@ -6,6 +6,7 @@ DATA_built = branchlab_g0--1.1.sql branchlab_g0--1.2.sql branchlab_g0--1.3.sql b
 OBJS += repair_workspace.o reuse_contracts.o graph_generations.o final_commit.o
 OBJS += semantic_commit.o graph_runtime.o
 OBJS += frozen_graph_runtime.o
+OBJS += repair_read_frame.o
 ifeq ($(BRANCHLAB_FROZEN_RUNTIME),reference)
 PG_CPPFLAGS += -DBRANCHLAB_FROZEN_REFERENCE
 endif
@@ -14,6 +15,7 @@ PG_CPPFLAGS += -DBRANCHLAB_FROZEN_COMPARE
 endif
 ifeq ($(BRANCHLAB_CERTIFICATION),compare)
 PG_CPPFLAGS += -DBRANCHLAB_COMPARE_CERTIFICATION -DBRANCHLAB_COMPARE_OBSERVATION
+PG_CPPFLAGS += -DBRANCHLAB_COMPARE_REPAIR_FRAME
 endif
 ifeq ($(BRANCHLAB_CERTIFICATION),reference)
 PG_CPPFLAGS += -DBRANCHLAB_REFERENCE_CERTIFICATION
@@ -30,6 +32,8 @@ DATA += branchlab_g0--1.14--1.15.sql
 DATA_built += branchlab_g0--1.15.sql
 DATA += branchlab_g0--1.15--1.16.sql
 DATA_built += branchlab_g0--1.16.sql
+DATA += branchlab_g0--1.16--1.17.sql
+DATA_built += branchlab_g0--1.17.sql
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
@@ -85,6 +89,11 @@ branchlab_g0--1.15.sql: branchlab_g0--1.14.sql branchlab_g0--1.14--1.15.sql
 
 branchlab_g0--1.16.sql: branchlab_g0--1.15.sql branchlab_g0--1.15--1.16.sql
 	cat $^ > $@
+
+branchlab_g0--1.17.sql: branchlab_g0--1.16.sql branchlab_g0--1.16--1.17.sql
+	cat $^ > $@
+
+repair_read_frame.o branchlab_g0.o repair_workspace.o graph_generations.o: repair_read_frame.h
 
 branchlab_g0.o repair_workspace.o reuse_contracts.o semantic_nodes.o: repair_internal.h
 branchlab_g0.o graph_generations.o: graph_generations.h

@@ -7,6 +7,7 @@
 #include "execution_helpers.h"
 #include "invalidation_propagation.h"
 #include "conflict_validation.h"
+#include "repair_read_frame.h"
 #include "private_write_set.h"
 #include "repair_internal.h"
 #include "exact_observation.h"
@@ -255,9 +256,16 @@ bl_repair_observe(Jsonb *p)
 }
 
 char *
-bl_repair_start(Jsonb *p, bool eager, const char *report)
+bl_repair_start_mode(Jsonb *p, bool eager, const char *report,
+                     bool frame_replay, const char *full_observation)
 {
     Jsonb *setup = bl_repair_merge(p,psprintf("{\"report\":%s,\"eager\":%s}",report,eager?"true":"false"));
+    const char *frame=full_observation;
+    char *started;
+    bool supplements=false;
+
+    if (frame_replay && !frame)
+        frame=bl_collect_repair_frame(p);
     if (!strcmp(bl_repair_one("SELECT ($1->'report'->'validation_report'->>'observation_mode'='ers_incremental') IS TRUE",setup),"t"))
     {
         /* Task 09B's reuse decision consumes unverified inputs even when C1
@@ -268,13 +276,16 @@ bl_repair_start(Jsonb *p, bool eager, const char *report)
             "THEN $1->'report'->'validation_report'->'effective_unverifiable_observations' ELSE 'null' END",setup);
 
         if (!strcmp(unverifiable,"null"))
-            unverifiable=bl_observe_replay_unverifiable(p);
+        {
+            supplements=true;
+            unverifiable=frame_replay ? bl_replay_unverifiable_from_frame(p,frame) : bl_observe_replay_unverifiable(p);
+        }
         if (strlen(report)+strlen(unverifiable)>REPAIR_MAX_BYTES)
             elog(ERROR,"repair report exceeds 64 MiB");
         setup=bl_repair_merge(setup,psprintf("{\"replay_unverifiable_observations\":%s}",unverifiable));
     }
 
-    return bl_repair_one(
+    started=bl_repair_one(
         "WITH scratch AS (INSERT INTO branchlab_g0.graphs(id,backend_start,execution_mode) "
         "SELECT 'repair_'||gen_random_uuid()::text,backend_start,'staged' FROM branchlab_g0.graphs WHERE id=$1->>'graph' RETURNING id),"
         "a AS (INSERT INTO branchlab_g0.repair_attempts(id,source,scratch,report,eager) "
@@ -288,6 +299,32 @@ bl_repair_start(Jsonb *p, bool eager, const char *report)
         "SELECT a.scratch,r.relid,r.pk,r.signature FROM a,branchlab_g0.relations r WHERE r.graph=$1->>'graph' RETURNING relid) "
         "SELECT jsonb_build_object('attempt_id',id,'scratch_graph',scratch,'status','STARTED',"
         "'report',$1->'report','authoritative_for_commit',false) FROM a",setup);
+    {
+        Jsonb *attempt=bl_repair_merge(p,started);
+        char *frame_stats=frame_replay ? bl_repair_frame_store(attempt,frame,!full_observation) : "{}";
+        char *stats=bl_repair_one(psprintf(
+            "SELECT jsonb_build_object('actual_mode','full','requested_mode','full',"
+            "'full_acquisition_scans',0,'initial_full_scans',CASE WHEN v->>'observation_mode'='ers_incremental' "
+            "THEN 0 ELSE (v->'stats'->>'observed_table_count')::int END,"
+            "'incremental_observation',v->'observation_stats','unverifiable_supplement',%s,"
+            "'supplement_full_scans',CASE WHEN %s THEN (v->'stats'->>'observed_table_count')::int ELSE 0 END) "
+            "|| %s::jsonb FROM (SELECT $1->'report'->'validation_report' v) s",
+            supplements ? "true" : "false",supplements && !frame_replay ? "true" : "false",
+            quote_literal_cstr(frame_stats)),attempt);
+
+        bl_repair_query("UPDATE branchlab_g0.repair_attempts SET report=report || "
+            "jsonb_build_object('sql_replay_stats',$1->'sql_replay_stats') "
+            "WHERE id=($1->>'attempt_id')::uuid",
+            bl_repair_merge(attempt,psprintf("{\"sql_replay_stats\":%s}",stats)));
+        return bl_repair_one("SELECT ($1->'started') || jsonb_build_object('sql_replay_stats',$1->'stats')",
+            bl_repair_merge(p,psprintf("{\"started\":%s,\"stats\":%s}",started,stats)));
+    }
+}
+
+char *
+bl_repair_start(Jsonb *p, bool eager, const char *report)
+{
+    return bl_repair_start_mode(p,eager,report,false,NULL);
 }
 
 static char *
@@ -309,7 +346,8 @@ load_attempt(Jsonb *p, bool active)
         "SELECT jsonb_build_object('scratch',scratch,'finished',finished,'same_xid',xid=pg_current_xact_id(),"
         "'within_time',clock_timestamp()-started_at<=interval '5 minutes','eager',eager,"
         "'eager_closure',report->'eager_closure_node_ids',"
-        "'validation_id',report->'validation_id','snapshot',report->'snapshot') "
+        "'validation_id',report->'validation_id','snapshot',report->'snapshot',"
+        "'frame_replay',report->'sql_replay_stats'->>'actual_mode'='frame') "
         "FROM branchlab_g0.repair_attempts WHERE source=$1->>'graph' AND id=($1->>'attempt_id')::uuid FOR UPDATE",p));
 }
 
@@ -359,10 +397,14 @@ static const char *model_context =
 static char *
 record_step(Jsonb *p, Jsonb *request, const char *op, const char *decision)
 {
-    char *execution = bl_repair_execute(op,request);
+    bool frame=!strcmp(decision,"SQL_REFRESH") &&
+        !strcmp(bl_repair_one("SELECT coalesce(($1->>'frame_replay')::bool,false)",p),"t");
+    char *execution = frame ? bl_repair_execute_frame(op,request,p) : bl_repair_execute(op,request);
     const char *origin = !strcmp(decision,"REEXECUTE") ? "executed" :
                          !strcmp(decision,"REUSE_EXACT") ? "reused_exact" : "reused_semantic";
 
+    if (frame)
+        decision=bl_repair_one("SELECT $1->>'sql_decision'",bl_repair_parse(execution));
     p = bl_repair_merge(p,psprintf("{\"execution\":%s,\"decision\":\"%s\",\"origin\":\"%s\"}",
                                    execution,decision,origin));
     if (!strcmp(op,"llm"))
@@ -373,7 +415,7 @@ record_step(Jsonb *p, Jsonb *request, const char *op, const char *decision)
             "ELSE 'historical output reused by repair' END) WHERE graph=$1->>'scratch' "
             "AND id=($1->'execution'->>'node')::bigint",p);
     bl_repair_query("UPDATE branchlab_g0.repair_steps SET candidate=($1->'execution'->>'node')::bigint,"
-        "decision=$1->>'decision',evidence=$1->'evidence',model_output=$1->'output' "
+        "decision=$1->>'decision',evidence=($1->'evidence') || coalesce($1->'execution'->'sql_evidence','{}'),model_output=$1->'output' "
         "WHERE attempt=($1->>'attempt_id')::uuid AND original=($1->>'original')::bigint AND candidate IS NULL",p);
     if (SPI_processed!=1)
         elog(ERROR,"repair step already completed");
@@ -477,6 +519,13 @@ diagnostic(Jsonb *p)
         "WHEN a.xid<>pg_current_xact_id() OR clock_timestamp()-a.started_at>interval '5 minutes' THEN 'EXPIRED' ELSE 'IN_PROGRESS' END,"
         "'attempt_id',a.id,'source_graph',a.source,'scratch_graph',a.scratch,'validation_id',a.report->'validation_id',"
         "'snapshot',a.report->'snapshot','strategy',CASE WHEN a.eager THEN 'eager' ELSE 'conditional' END,"
+        "'sql_replay_stats',(a.report->'sql_replay_stats') || (SELECT jsonb_build_object("
+        "'sql_steps',count(*) FILTER(WHERE decision LIKE 'SQL_%'),"
+        "'real_scan_steps',count(*) FILTER(WHERE decision='SQL_REFRESH'),"
+        "'exact_reuse_steps',count(*) FILTER(WHERE decision='SQL_REUSE_EXACT'),"
+        "'frame_refresh_steps',count(*) FILTER(WHERE decision='SQL_FRAME_REFRESH'),"
+        "'stage_refresh_steps',count(*) FILTER(WHERE decision='SQL_STAGE_REFRESH')) "
+        "FROM branchlab_g0.repair_steps s WHERE s.attempt=a.id),"
         "'authoritative_for_commit',false,'steps',(SELECT jsonb_agg(jsonb_build_object('original',s.original,"
         "'candidate',s.candidate,'event',s.initial->'event','initial_state',s.initial->'state',"
         "'decision',s.decision,'evidence',s.evidence) ORDER BY s.original) FROM branchlab_g0.repair_steps s WHERE s.attempt=a.id),"
@@ -526,6 +575,8 @@ bl_repair_call(const char *op, Jsonb *p)
         "n.body->'source_validation_id' IS DISTINCT FROM $1->'validation_id')))",
         p,"cannot finish incomplete repair");
     bl_pws_validate_history(bl_repair_parse(bl_repair_one("SELECT jsonb_build_object('graph',$1->'scratch')",p)));
+    if (!strcmp(bl_repair_one("SELECT coalesce(($1->>'frame_replay')::bool,false)",p),"t"))
+        bl_repair_frame_finish(p);
     bl_repair_query("UPDATE branchlab_g0.graphs SET sealed=true WHERE id=$1->>'scratch'",p);
     bl_repair_query("UPDATE branchlab_g0.repair_attempts SET finished=true WHERE id=($1->>'attempt_id')::uuid",p);
     return bl_repair_one("SELECT $1->'diagnostic' || jsonb_build_object('private_write_set',$1->'pws')",

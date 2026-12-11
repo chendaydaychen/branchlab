@@ -8,6 +8,7 @@
 #include "graph_generations.h"
 #include "final_commit.h"
 #include "frozen_graph_runtime.h"
+#include "repair_read_frame.h"
 #include "private_write_set.h"
 #include "pruning_rules.h"
 #include "repair_internal.h"
@@ -142,6 +143,10 @@ begin_round(Jsonb *p, bool refresh, bool incremental)
     char *result;
     char *frame = NULL;
     Jsonb *source = graph_payload(p,"graph");
+    bool frame_replay=!refresh && !strcmp(bl_repair_one("SELECT coalesce($1->>'sql_replay','full')",p),"frame");
+
+    if (frame_replay)
+        bl_repair_frame_check_transaction(p);
 
     require_committed("SELECT xmin FROM branchlab_g0.transaction_generations WHERE graph=$1->>'graph'",
                       p,"round requires committed active generation");
@@ -151,7 +156,7 @@ begin_round(Jsonb *p, bool refresh, bool incremental)
     bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.transaction_generations "
         "WHERE transaction_id=($1->>'transaction_id')::uuid AND state IN ('BUILDING','READY'))",
         p,"discard or activate the pending candidate first");
-    result = bl_repair_observe_mode(source,refresh ? &frame : NULL,incremental);
+    result = bl_repair_observe_mode(source,refresh || frame_replay ? &frame : NULL,incremental);
     bl_repair_query("UPDATE branchlab_g0.logical_transactions SET last_round_xid=pg_current_xact_id() "
         "WHERE id=($1->>'transaction_id')::uuid",p);
     p = bl_repair_merge(p,psprintf("{\"report\":%s}",result));
@@ -183,7 +188,8 @@ begin_round(Jsonb *p, bool refresh, bool incremental)
             "THEN CASE WHEN $1 ? 'raw_check' THEN 'NO_REFRESH_NEEDED' ELSE 'NO_REPAIR_NEEDED' END "
             "ELSE 'REPAIR_LIMIT' END,'report',$1->'report','raw_check',$1->'raw_check',"
             "'active_graph',$1->'graph','generation',$1->'generation','authoritative_for_commit',false)",p);
-    p = bl_repair_merge(p,bl_repair_start(source,bl_repair_field(p,"eager")->val.boolean,result));
+    p = bl_repair_merge(p,bl_repair_start_mode(source,bl_repair_field(p,"eager")->val.boolean,
+        result,frame_replay,frame_replay ? frame : NULL));
     bl_repair_query("INSERT INTO branchlab_g0.transaction_generations(transaction_id,graph,generation,parent,attempt,state,stage) "
         "VALUES(($1->>'transaction_id')::uuid,$1->>'scratch_graph',($1->>'generation')::int+1,$1->>'graph',"
         "($1->>'attempt_id')::uuid,'BUILDING','REPLAYING')",p);
@@ -191,7 +197,7 @@ begin_round(Jsonb *p, bool refresh, bool incremental)
         "WHERE id=($1->>'transaction_id')::uuid",p);
     return bl_repair_one("SELECT jsonb_build_object('status','REPAIR_STARTED','attempt_id',$1->'attempt_id',"
         "'report',$1->'report','raw_check',$1->'raw_check','active_graph',$1->'graph','scratch_graph',$1->'scratch_graph',"
-        "'generation',$1->'generation','authoritative_for_commit',false)",p);
+        "'generation',$1->'generation','sql_replay_stats',$1->'sql_replay_stats','authoritative_for_commit',false)",p);
 }
 
 /* Hash each row before aggregating to keep the canonical G0 witness compact. */
@@ -406,8 +412,9 @@ bl_generation_call(const char *op, Jsonb *p)
         fields = ",transaction_id,";
     else if (!strcmp(op,"try_commit_transaction"))
         fields = ",transaction_id,expected_generation,mode,";
-    else if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"begin_transaction_round_incremental") ||
-             !strcmp(op,"begin_transaction_refresh") || !strcmp(op,"cancel_transaction"))
+    else if (!strcmp(op,"begin_transaction_round") || !strcmp(op,"begin_transaction_round_incremental"))
+        fields = ",transaction_id,expected_generation,sql_replay,";
+    else if (!strcmp(op,"begin_transaction_refresh") || !strcmp(op,"cancel_transaction"))
         fields = ",transaction_id,expected_generation,";
     else if (!strcmp(op,"record_transaction_output"))
         fields = ",transaction_id,expected_generation,attempt_id,step_token,output,";
@@ -418,6 +425,8 @@ bl_generation_call(const char *op, Jsonb *p)
     else if (!strcmp(op,"build_candidate_semantics"))
         fields = ",transaction_id,expected_generation,attempt_id,svn_plan,reuse_plan,origin,";
     bl_pws_keys(p,fields);
+    bl_repair_require("SELECT NOT($1 ? 'sql_replay') OR ($1->>'sql_replay' IN ('full','frame')) IS TRUE",
+        p,"sql_replay must be full or frame");
     p = load_transaction(p);
     if (!strcmp(op,"get_transaction"))
     {

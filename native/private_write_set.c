@@ -120,9 +120,9 @@ bl_pws_normalize(Jsonb *p,const char *name,const char *oid)
 }
 
 char *
-bl_pws_overlay(Jsonb *p,const char *oid,const char *external,bool writing)
+bl_pws_overlay(Jsonb *p,const char *oid,const char *external,bool skip_predicate)
 {
-    char *out,*match=writing ? "true" : bl_g0_match_expression("v.value","$1->'filter'","$1->'predicates'");
+    char *out,*match=skip_predicate ? "true" : bl_g0_match_expression("v.value","$1->'filter'","$1->'predicates'");
     Jsonb *q=fields(p,psprintf("{\"external\":%s,\"relid\":%s}",external,oid));
     require_true("SELECT NOT EXISTS(SELECT 1 FROM jsonb_array_elements($1->'external') e JOIN branchlab_g0.private_write_set w "
         "ON w.graph=$1->>'graph' AND w.relid=($1->>'relid')::oid AND w.row_id=e->'key')",q,
