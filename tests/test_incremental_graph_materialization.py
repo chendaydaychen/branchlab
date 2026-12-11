@@ -34,6 +34,7 @@ def canonical(graph, source, tokens):
             assert tokens[dumps(b["row_id"])] == version
         ids[n["id"]] = ["data", b["table_id"], b["row_id"], b["column_id"], version]
 
+    edge_ids = {e["id"]: [ids[e["src"]], ids[e["dst"]], e["type"]] for e in snapshot["edges"]}
     ephemeral = {"snapshot", "physical_xid", "write_snapshot", "staging_snapshot",
                  "source_validation_id", "repair_attempt_id", "frame_ref", "graph_materialization_stats",
                  "repair_evidence"}
@@ -47,7 +48,9 @@ def canonical(graph, source, tokens):
             return "graph"
         if key == "source_node":
             return ["execution", source_events[v]]
-        if key in {"producer", "node"} and v is not None:
+        if key == "edge_id":
+            return edge_ids[v]
+        if key in {"producer", "node", "sql_node_id", "via_sql_id", "target_id"} and v is not None:
             return ids[v]
         if key == "intent_id" and v is not None:
             return ["intent", intents[v]]
@@ -73,7 +76,22 @@ def canonical(graph, source, tokens):
     result_nodes = [[ids[n["id"]], n["kind"], clean(n["record"])] for n in nodes]
     result_edges = [[ids[e["src"]], ids[e["dst"]], e["type"], clean(e["data_set"])]
                     for e in snapshot["edges"]]
-    return dumps(dict(nodes=sorted(result_nodes, key=dumps), edges=sorted(result_edges, key=dumps))), snapshot
+    with psycopg.connect(os.environ["BRANCHLAB_G0_ADMIN_DSN"], autocommit=True) as admin:
+        core = admin.execute("SELECT physical_data_nodes,logical_reads,internal_sql_ids,stats FROM branchlab_g0.core_graphs WHERE graph=%s",
+                             (graph.transaction_id,)).fetchone()
+        memberships = []
+        for src, dst, logical, universe, retained in admin.execute(
+            "SELECT e.src,e.dst,u.logical_reads,ARRAY(SELECT p.data_node_id FROM branchlab_g0.set_positions p "
+            "WHERE p.universe_id=u.id ORDER BY p.position),ARRAY(SELECT p.data_node_id FROM branchlab_g0.set_positions p "
+            "WHERE p.universe_id=u.id AND get_bit(x.mask,p.position)=1 ORDER BY p.position) "
+            "FROM branchlab_g0.edge_effective_sets x JOIN branchlab_g0.edges e ON e.id=x.edge_id AND e.graph=x.graph "
+            "JOIN branchlab_g0.shared_sets u ON u.id=x.universe_id AND u.graph=x.graph WHERE x.graph=%s", (graph.transaction_id,)):
+            memberships.append([ids[src], ids[dst], [ids[x] for x in universe], [ids[x] for x in retained], [ids[x] for x in logical]])
+        semantic_stats = admin.execute("SELECT stats FROM branchlab_g0.semantic_graphs WHERE graph=%s", (graph.transaction_id,)).fetchone()[0]
+    derived = dict(ers=[ids[x] for x in core[0]], logical=clean(core[1]),
+                   core_internal=[ids[x] for x in core[2]], core_stats=core[3],
+                   masks=sorted(memberships, key=dumps), semantic_stats=semantic_stats)
+    return dumps(dict(nodes=sorted(result_nodes, key=dumps), edges=sorted(result_edges, key=dumps), derived=derived)), snapshot
 
 
 @pytest.mark.parametrize("seed", range(4100, 4200))
@@ -207,13 +225,25 @@ def test_upgrade_117_118_transactional(db):
     with psycopg.connect(admin_dsn, autocommit=True) as admin:
         admin.execute(f"CREATE DATABASE {database} OWNER {db.info.user} TEMPLATE template0 ENCODING 'UTF8'")
         try:
-            with psycopg.connect(make_conninfo(admin_dsn, dbname=database), autocommit=True) as owner:
+            with (psycopg.connect(make_conninfo(admin_dsn, dbname=database), autocommit=True) as owner,
+                  psycopg.connect(make_conninfo(os.environ["BRANCHLAB_G0_DSN"], dbname=database), autocommit=True) as runner):
                 owner.execute("CREATE EXTENSION branchlab_g0 VERSION '1.17'")
+                runner.execute("CREATE TABLE public.upgrade_target(id int PRIMARY KEY,n int)")
+                graph = PhysicalGraph(runner, uuid4().hex, staged=True)
+                graph.register("public.upgrade_target")
+                graph.stage_insert("write", "public.upgrade_target", {"id": 1, "n": 2})
+                freeze(graph)
+                tx = LogicalTransaction.adopt(graph)
+                receipt = commit_once(tx)
+                assert receipt["status"] == "COMMITTED"
                 with owner.transaction(force_rollback=True):
                     owner.execute("ALTER EXTENSION branchlab_g0 UPDATE TO '1.18'")
                 assert owner.execute("SELECT extversion FROM pg_extension WHERE extname='branchlab_g0'").fetchone()[0] == "1.17"
+                assert commit_once(tx)["digest"] == receipt["digest"]
                 owner.execute("ALTER EXTENSION branchlab_g0 UPDATE TO '1.18'")
                 assert owner.execute("SELECT extversion FROM pg_extension WHERE extname='branchlab_g0'").fetchone()[0] == "1.18"
+                assert commit_once(tx)["digest"] == receipt["digest"]
+                assert runner.execute("TABLE public.upgrade_target").fetchall() == [(1, 2)]
         finally:
             admin.execute(f"DROP DATABASE {database}")
 

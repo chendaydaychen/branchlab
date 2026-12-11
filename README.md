@@ -51,6 +51,9 @@ Extension 1.12 validates frozen history before requesting business relation
 locks. See the [task 12A report](docs/BranchLab_12A_Implementation_Report.md).
 Extension 1.13 uses a call-local native graph for raw read certification.
 See the [task 12B report](docs/BranchLab_12B_Implementation_Report.md).
+Extension 1.18 adds opt-in batched candidate graph materialization and validated
+parent content migration, independently of SQL replay. The original row strategy
+remains the default. See the [task 12C3B report](docs/BranchLab_12C3B_Implementation_Report.md).
 The C/PGXS extension adds a controlled execution path; the Python prototype
 below and its publication behavior are preserved.
 

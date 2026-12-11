@@ -624,3 +624,47 @@ PGXS 默认使用缓存。`BRANCHLAB_FROZEN_RUNTIME=reference` 禁用复用，`B
 扩展 1.16 为语义上下文、稀疏物理观测和传播的边端点检查限定了连接顺序。升级会更新现有版本标记。首次创建标记会更新图根行，使持旧 RR 快照的元数据写入者遇到序列化冲突。 [12C2F 实验报告](../docs/BranchLab_12C2F_Implementation_Report.md)
 
 扩展 1.17 的托管普通修复轮可以指定 `sql_replay="frame"`。完整帧按表保存在受保护的修复尝试中，SQL 步骤使用同一份外部观察，并基于当前私有意图重建候选读集。修复完成后审计读集并删除帧。 [12C3A 实验报告](../docs/BranchLab_12C3A_Implementation_Report.md)
+# Candidate graph materialization (1.18)
+
+Managed ordinary repair accepts independent `sql_replay="full"|"frame"` and
+`graph_materialization="row"|"batch"|"transfer"` options. Both defaults preserve
+the 1.17 strategy (`full` / `row`). Unknown values are rejected; the mode is fixed
+in the internal attempt report. Strict refresh retains full / row and the Python
+round report records that fallback explicitly. Ordinary staged/legacy creation
+and staged WRITE statement boundaries retain their original implementation.
+
+```python
+result = repair_to_commit(
+    transaction, model, observation_mode="incremental",
+    sql_replay="frame", graph_materialization="batch",
+    pruning=pruning_model, svn=svn_model, reuse=reuse_model,
+)
+```
+
+`batch` constructs complete independent candidate graphs in chunks of at most
+256 rows, 2048 cells and a 1 MiB input estimate; expanded input is also checked
+against 1 MiB. Oversized single rows and native batch contexts above 64 MiB are
+rejected, without truncation. All DataNode identities are resolved in a separate
+statement followed by a native sorted lookup using PostgreSQL JSONB key equality
+and exact body representation checks. READ conflict handling preserves its old
+data set. Incoming/outgoing adjacency and globally unique node primary keys
+bound proof queries even before new-graph statistics become available.
+
+`transfer` additionally matches the admitted source SQL's actual external READ
+cells, including genuine row versions, schema/PK identity and exact bodies.
+Private data always comes from the current PWS. Validated parent bodies are
+inserted with NEW candidate IDs; this is content migration, with no physical row
+sharing and no avoided INSERT claim. The current implementation constructs
+comparison bodies for all observed cells before matching, so transfer does not
+avoid that comparison construction cost. `fresh_body_cells` counts the final
+INSERT inputs selected from the current observation rather than a parent body.
+Per-step transfer counts are READ incidences; repeated reads can count the same
+parent node again. They are not distinct storage savings. Compact mapping
+witnesses in SQL bodies and repair-step evidence are covered by the existing G0
+fingerprint. No schema change is required by the 1.17 → 1.18 migration.
+
+Native per-SQL metrics are in `finish.steps[*].evidence.graph_materialization_stats`.
+They cover READ materialization, excluding WRITE and the other admission/proof
+queries. Context bytes are a scoped allocation proxy, not a server RSS peak.
+Actual candidate counts/bytes and client lifecycle stages are independently
+collected by `python3 -m benchmarks.incremental_graph_materialization`.

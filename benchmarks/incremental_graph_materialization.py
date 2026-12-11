@@ -26,7 +26,7 @@ def catalog(admin):
                               "SELECT 'edges',count(*) FROM branchlab_g0.edges").fetchall())
 
 
-def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=False, writes=1):
+def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=False, writes=1, fanout=1, rounds=1, collision=False):
     schema = "mat_bench_" + uuid4().hex
     table, trigger, target = [f"{schema}.{t}" for t in ("items", "trigger", "target")]
     setup = perf_counter()
@@ -43,7 +43,8 @@ def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=Fa
         for t in (table, trigger, target):
             g.register(t)
         q = g.read("changing", trigger)
-        g.invoke_llm("model", lambda _: {"n": 1}, "actual repair", inputs=[q])
+        for i in range(fanout):
+            g.invoke_llm(f"model{i}", lambda _: {"n": 1}, "actual repair", inputs=[q])
         for i in range(reads):
             g.read(f"read{i}", table)
         for i in range(writes):
@@ -55,6 +56,8 @@ def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=Fa
         writer.execute(f"UPDATE {trigger} SET n=2")
         if changed:
             writer.execute(f"UPDATE {table} SET n={'n' if same_value else '2'} WHERE id<=%s", (changed,))
+        if collision:
+            writer.execute(f"INSERT INTO {target} VALUES(1,999)")
         result = dict(setup_ms=(perf_counter()-setup)*1000)
         return tx, result, schema, target
     except BaseException:
@@ -66,8 +69,11 @@ def run_repeated(db, writer, replay, mode, workload):
     tx, result, schema, target = repeated_trial(db, writer, **workload)
     try:
         start = perf_counter()
+        def after_activate(state):
+            if workload.get("rounds", 1) == 2 and state["generation"] == 1:
+                writer.execute(f"UPDATE {schema}.trigger SET n=3")
         outcome = repair_to_commit(tx, lambda *_: {"n": 2}, observation_mode="incremental",
-                                   sql_replay=replay, graph_materialization=mode)
+                                   sql_replay=replay, graph_materialization=mode, after_activate=after_activate)
         r = outcome["preparations"][0]
         first = r["rounds"][0]
         result.update(status=outcome["status"], failure=r.get("error"), lifecycle_ms=(perf_counter()-start)*1000,
@@ -136,10 +142,13 @@ def main():
     parser.add_argument("--change-ratios", nargs="+", type=float, default=[0])
     parser.add_argument("--writes", nargs="+", type=int, default=[1])
     parser.add_argument("--same-value", action="store_true")
+    parser.add_argument("--fanout", type=int, default=1)
+    parser.add_argument("--rounds", type=int, choices=[1, 2], default=1)
+    parser.add_argument("--collision", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     report = dict(storage="Ubuntu ext4 VHDX on Z; source remains C; diagnostic logging disabled", cases={})
-    cases = [(dict(rows=r, columns=c, reads=n, changed=min(r, round(r*f)), same_value=args.same_value, writes=w))
+    cases = [(dict(rows=r, columns=c, reads=n, changed=min(r, round(r*f)), same_value=args.same_value, writes=w, fanout=args.fanout, rounds=args.rounds, collision=args.collision))
              for r in args.rows for c in args.columns for n in args.reads for f in args.change_ratios for w in args.writes] if args.repeated else [dict(rows=r) for r in args.rows]
     for size in cases:
         for kind in args.catalog:
