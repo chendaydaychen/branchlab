@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
+from random import Random
 
 import psycopg
 from psycopg.conninfo import make_conninfo
@@ -26,7 +27,7 @@ def catalog(admin):
                               "SELECT 'edges',count(*) FROM branchlab_g0.edges").fetchall())
 
 
-def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=False, writes=1, fanout=1, rounds=1, collision=False):
+def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=False, writes=1, fanout=1, rounds=1, collision=False, change_seed=0):
     schema = "mat_bench_" + uuid4().hex
     table, trigger, target = [f"{schema}.{t}" for t in ("items", "trigger", "target")]
     setup = perf_counter()
@@ -43,22 +44,25 @@ def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=Fa
         for t in (table, trigger, target):
             g.register(t)
         q = g.read("changing", trigger)
+        models = []
         for i in range(fanout):
-            g.invoke_llm(f"model{i}", lambda _: {"n": 1}, "actual repair", inputs=[q])
+            models.append(g.invoke_llm(f"model{i}", lambda context: {"n": context["inputs"][0]["value"][0]["n"]}, "actual repair", inputs=[q]))
         for i in range(reads):
             g.read(f"read{i}", table)
         for i in range(writes):
-            g.stage_insert(f"insert{i}", target, {"id": i+1, "n": 2})
+            g.stage_insert(f"insert{i}", target, {"id": i+1}, bindings=[dict(node=models[0], column="n", key="n")])
             g.read(f"own{i}", target)
         g.seal(); g.init_effective_sets(); g.build_core_graph([])
         g.install_semantic_nodes(dict(version=1, rules=[])); g.build_semantic_graph()
         tx = LogicalTransaction.adopt(g)
         writer.execute(f"UPDATE {trigger} SET n=2")
-        if changed:
-            writer.execute(f"UPDATE {table} SET n={'n' if same_value else '2'} WHERE id<=%s", (changed,))
+        updated_ids = sorted(Random(change_seed).sample(range(1, rows+1), changed))
+        if updated_ids:
+            count = writer.execute(f"UPDATE {table} SET n={'n' if same_value else '2'} WHERE id=ANY(%s::int[])", (updated_ids,)).rowcount
+            assert count == changed
         if collision:
             writer.execute(f"INSERT INTO {target} VALUES(1,999)")
-        result = dict(setup_ms=(perf_counter()-setup)*1000)
+        result = dict(setup_ms=(perf_counter()-setup)*1000, change_seed=change_seed, updated_ids=updated_ids)
         return tx, result, schema, target
     except BaseException:
         db.execute(f"DROP SCHEMA {schema} CASCADE")
@@ -72,12 +76,16 @@ def run_repeated(db, writer, replay, mode, workload):
         def after_activate(state):
             if workload.get("rounds", 1) == 2 and state["generation"] == 1:
                 writer.execute(f"UPDATE {schema}.trigger SET n=3")
-        outcome = repair_to_commit(tx, lambda *_: {"n": 2}, observation_mode="incremental",
+        outcome = repair_to_commit(tx, lambda _, request: {"n": request["inputs"][0]["value"][0]["n"]}, observation_mode="incremental",
                                    sql_replay=replay, graph_materialization=mode, after_activate=after_activate)
         r = outcome["preparations"][0]
         first = r["rounds"][0]
         result.update(status=outcome["status"], failure=r.get("error"), lifecycle_ms=(perf_counter()-start)*1000,
-                      rr_through_finish_ms=first.get("rr_through_finish_ms"), steps=first.get("finish", {}).get("steps"),
+                      rr_through_finish_ms=sum(x.get("rr_through_finish_ms", 0) for x in r["rounds"] if "finish" in x), steps=first.get("finish", {}).get("steps"),
+                      repair_rounds=[dict(rr_through_finish_ms=x.get("rr_through_finish_ms"), steps=x["finish"].get("steps"),
+                                          snapshot=x["finish"].get("snapshot"), validation_id=x["finish"].get("validation_id"),
+                                          scan_stats=x["finish"].get("sql_replay_stats"), api_calls=x.get("api_calls"))
+                                     for x in r["rounds"] if "finish" in x],
                       scan_stats=first.get("finish", {}).get("sql_replay_stats"), api_calls=first.get("api_calls"),
                       model_calls=[len(x["model_calls"]) for x in r["rounds"]],
                       plan_calls=[len(x["plan_calls"]) for x in r["rounds"]],
@@ -116,12 +124,13 @@ def connections(fresh, reference117=None):
 
 
 def enrich(sample, admin):
-    stats = [s["evidence"]["graph_materialization_stats"] for s in sample.get("steps") or []
+    steps = [s for r in sample["repair_rounds"] for s in r["steps"]] if sample.get("repair_rounds") else sample.get("steps") or []
+    stats = [s["evidence"]["graph_materialization_stats"] for s in steps
              if "graph_materialization_stats" in s["evidence"]]
     sample["materialization_ms"] = sum(s["total_materialize_ms"] for s in stats) if stats else None
     sample["metadata_spi"] = sum(sum(s["metadata_spi_by_kind"].values()) for s in stats) if stats else None
     if sample.get("steps"):
-        candidate = sample["steps"][0]["candidate"]
+        candidate = sample["repair_rounds"][-1]["steps"][0]["candidate"] if sample.get("repair_rounds") else sample["steps"][0]["candidate"]
         graph = admin.execute("SELECT graph FROM branchlab_g0.nodes WHERE id=%s", (candidate,)).fetchone()[0]
         sample["persisted_candidate"] = dict(zip(
             ("nodes", "data_nodes", "body_bytes", "edges", "read_edges", "raw_edges"), admin.execute(
@@ -172,7 +181,7 @@ def main():
                         before = catalog(admin)
                         started = perf_counter()
                         try:
-                            sample = run_repeated(db, writer, replay, mode, size) if args.repeated else trial(db, writer, size["rows"], "incremental", replay, mode)
+                            sample = run_repeated(db, writer, replay, mode, dict(size, change_seed=12000+index)) if args.repeated else trial(db, writer, size["rows"], "incremental", replay, mode)
                             enrich(sample, admin)
                         except Exception as error:
                             sample = dict(status="EXCEPTION", failure=str(error), elapsed_ms=(perf_counter()-started)*1000)
