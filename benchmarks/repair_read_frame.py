@@ -54,6 +54,7 @@ def trial(db, writer, rows, observation, replay):
             final_timings=[r.get("timings") for r in outcome["final_attempts"]],
             physical_commit_ms=[r.get("physical_commit_ms") for r in outcome["final_attempts"]],
             failure=preparation.get("error"),
+            api_calls=round_one.get("api_calls"),
         )
         if outcome["status"] != "COMMITTED":
             txn.call("cancel_transaction", expected_generation=txn.get()["generation"])

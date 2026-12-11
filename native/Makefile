@@ -6,7 +6,7 @@ DATA_built = branchlab_g0--1.1.sql branchlab_g0--1.2.sql branchlab_g0--1.3.sql b
 OBJS += repair_workspace.o reuse_contracts.o graph_generations.o final_commit.o
 OBJS += semantic_commit.o graph_runtime.o
 OBJS += frozen_graph_runtime.o
-OBJS += repair_read_frame.o
+OBJS += repair_read_frame.o graph_materialization.o
 ifeq ($(BRANCHLAB_FROZEN_RUNTIME),reference)
 PG_CPPFLAGS += -DBRANCHLAB_FROZEN_REFERENCE
 endif

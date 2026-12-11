@@ -399,7 +399,7 @@ record_step(Jsonb *p, Jsonb *request, const char *op, const char *decision)
 {
     bool frame=!strcmp(decision,"SQL_REFRESH") &&
         !strcmp(bl_repair_one("SELECT coalesce(($1->>'frame_replay')::bool,false)",p),"t");
-    char *execution = frame ? bl_repair_execute_frame(op,request,p) : bl_repair_execute(op,request);
+    char *execution = !strcmp(decision,"SQL_REFRESH") ? bl_repair_execute_frame(op,request,p) : bl_repair_execute(op,request);
     const char *origin = !strcmp(decision,"REEXECUTE") ? "executed" :
                          !strcmp(decision,"REUSE_EXACT") ? "reused_exact" : "reused_semantic";
 

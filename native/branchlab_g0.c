@@ -30,14 +30,7 @@
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
 
-typedef struct CapturedRow
-{
-    char *value;
-    char *version;
-    char *key;
-    bool matches;
-    char *producer,*intent;
-} CapturedRow;
+#include "graph_materialization.h"
 
 static void
 run(const char *sql, Jsonb *p)
@@ -339,12 +332,12 @@ copy_rows(uint64 *n, char **snapshot)
 
 static void
 capture_row(Jsonb *p, const char *sqlnode, const char *oid,
-            CapturedRow *r, bool write)
+            CapturedRow *r, bool write, BlMaterializationStats *metrics)
 {
     char *data_ids;
     /* Real row identity = relation OID + explicit PK; version = xmin:ctid.
      * Every column references that same genuine row-level version. */
-    run(psprintf(
+    bl_materialization_query(psprintf(
         "INSERT INTO branchlab_g0.nodes(graph,kind,body) "
         "SELECT $1->>'graph','Data',jsonb_build_object('table_id',%s::bigint,'row_id',%s::jsonb,"
         "'column_id',key,'version_ref',%s,'version_granularity','row','value_ref',value,'producer',%s) %s "
@@ -352,7 +345,7 @@ capture_row(Jsonb *p, const char *sqlnode, const char *oid,
         "ON CONFLICT DO NOTHING", oid, quote_literal_cstr(r->key),
         quote_literal_cstr(r->version), write ? sqlnode : r->producer ? r->producer : "NULL::bigint",
         r->intent ? psprintf("|| jsonb_build_object('version_source','private_intent','intent_id',%s)",quote_literal_cstr(r->intent)) : "",
-        quote_literal_cstr(r->value)), p);
+        quote_literal_cstr(r->value)), p,metrics,BL_MAT_NODE);
     /* Each READ still gets an edge in DataNode ID order. Preserve the
      * existing statement boundaries of staged WRITE edges. */
     if (write)
@@ -372,25 +365,30 @@ capture_row(Jsonb *p, const char *sqlnode, const char *oid,
             edge(p,sqlnode,ids[i],"WRITE",NULL);
         return;
     }
-    run(psprintf("INSERT INTO branchlab_g0.edges(graph,src,dst,type) "
+    bl_materialization_query(psprintf("INSERT INTO branchlab_g0.edges(graph,src,dst,type) "
                  "SELECT $1->>'graph',id,%s,'READ' FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
                  "AND kind='Data' AND body->>'table_id'=%s AND body->'row_id'=%s::jsonb "
                  "AND body->>'version_ref'=%s ORDER BY id "
                  "ON CONFLICT(graph,src,dst,type) DO UPDATE SET data_set=branchlab_g0.edges.data_set",
                  sqlnode,quote_literal_cstr(oid),
-                 quote_literal_cstr(r->key), quote_literal_cstr(r->version)), p);
+                 quote_literal_cstr(r->key), quote_literal_cstr(r->version)), p,metrics,BL_MAT_READ);
+    if (metrics) metrics->inserts[BL_MAT_READ]+=SPI_processed;
     if (!write)
     {
+        {
+        TimestampTz started=GetCurrentTimestamp();
         data_ids = scalar(psprintf(
             "SELECT coalesce(jsonb_agg(DISTINCT body->'producer'),'[]'::jsonb) "
             "FROM branchlab_g0.nodes WHERE graph=$1->>'graph' AND kind='Data' "
             "AND body->>'table_id'=%s AND body->'row_id'=%s::jsonb "
             "AND body->>'version_ref'=%s AND body->>'producer' IS NOT NULL",
             quote_literal_cstr(oid), quote_literal_cstr(r->key), quote_literal_cstr(r->version)), p);
-        run(psprintf("INSERT INTO branchlab_g0.edges(graph,src,dst,type) "
+        if (metrics) { metrics->calls[BL_MAT_RESOLVE]++; metrics->ms[BL_MAT_RESOLVE]+=(GetCurrentTimestamp()-started)/1000.0; }
+        }
+        bl_materialization_query(psprintf("INSERT INTO branchlab_g0.edges(graph,src,dst,type) "
                      "SELECT $1->>'graph',value::bigint,%s,'READ_OWN_WRITE' "
                      "FROM jsonb_array_elements_text(%s::jsonb) ON CONFLICT DO NOTHING",
-                     sqlnode, quote_literal_cstr(data_ids)), p);
+                     sqlnode, quote_literal_cstr(data_ids)), p,metrics,BL_MAT_RAW);
     }
 }
 
@@ -538,6 +536,8 @@ static char *
 execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
 {
     Jsonb *original = p;
+    BlMaterializationStats metrics={0};
+    bool frame=attempt && !strcmp(bl_repair_one("SELECT coalesce(($1->>'frame_replay')::bool,false)",attempt),"t");
     char *prior;
     char *name, *pk, *oid, *sql, *node, *body, *result;
     char *snapshot = NULL;
@@ -613,7 +613,7 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
             quote_literal_cstr(body),quote_literal_cstr(body),oid),p);
     node = new_execution(p, stage ? "stage_insert" : insert ? "insert" : "read", "SQL", body);
     link_inputs(p, node, false);
-    if (attempt)
+    if (frame)
     {
         Jsonb *slice=bl_repair_frame_load(attempt,oid);
         char *external=row_json(slice,"external");
@@ -672,9 +672,16 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
     }
     initStringInfo(&outputs);
     appendStringInfoChar(&outputs, '[');
+    metrics.mode="row";
+    metrics.rows=n;
     for (i = 0; i < n; i++)
     {
-        capture_row(p, node, oid, &rows[i], false);
+        TimestampTz started=GetCurrentTimestamp();
+        Jsonb *value=bl_repair_parse(rows[i].value);
+        metrics.cells+=JB_ROOT_COUNT(value);
+        metrics.bytes+=strlen(rows[i].value)+strlen(rows[i].key)+strlen(rows[i].version);
+        capture_row(p, node, oid, &rows[i], false,attempt ? &metrics : NULL);
+        metrics.total_ms+=(GetCurrentTimestamp()-started)/1000.0;
         if (!reused_result && rows[i].matches)
         {
             if (outputs.len > 1)
@@ -691,7 +698,7 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
         memset(&row,0,sizeof(row));
         row.value=row_json(intent,"value"); row.key=row_json(intent,"key"); row.version=field(intent,"version",true);
         row.intent=field(intent,"intent_id",true); row.producer=node; row.matches=true; intent_id=row.intent;
-        capture_row(p,node,oid,&row,true); result=psprintf("[%s]",row.value);
+        capture_row(p,node,oid,&row,true,NULL); result=psprintf("[%s]",row.value);
     }
     else if (insert)
     {
@@ -715,7 +722,7 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
         rows = copy_rows(&n,&write_snapshot);
         if (n != 1)
             elog(ERROR, "controlled insert must write exactly one row");
-        capture_row(p, node, oid, rows, true);
+        capture_row(p, node, oid, rows, true,NULL);
         result = psprintf("[%s]", rows[0].value);
     }
     run(psprintf(
@@ -734,7 +741,16 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
     if (replayable)
         run(psprintf("UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('original_request',$1) "
             "WHERE graph=$1->>'graph' AND id=%s",node),original);
+    metrics.fresh=metrics.cells;
+    metrics.hits=metrics.cells-metrics.inserts[BL_MAT_NODE];
     if (attempt)
+    {
+        char *stats=bl_materialization_stats(&metrics);
+        run(psprintf("UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('graph_materialization_stats',%s::jsonb) WHERE graph=$1->>'graph' AND id=%s",quote_literal_cstr(stats),node),p);
+        if (!frame)
+            return psprintf("{\"node\":%s,\"sql_evidence\":{\"graph_materialization_stats\":%s}}",node,stats);
+    }
+    if (frame)
     {
         const char *decision=stage ? "SQL_STAGE_REFRESH" : reused_result ? "SQL_REUSE_EXACT" : "SQL_FRAME_REFRESH";
         const char *origin=stage ? "sql_frame_stage" : reused_result ? "sql_reused_exact" : "sql_frame_recomputed";
@@ -750,7 +766,7 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
             "'predicate_recomputed',%s,'historical_result_verified',%s,'visible_rows'," UINT64_FORMAT ") evidence),"
             "saved AS (UPDATE branchlab_g0.nodes n SET body=n.body || details.evidence FROM details "
             "WHERE n.graph=$1->>'scratch' AND n.id=($1->>'candidate')::bigint RETURNING details.evidence) "
-            "SELECT jsonb_build_object('node',$1->'candidate','sql_decision','%s','sql_evidence',evidence) FROM saved",
+            "SELECT jsonb_build_object('node',$1->'candidate','sql_decision','%s','sql_evidence',evidence || jsonb_build_object('graph_materialization_stats',(SELECT body->'graph_materialization_stats' FROM branchlab_g0.nodes WHERE id=($1->>'candidate')::bigint))) FROM saved",
             origin,!stage && !reused_result ? "true" : "false",reused_result ? "true" : "false",n,decision),identity);
     }
     if (stage) return psprintf("{\"node\":%s,\"intent_id\":\"%s\",\"staged\":true,\"duplicate\":false}",node,intent_id);
