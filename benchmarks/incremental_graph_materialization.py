@@ -27,7 +27,7 @@ def catalog(admin):
                               "SELECT 'edges',count(*) FROM branchlab_g0.edges").fetchall())
 
 
-def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=False, writes=1, fanout=1, rounds=1, collision=False, change_seed=0):
+def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=False, writes=1, fanout=1, rounds=1, collision=False, change_seed=0, full_results=False):
     schema = "mat_bench_" + uuid4().hex
     table, trigger, target = [f"{schema}.{t}" for t in ("items", "trigger", "target")]
     setup = perf_counter()
@@ -48,7 +48,7 @@ def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=Fa
         for i in range(fanout):
             models.append(g.invoke_llm(f"model{i}", lambda context: {"n": context["inputs"][0]["value"][0]["n"]}, "actual repair", inputs=[q]))
         for i in range(reads):
-            g.read(f"read{i}", table)
+            g.read(f"read{i}", table, filter={} if full_results else {"id": 1})
         for i in range(writes):
             g.stage_insert(f"insert{i}", target, {"id": i+1}, bindings=[dict(node=models[0], column="n", key="n")])
             g.read(f"own{i}", target)
@@ -131,7 +131,13 @@ def enrich(sample, admin):
     sample["metadata_spi"] = sum(sum(s["metadata_spi_by_kind"].values()) for s in stats) if stats else None
     if sample.get("steps"):
         candidate = sample["repair_rounds"][-1]["steps"][0]["candidate"] if sample.get("repair_rounds") else sample["steps"][0]["candidate"]
-        graph = admin.execute("SELECT graph FROM branchlab_g0.nodes WHERE id=%s", (candidate,)).fetchone()[0]
+        row = admin.execute("SELECT graph FROM branchlab_g0.nodes WHERE id=%s", (candidate,)).fetchone()
+        if row is None:
+            sample["persisted_candidate"] = None
+            sample["audit_unavailable_reason"] = "candidate canceled after failed repair"
+            sample["catalog_after"] = catalog(admin)
+            return
+        graph = row[0]
         sample["persisted_candidate"] = dict(zip(
             ("nodes", "data_nodes", "body_bytes", "edges", "read_edges", "raw_edges"), admin.execute(
                 "SELECT count(*),count(*) FILTER(WHERE kind='Data'),sum(pg_column_size(body)),"
@@ -157,13 +163,14 @@ def main():
     parser.add_argument("--fanout", type=int, default=1)
     parser.add_argument("--rounds", type=int, choices=[1, 2], default=1)
     parser.add_argument("--collision", action="store_true")
+    parser.add_argument("--full-results", action="store_true")
     parser.add_argument("--reference-117-library")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.reference_117_library and any(STRATEGIES[s][1] != "row" for s in args.strategies):
         raise ValueError("1.17 reference only supports row materialization")
     report = dict(reference_117_library=args.reference_117_library, storage="Ubuntu ext4 VHDX on Z; source remains C; diagnostic logging disabled", cases={})
-    cases = [(dict(rows=r, columns=c, reads=n, changed=min(r, round(r*f)), same_value=args.same_value, writes=w, fanout=args.fanout, rounds=args.rounds, collision=args.collision))
+    cases = [(dict(rows=r, columns=c, reads=n, changed=min(r, round(r*f)), same_value=args.same_value, writes=w, fanout=args.fanout, rounds=args.rounds, collision=args.collision, full_results=args.full_results))
              for r in args.rows for c in args.columns for n in args.reads for f in args.change_ratios for w in args.writes] if args.repeated else [dict(rows=r) for r in args.rows]
     for size in cases:
         for kind in args.catalog:
@@ -180,11 +187,15 @@ def main():
                         report["settings"] = settings(db)
                         before = catalog(admin)
                         started = perf_counter()
+                        sample = None
                         try:
                             sample = run_repeated(db, writer, replay, mode, dict(size, change_seed=12000+index)) if args.repeated else trial(db, writer, size["rows"], "incremental", replay, mode)
                             enrich(sample, admin)
                         except Exception as error:
-                            sample = dict(status="EXCEPTION", failure=str(error), elapsed_ms=(perf_counter()-started)*1000)
+                            if sample is None:
+                                sample = dict(status="EXCEPTION", failure=str(error), elapsed_ms=(perf_counter()-started)*1000)
+                            else:
+                                sample["audit_error"] = str(error)
                         sample.update(warmup=index == 0, index=index, order=strategies, strategy=strategy, replay=replay,
                                       materialization=mode, catalog_before=before)
                         samples[strategy].append(sample)
