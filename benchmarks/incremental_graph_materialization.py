@@ -1,0 +1,175 @@
+"""Interleaved real repair-to-commit, with fresh or growing metadata catalogs."""
+import argparse
+from contextlib import contextmanager
+import os
+from pathlib import Path
+from time import perf_counter
+from uuid import uuid4
+
+import psycopg
+from psycopg.conninfo import make_conninfo
+
+from benchmarks.ers_incremental_validation import settings
+from benchmarks.repair_read_frame import trial, summarize
+from branchlab.exact_json import dumps
+from branchlab.final_commit import repair_to_commit
+from branchlab.graph_generations import LogicalTransaction
+from branchlab.physical_graph import PhysicalGraph
+
+
+STRATEGIES = {"A": ("full", "row"), "B": ("frame", "row"), "C": ("full", "batch"),
+              "D": ("frame", "batch"), "E": ("frame", "transfer")}
+
+
+def catalog(admin):
+    return dict(admin.execute("SELECT 'nodes',count(*) FROM branchlab_g0.nodes UNION ALL "
+                              "SELECT 'edges',count(*) FROM branchlab_g0.edges").fetchall())
+
+
+def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=False, writes=1):
+    schema = "mat_bench_" + uuid4().hex
+    table, trigger, target = [f"{schema}.{t}" for t in ("items", "trigger", "target")]
+    setup = perf_counter()
+    db.execute(f"CREATE SCHEMA {schema}")
+    try:
+        db.execute(f"CREATE TABLE {table}(id int PRIMARY KEY,n numeric," +
+                   ",".join(f"c{i} text" for i in range(columns-2)) + ")")
+        db.execute(f"CREATE TABLE {trigger}(id int PRIMARY KEY,n int)")
+        db.execute(f"CREATE TABLE {target}(id int PRIMARY KEY,n int)")
+        db.execute(f"INSERT INTO {trigger} VALUES(1,1)")
+        db.execute(f"INSERT INTO {table} SELECT i,1.00," + ",".join("'payload'" for _ in range(columns-2)) +
+                   f" FROM generate_series(1,{rows}) i")
+        g = PhysicalGraph(db, uuid4().hex, staged=True)
+        for t in (table, trigger, target):
+            g.register(t)
+        q = g.read("changing", trigger)
+        g.invoke_llm("model", lambda _: {"n": 1}, "actual repair", inputs=[q])
+        for i in range(reads):
+            g.read(f"read{i}", table)
+        for i in range(writes):
+            g.stage_insert(f"insert{i}", target, {"id": i+1, "n": 2})
+            g.read(f"own{i}", target)
+        g.seal(); g.init_effective_sets(); g.build_core_graph([])
+        g.install_semantic_nodes(dict(version=1, rules=[])); g.build_semantic_graph()
+        tx = LogicalTransaction.adopt(g)
+        writer.execute(f"UPDATE {trigger} SET n=2")
+        if changed:
+            writer.execute(f"UPDATE {table} SET n={'n' if same_value else '2'} WHERE id<=%s", (changed,))
+        result = dict(setup_ms=(perf_counter()-setup)*1000)
+        return tx, result, schema, target
+    except BaseException:
+        db.execute(f"DROP SCHEMA {schema} CASCADE")
+        raise
+
+
+def run_repeated(db, writer, replay, mode, workload):
+    tx, result, schema, target = repeated_trial(db, writer, **workload)
+    try:
+        start = perf_counter()
+        outcome = repair_to_commit(tx, lambda *_: {"n": 2}, observation_mode="incremental",
+                                   sql_replay=replay, graph_materialization=mode)
+        r = outcome["preparations"][0]
+        first = r["rounds"][0]
+        result.update(status=outcome["status"], failure=r.get("error"), lifecycle_ms=(perf_counter()-start)*1000,
+                      rr_through_finish_ms=first.get("rr_through_finish_ms"), steps=first.get("finish", {}).get("steps"),
+                      scan_stats=first.get("finish", {}).get("sql_replay_stats"), api_calls=first.get("api_calls"),
+                      model_calls=[len(x["model_calls"]) for x in r["rounds"]],
+                      plan_calls=[len(x["plan_calls"]) for x in r["rounds"]],
+                      physical_commit_ms=[x.get("physical_commit_ms") for x in outcome["final_attempts"]],
+                      published=writer.execute(f"TABLE {target}").fetchall())
+        if outcome["status"] != "COMMITTED":
+            tx.call("cancel_transaction", expected_generation=tx.get()["generation"])
+        return result
+    finally:
+        db.execute(f"DROP SCHEMA {schema} CASCADE")
+
+
+@contextmanager
+def connections(fresh):
+    runner = os.environ["BRANCHLAB_G0_DSN"]
+    owner = os.environ["BRANCHLAB_G0_ADMIN_DSN"]
+    name = "mat_sample_" + uuid4().hex if fresh else None
+    with psycopg.connect(owner, autocommit=True) as control:
+        if name:
+            user = psycopg.conninfo.conninfo_to_dict(runner)["user"]
+            control.execute(f"CREATE DATABASE {name} OWNER {user} TEMPLATE template0 ENCODING 'UTF8'")
+            owner = make_conninfo(owner, dbname=name)
+            runner = make_conninfo(runner, dbname=name)
+        try:
+            with psycopg.connect(owner, autocommit=True) as admin:
+                if name:
+                    admin.execute("CREATE EXTENSION branchlab_g0")
+                with psycopg.connect(runner, autocommit=True) as db, psycopg.connect(runner, autocommit=True) as writer:
+                    yield db, writer, admin
+        finally:
+            if name:
+                control.execute(f"DROP DATABASE {name}")
+
+
+def enrich(sample, admin):
+    stats = [s["evidence"]["graph_materialization_stats"] for s in sample.get("steps") or []
+             if "graph_materialization_stats" in s["evidence"]]
+    sample["materialization_ms"] = sum(s["total_materialize_ms"] for s in stats)
+    sample["metadata_spi"] = sum(sum(s["metadata_spi_by_kind"].values()) for s in stats)
+    if sample.get("steps"):
+        candidate = sample["steps"][0]["candidate"]
+        graph = admin.execute("SELECT graph FROM branchlab_g0.nodes WHERE id=%s", (candidate,)).fetchone()[0]
+        sample["persisted_candidate"] = dict(zip(
+            ("nodes", "data_nodes", "body_bytes", "edges", "read_edges", "raw_edges"), admin.execute(
+                "SELECT count(*),count(*) FILTER(WHERE kind='Data'),sum(pg_column_size(body)),"
+                "(SELECT count(*) FROM branchlab_g0.edges WHERE graph=%s),"
+                "(SELECT count(*) FROM branchlab_g0.edges WHERE graph=%s AND type='READ'),"
+                "(SELECT count(*) FROM branchlab_g0.edges WHERE graph=%s AND type='READ_OWN_WRITE') "
+                "FROM branchlab_g0.nodes WHERE graph=%s", (graph,)*4).fetchone()))
+    sample["catalog_after"] = catalog(admin)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rows", nargs="+", type=int, default=[100, 1000])
+    parser.add_argument("--samples", type=int, default=10)
+    parser.add_argument("--catalog", nargs="+", choices=["fresh", "growing"], default=["fresh", "growing"])
+    parser.add_argument("--strategies", nargs="+", choices=STRATEGIES, default=list(STRATEGIES))
+    parser.add_argument("--repeated", action="store_true")
+    parser.add_argument("--reads", nargs="+", type=int, default=[1, 4, 16])
+    parser.add_argument("--columns", nargs="+", type=int, default=[5])
+    parser.add_argument("--change-ratios", nargs="+", type=float, default=[0])
+    parser.add_argument("--writes", nargs="+", type=int, default=[1])
+    parser.add_argument("--same-value", action="store_true")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    report = dict(storage="Ubuntu ext4 VHDX on Z; source remains C; diagnostic logging disabled", cases={})
+    cases = [(dict(rows=r, columns=c, reads=n, changed=min(r, round(r*f)), same_value=args.same_value, writes=w))
+             for r in args.rows for c in args.columns for n in args.reads for f in args.change_ratios for w in args.writes] if args.repeated else [dict(rows=r) for r in args.rows]
+    for size in cases:
+        for kind in args.catalog:
+            key = dumps(size) + "/" + kind
+            samples = {s: [] for s in args.strategies}
+            report["cases"][key] = dict(workload=size, catalog=kind, strategies={})
+            for index in range(args.samples+1):
+                strategies = args.strategies[index % len(samples):] + args.strategies[:index % len(samples)]
+                if index % 2:
+                    strategies = strategies[::-1]
+                for strategy in strategies:
+                    replay, mode = STRATEGIES[strategy]
+                    with connections(kind == "fresh") as (db, writer, admin):
+                        report["settings"] = settings(db)
+                        before = catalog(admin)
+                        started = perf_counter()
+                        try:
+                            sample = run_repeated(db, writer, replay, mode, size) if args.repeated else trial(db, writer, size["rows"], "incremental", replay, mode)
+                            enrich(sample, admin)
+                        except Exception as error:
+                            sample = dict(status="EXCEPTION", failure=str(error), elapsed_ms=(perf_counter()-started)*1000)
+                        sample.update(warmup=index == 0, index=index, order=strategies, strategy=strategy, replay=replay,
+                                      materialization=mode, catalog_before=before)
+                        samples[strategy].append(sample)
+                    report["cases"][key]["strategies"] = {
+                        s: dict(samples=v, summary=summarize([x for x in v if "lifecycle_ms" in x]), all_statuses=[x["status"] for x in v if not x["warmup"]]) for s, v in samples.items()}
+                    args.output.write_text(dumps(report) + "\n", encoding="utf-8")
+                    print(size, kind, index, strategy, sample["status"], round(sample.get("lifecycle_ms", 0)), flush=True)
+    return report
+
+
+if __name__ == "__main__":
+    main()

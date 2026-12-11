@@ -56,6 +56,11 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
         source = transaction.get()
         args = {"expected_generation": source["generation"]}
         entry = {"api_calls": [], "model_calls": [], "plan_calls": [], "source": source}
+        entry["graph_materialization"] = dict(
+            requested_mode=graph_materialization,
+            actual_mode="row" if refresh else graph_materialization,
+            fallback_reason="strict_refresh_legacy_full_row" if refresh and graph_materialization != "row" else None,
+        )
         rounds.append(entry)
         started = perf_counter()
         candidate = None

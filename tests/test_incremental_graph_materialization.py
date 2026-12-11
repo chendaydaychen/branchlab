@@ -95,17 +95,30 @@ def test_seeded_complete_graph_three_modes(db, concurrent, seed):
         repeats = 16 if seed == 4100 else rng.choice([2, 4])
         for _ in range(3):
             g = PhysicalGraph(db, uuid4().hex, staged=True)
-            g.register(table); g.register(trigger)
+            g.register(table); trigger_oid = g.register(trigger)["registered"]
             t = g.read("trigger", trigger)
-            g.invoke_llm("choose", lambda _: {"id": 1}, "choice", inputs=[t, t])
+            chosen = g.invoke_llm("choose", lambda _: {"id": 1}, "choice", inputs=[t, t])
             for i in range(repeats):
-                q = g.read(f"read{i}", table, filter={"tag": "汉字"} if i % 2 else {})
+                q = g.read(f"read{i}", table, filter={"tag": "汉字"} if i % 2 else {},
+                           bindings=[dict(node=chosen, column="id", key="id")] if seed % 10 == 0 and i == 0 else [])
                 if i == 0:
                     g.invoke_llm("fanout", lambda _: {"ok": True}, "consumer", inputs=[q, q])
             for i in range(seed % 3):
                 g.stage_insert(f"write{i}", table, {"id": size + i + 1000, "tag": "own", "n": None, "note": "私有"})
                 g.read(f"own{i}", table)
-            freeze(g)
+            if seed % 10 == 0:
+                g.seal(); g.init_effective_sets()
+                g.call_exact("apply_pruning_plan", plan=dict(version=1, rules=[dict(
+                    source_sql_id=t, target_llm_id=chosen, table_id=trigger_oid, remove_columns=["id"])]))
+                g.build_core_graph([t])
+                g.install_semantic_nodes(dict(version=1, rules=[dict(
+                    rule_id=f"guard{j}", protected_result=chosen,
+                    bindings=[dict(name="n", source_sql_id=t, table_id=trigger_oid, row_id={"id": 1}, column_id="n")],
+                    predicate=dict(op=op, args=[{"ref": "n"}, {"const": {"type": "numeric", "value": threshold}}]),
+                ) for j, (op, threshold) in enumerate([("le", "1"), ("ge", "0")])]))
+                g.build_semantic_graph()
+            else:
+                freeze(g)
             transactions.append(LogicalTransaction.adopt(g))
             original.append((g, g.call_exact("snapshot")))
         concurrent.execute(f"UPDATE {trigger} SET n=2")
@@ -273,3 +286,52 @@ def test_native_failure_rolls_back_whole_candidate(staged, db, concurrent, mode,
             admin.execute(f"DROP TRIGGER {name} ON branchlab_g0.{target}")
             admin.execute(f"DROP FUNCTION public.{name}()")
             tx.call("cancel_transaction", expected_generation=0)
+
+
+@pytest.mark.parametrize("mode", ["batch", "transfer"])
+@pytest.mark.parametrize("failure", ["Data", "READ"])
+def test_later_batch_failure_is_atomic(staged, db, concurrent, mode, failure):
+    g, table = staged()
+    db.execute(f"INSERT INTO {table} SELECT i,1,'v' FROM generate_series(1,257) i")
+    q = g.read("read", table)
+    g.invoke_llm("model", lambda _: {}, "check", inputs=[q])
+    freeze(g)
+    before = g.call_exact("snapshot")
+    tx = LogicalTransaction.adopt(g)
+    concurrent.execute(f"UPDATE {table} SET n=2 WHERE id=1")
+    name = "mat_fail_" + uuid4().hex
+    target = "nodes" if failure == "Data" else "edges"
+    condition = ("NEW.kind='Data' AND NEW.body->'row_id'='{" + '"id":257' + "}'::jsonb" if failure == "Data" else
+                 "NEW.type='READ' AND EXISTS(SELECT 1 FROM branchlab_g0.nodes WHERE id=NEW.src AND body->'row_id'='{" + '"id":257' + "}'::jsonb)")
+    with psycopg.connect(os.environ["BRANCHLAB_G0_ADMIN_DSN"], autocommit=True) as admin:
+        admin.execute(f"CREATE FUNCTION public.{name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+                      f"IF NEW.graph LIKE 'repair_%' AND {condition} THEN RAISE EXCEPTION 'late batch failure'; "
+                      "END IF; RETURN NEW; END $$")
+        admin.execute(f"CREATE TRIGGER {name} BEFORE INSERT ON branchlab_g0.{target} "
+                      f"FOR EACH ROW EXECUTE FUNCTION public.{name}()")
+        try:
+            result = repair_until_observed_valid(tx, lambda *_: {}, sql_replay="frame", graph_materialization=mode)
+            assert result["status"] == "FAILED" and "late batch failure" in result["error"]
+            assert g.call_exact("snapshot") == before
+            assert admin.execute("SELECT count(*) FROM branchlab_g0.repair_attempts WHERE source=%s", (g.transaction_id,)).fetchone()[0] == 0
+        finally:
+            admin.execute(f"DROP TRIGGER {name} ON branchlab_g0.{target}")
+            admin.execute(f"DROP FUNCTION public.{name}()")
+            tx.call("cancel_transaction", expected_generation=0)
+
+
+@pytest.mark.parametrize("mode", ["batch", "transfer"])
+def test_batch_bytes_capacity_rejects_without_truncation(staged, db, concurrent, mode):
+    g, table = staged()
+    db.execute(f"INSERT INTO {table} VALUES(1,1,repeat('x',1100000))")
+    q = g.read("read", table)
+    g.invoke_llm("model", lambda _: {}, "check", inputs=[q])
+    freeze(g)
+    tx = LogicalTransaction.adopt(g)
+    concurrent.execute(f"UPDATE {table} SET n=2")
+    try:
+        result = repair_until_observed_valid(tx, lambda *_: {}, sql_replay="frame", graph_materialization=mode)
+        assert result["status"] == "FAILED" and "batch capacity" in result["error"]
+        assert db.execute(f"SELECT length(t) FROM {table}").fetchone()[0] == 1100000
+    finally:
+        tx.call("cancel_transaction", expected_generation=0)

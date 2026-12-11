@@ -264,11 +264,14 @@ load_graph(Jsonb *p)
         "AND NOT EXISTS(SELECT 1 FROM branchlab_g0.edges w JOIN branchlab_g0.nodes d ON d.graph=w.graph AND d.id=w.dst "
         "WHERE w.graph=$1->>'graph' AND w.type='WRITE' AND (d.body->>'producer')::bigint IS DISTINCT FROM w.src)",p,
         "inconsistent self-produced WRITE/READ/READ_OWN_WRITE provenance");
-    query("SELECT r.src,r.dst,r.id,d.id,w.id,rd.id FROM branchlab_g0.edges r "
-        "JOIN branchlab_g0.edges rd ON rd.graph=r.graph AND rd.dst=r.dst AND rd.type='READ' "
-        "JOIN branchlab_g0.nodes d ON d.graph=rd.graph AND d.id=rd.src AND d.kind='Data' AND (d.body->>'producer')::bigint=r.src "
-        "JOIN branchlab_g0.edges w ON w.graph=d.graph AND w.type='WRITE' AND w.src=r.src AND w.dst=d.id "
-        "WHERE r.graph=$1->>'graph' AND r.type='READ_OWN_WRITE' ORDER BY r.id,d.id",p);
+    query("WITH raw AS MATERIALIZED (SELECT src,dst,id,graph FROM branchlab_g0.edges WHERE graph=$1->>'graph' AND type='READ_OWN_WRITE') "
+        "SELECT r.src,r.dst,r.id,d.id,w.id,rd.id FROM raw r "
+        "CROSS JOIN LATERAL (SELECT id,dst FROM branchlab_g0.edges WHERE graph=r.graph AND src=r.src "
+        "AND type='WRITE' ORDER BY id OFFSET 0) w "
+        "CROSS JOIN LATERAL (SELECT id,graph,kind,body FROM branchlab_g0.nodes WHERE id=w.dst OFFSET 0) d "
+        "CROSS JOIN LATERAL (SELECT id,dst FROM branchlab_g0.edges WHERE graph=r.graph AND src=d.id "
+        "AND type='READ' ORDER BY id OFFSET 0) rd "
+        "WHERE d.graph=r.graph AND d.kind='Data' AND (d.body->>'producer')::bigint=r.src AND rd.dst=r.dst ORDER BY r.id,d.id",p);
     for (i=0;i<SPI_processed;i++)
     {
         OwnKey key={pg_strtoint64(cell(i,4)),pg_strtoint64(cell(i,2))};

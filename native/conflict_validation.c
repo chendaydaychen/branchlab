@@ -221,14 +221,15 @@ incremental_counts(Jsonb *p)
     return one(
         "WITH c AS (SELECT * FROM branchlab_g0.core_graphs WHERE graph=$1->>'graph'),"
         "effective AS MATERIALIZED (SELECT unnest(c.physical_data_nodes) id FROM c),"
+        "read_ids AS MATERIALIZED (SELECT DISTINCT src FROM branchlab_g0.edges WHERE graph=$1->>'graph' AND type='READ'),"
         "r AS MATERIALIZED (SELECT n.id,n.body->'table_id' rel,n.body->'row_id' pk,"
         "n.body->'version_ref' version,n.body->>'column_id' col,n.body->>'producer' IS NOT NULL own,"
         "e.id IS NOT NULL effective,a.v IS NOT NULL valid "
-        "FROM c JOIN branchlab_g0.nodes n ON n.graph=c.graph AND n.kind='Data' "
+        "FROM c CROSS JOIN read_ids rd CROSS JOIN LATERAL (SELECT id,graph,kind,body FROM branchlab_g0.nodes WHERE id=rd.src OFFSET 0) n "
         "LEFT JOIN effective e ON e.id=n.id "
         "LEFT JOIN branchlab_g0.relations t ON t.graph=c.graph AND t.relid=(n.body->>'table_id')::oid "
         "LEFT JOIN LATERAL (SELECT v FROM jsonb_array_elements(t.signature) v WHERE v->>1=n.body->>'column_id') a ON true "
-        "WHERE EXISTS(SELECT 1 FROM branchlab_g0.edges e WHERE e.graph=c.graph AND e.src=n.id AND e.type='READ') "
+        "WHERE n.graph=c.graph AND n.kind='Data' "
         "LIMIT 100001),"
         "expected AS (SELECT e.src id FROM c JOIN branchlab_g0.edges e ON e.graph=c.graph AND e.type='READ' "
         "WHERE NOT(e.dst=ANY(c.internal_sql_ids)) UNION "
@@ -607,14 +608,16 @@ physical_observations_sql(Jsonb *p,bool staged,bool incremental,bool by_id)
     return one(psprintf(
         "WITH f AS MATERIALIZED (SELECT * FROM jsonb_to_recordset($1->'frame') AS "
         "x(table_id oid,row_id jsonb,value jsonb,version_ref text)), "
+        "reads AS MATERIALIZED (SELECT src,jsonb_agg(dst ORDER BY dst) sql_ids FROM branchlab_g0.edges "
+        "WHERE graph=$1->>'graph' AND type='READ' GROUP BY src),"
         "h AS MATERIALIZED (SELECT n.id,n.body b,n.body->>'producer' IS NOT NULL own,"
         "n.id=ANY(c.physical_data_nodes) in_ers,(a->>2)::int type_oid,"
-        "(SELECT jsonb_agg(e.dst ORDER BY e.dst) FROM branchlab_g0.edges e WHERE e.graph=n.graph AND e.src=n.id AND e.type='READ') sql_ids "
+        "rd.sql_ids "
         "%s "
         "JOIN branchlab_g0.relations r ON r.graph=n.graph AND r.relid=(n.body->>'table_id')::oid "
         "CROSS JOIN LATERAL jsonb_array_elements(r.signature) a "
         "WHERE n.graph=$1->>'graph' AND n.kind='Data' AND a->>1=n.body->>'column_id' "
-        "AND EXISTS(SELECT 1 FROM branchlab_g0.edges e WHERE e.graph=n.graph AND e.src=n.id AND e.type='READ') "
+        "AND c.graph=n.graph "
         "%s ORDER BY n.id LIMIT 100001), "
         "joined AS (SELECT h.*,%s current_version,%s current_value,"
         "%s missing FROM h LEFT JOIN f ON f.table_id=(b->>'table_id')::oid AND f.row_id=b->'row_id' %s), "
@@ -638,10 +641,11 @@ physical_observations_sql(Jsonb *p,bool staged,bool incremental,bool by_id)
         "'reason',CASE WHEN own THEN 'self_produced_read' WHEN missing THEN 'current_row_missing' "
         "WHEN anomaly THEN 'version_value_inconsistency' WHEN NOT comparable THEN 'unsupported_or_non_finite_value' ELSE 'comparable' END) %s "
         "ORDER BY id),'[]'::jsonb) FROM observed",
-        by_id ? "FROM branchlab_g0.core_graphs c CROSS JOIN LATERAL unnest(c.physical_data_nodes) ids(id) "
-        "CROSS JOIN LATERAL (SELECT id,graph,kind,body FROM branchlab_g0.nodes "
-        "WHERE id=ids.id AND graph=c.graph OFFSET 0) n" :
-        "FROM branchlab_g0.nodes n JOIN branchlab_g0.core_graphs c ON c.graph=n.graph",
+        by_id ? "FROM (SELECT * FROM branchlab_g0.core_graphs WHERE graph=$1->>'graph') c CROSS JOIN LATERAL unnest(c.physical_data_nodes) ids(id) "
+        "CROSS JOIN LATERAL (SELECT id,graph,kind,body FROM branchlab_g0.nodes WHERE id=ids.id OFFSET 0) n "
+        "JOIN reads rd ON rd.src=n.id" :
+        "FROM (SELECT * FROM branchlab_g0.core_graphs WHERE graph=$1->>'graph') c CROSS JOIN reads rd "
+        "CROSS JOIN LATERAL (SELECT id,graph,kind,body FROM branchlab_g0.nodes WHERE id=rd.src OFFSET 0) n",
         incremental && !by_id ? "AND n.id=ANY(c.physical_data_nodes)" : "",
         staged ? "CASE WHEN h.own THEN w.intent_version_ref ELSE f.version_ref END" : "f.version_ref",
         staged ? "CASE WHEN h.own THEN w.row_value->(b->>'column_id') ELSE f.value->(b->>'column_id') END" : "f.value->(b->>'column_id')",
