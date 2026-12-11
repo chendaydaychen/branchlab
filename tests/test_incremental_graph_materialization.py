@@ -421,10 +421,47 @@ def test_malformed_internal_frame_rejected(db, mode, fault):
                     "duplicate_row": "external_rows||external_rows",
                 }[fault]
                 session.execute(f"UPDATE branchlab_g0.repair_read_frames SET external_rows={replacement} WHERE attempt=%s", (start["attempt_id"],))
-                with pytest.raises(psycopg.Error, match="schema|primary key|duplicate|collision"):
+                with pytest.raises(psycopg.Error, match="schema|primary key|duplicate|collision|frame rows or result differ"):
                     tx.call("advance_transaction_repair", expected_generation=0, attempt_id=start["attempt_id"])
             assert graph.call_exact("snapshot") == before
         finally:
             if tx is not None:
                 tx.call("cancel_transaction", expected_generation=0)
             session.execute(f"DROP TABLE {table}")
+
+
+def test_transfer_excludes_unsupported_types_and_nonfinite_values(db, concurrent):
+    schema = "mat_unsupported_" + uuid4().hex
+    changing, stable = f"{schema}.changing", f"{schema}.stable"
+    db.execute(f"CREATE SCHEMA {schema}")
+    tx = None
+    try:
+        db.execute(f"CREATE TABLE {changing}(id int PRIMARY KEY,n int)")
+        db.execute(f"CREATE TABLE {stable}(id int PRIMARY KEY,d date,n numeric)")
+        db.execute(f"INSERT INTO {changing} VALUES(1,1)")
+        db.execute(f"INSERT INTO {stable} VALUES(1,'2024-01-01','NaN')")
+        graph = PhysicalGraph(db, uuid4().hex, staged=True)
+        graph.register(changing); graph.register(stable)
+        q = graph.read("changing", changing)
+        graph.invoke_llm("model", lambda _: {}, "check", inputs=[q])
+        graph.read("stable", stable)
+        freeze(graph)
+        tx = LogicalTransaction.adopt(graph)
+        concurrent.execute(f"UPDATE {changing} SET n=2")
+        with db.transaction(force_rollback=True):
+            db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            start = tx.call("begin_transaction_round", expected_generation=0, sql_replay="frame", graph_materialization="transfer")
+            args = dict(expected_generation=0, attempt_id=start["attempt_id"])
+            tx.call("advance_transaction_repair", **args)
+            model = tx.call("advance_transaction_repair", **args)
+            tx.call("record_transaction_output", **args, step_token=model["step_token"], output={})
+            step = tx.call("advance_transaction_repair", **args)
+            scratch = PhysicalGraph(db, start["scratch_graph"], create=False)
+            stats = scratch.record(step["candidate_node"])["graph_materialization_stats"]
+            assert stats["input_cells"] == stats["actual_node_inserts"] == 3
+            assert stats["parent_transfer_cells"] == 1  # only the supported finite integer ID
+            assert stats["fresh_body_cells"] == 2  # date and Numeric NaN are never migrated
+    finally:
+        if tx is not None:
+            tx.call("cancel_transaction", expected_generation=0)
+        db.execute(f"DROP SCHEMA {schema} CASCADE")

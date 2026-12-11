@@ -91,7 +91,7 @@ def run_repeated(db, writer, replay, mode, workload):
 
 
 @contextmanager
-def connections(fresh):
+def connections(fresh, reference117=None):
     runner = os.environ["BRANCHLAB_G0_DSN"]
     owner = os.environ["BRANCHLAB_G0_ADMIN_DSN"]
     name = "mat_sample_" + uuid4().hex if fresh else None
@@ -104,7 +104,10 @@ def connections(fresh):
         try:
             with psycopg.connect(owner, autocommit=True) as admin:
                 if name:
-                    admin.execute("CREATE EXTENSION branchlab_g0")
+                    admin.execute("CREATE EXTENSION branchlab_g0" + (" VERSION '1.17'" if reference117 else ""))
+                if reference117:
+                    assert admin.execute("SELECT extversion FROM pg_extension WHERE extname='branchlab_g0'").fetchone()[0] == "1.17"
+                    admin.execute("UPDATE pg_proc SET probin=%s WHERE pronamespace='branchlab_g0'::regnamespace AND probin IS NOT NULL", (reference117,))
                 with psycopg.connect(runner, autocommit=True) as db, psycopg.connect(runner, autocommit=True) as writer:
                     yield db, writer, admin
         finally:
@@ -115,8 +118,8 @@ def connections(fresh):
 def enrich(sample, admin):
     stats = [s["evidence"]["graph_materialization_stats"] for s in sample.get("steps") or []
              if "graph_materialization_stats" in s["evidence"]]
-    sample["materialization_ms"] = sum(s["total_materialize_ms"] for s in stats)
-    sample["metadata_spi"] = sum(sum(s["metadata_spi_by_kind"].values()) for s in stats)
+    sample["materialization_ms"] = sum(s["total_materialize_ms"] for s in stats) if stats else None
+    sample["metadata_spi"] = sum(sum(s["metadata_spi_by_kind"].values()) for s in stats) if stats else None
     if sample.get("steps"):
         candidate = sample["steps"][0]["candidate"]
         graph = admin.execute("SELECT graph FROM branchlab_g0.nodes WHERE id=%s", (candidate,)).fetchone()[0]
@@ -145,9 +148,12 @@ def main():
     parser.add_argument("--fanout", type=int, default=1)
     parser.add_argument("--rounds", type=int, choices=[1, 2], default=1)
     parser.add_argument("--collision", action="store_true")
+    parser.add_argument("--reference-117-library")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    report = dict(storage="Ubuntu ext4 VHDX on Z; source remains C; diagnostic logging disabled", cases={})
+    if args.reference_117_library and any(STRATEGIES[s][1] != "row" for s in args.strategies):
+        raise ValueError("1.17 reference only supports row materialization")
+    report = dict(reference_117_library=args.reference_117_library, storage="Ubuntu ext4 VHDX on Z; source remains C; diagnostic logging disabled", cases={})
     cases = [(dict(rows=r, columns=c, reads=n, changed=min(r, round(r*f)), same_value=args.same_value, writes=w, fanout=args.fanout, rounds=args.rounds, collision=args.collision))
              for r in args.rows for c in args.columns for n in args.reads for f in args.change_ratios for w in args.writes] if args.repeated else [dict(rows=r) for r in args.rows]
     for size in cases:
@@ -161,7 +167,7 @@ def main():
                     strategies = strategies[::-1]
                 for strategy in strategies:
                     replay, mode = STRATEGIES[strategy]
-                    with connections(kind == "fresh") as (db, writer, admin):
+                    with connections(kind == "fresh", args.reference_117_library) as (db, writer, admin):
                         report["settings"] = settings(db)
                         before = catalog(admin)
                         started = perf_counter()
