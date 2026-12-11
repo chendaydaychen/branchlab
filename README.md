@@ -90,3 +90,5 @@ Extension 1.14 adds optional ERS-directed conflict observation. In an explicit r
 Extension 1.15 adds backend-local reuse for managed frozen graphs. A committed incremental round can warm the static checks and semantic rules for another round and for final semantic certification. PostgreSQL transactions still read current business values and evaluate the guards. The [12C2 implementation report](docs/BranchLab_12C2_Implementation_Report.md) describes the upgrade, revision protection, and WSL measurements.
 
 Extension 1.16 bounds the SQL joins for semantic context, sparse observations, and propagation. It also batches READ edges and synchronizes first revision publication with concurrent metadata updates. [12C2F implementation report](docs/BranchLab_12C2F_Implementation_Report.md)
+
+Extension 1.17 supports `sql_replay="frame"` on managed repair rounds. It reuses a complete observation within the repair transaction and verifies eligibility for exact result reuse against the historical READ set. [12C3A implementation report](docs/BranchLab_12C3A_Implementation_Report.md)

@@ -622,3 +622,5 @@ python3 -m benchmarks.semantic_commit --repetitions 5 --output /tmp/branchlab11-
 PGXS 默认使用缓存。`BRANCHLAB_FROZEN_RUNTIME=reference` 禁用复用，`BRANCHLAB_FROZEN_RUNTIME=compare` 重跑静态检查并比对运行时值的求值结果。可与 `BRANCHLAB_CERTIFICATION=compare` 一起编译。更换构建选项前执行 `make clean`。
 
 扩展 1.16 为语义上下文、稀疏物理观测和传播的边端点检查限定了连接顺序。升级会更新现有版本标记。首次创建标记会更新图根行，使持旧 RR 快照的元数据写入者遇到序列化冲突。 [12C2F 实验报告](../docs/BranchLab_12C2F_Implementation_Report.md)
+
+扩展 1.17 的托管普通修复轮可以指定 `sql_replay="frame"`。完整帧按表保存在受保护的修复尝试中，SQL 步骤使用同一份外部观察，并基于当前私有意图重建候选读集。修复完成后审计读集并删除帧。 [12C3A 实验报告](../docs/BranchLab_12C3A_Implementation_Report.md)
