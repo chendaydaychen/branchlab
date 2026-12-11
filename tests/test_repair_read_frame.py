@@ -110,8 +110,9 @@ def test_seeded_frame_result_and_prefix(db, concurrent, seed):
         db.execute(f"DROP SCHEMA {schema} CASCADE")
 
 
+@pytest.mark.parametrize("graph_materialization", ["row", "batch", "transfer"])
 @pytest.mark.parametrize("local_write", [False, True])
-def test_frame_snapshot_and_local_write_guard(db, concurrent, local_write):
+def test_frame_snapshot_and_local_write_guard(db, concurrent, local_write, graph_materialization):
     def check(graph):
         _, events, _ = build(graph)
         txn = LogicalTransaction.adopt(graph, task=TASK)
@@ -120,7 +121,7 @@ def test_frame_snapshot_and_local_write_guard(db, concurrent, local_write):
         concurrent.execute(f"UPDATE {servers} SET price=12000 WHERE id='A'")
         db.execute("BEGIN ISOLATION LEVEL REPEATABLE READ")
         try:
-            reply = txn.call("begin_transaction_round_incremental", expected_generation=0, sql_replay="frame")
+            reply = txn.call("begin_transaction_round_incremental", expected_generation=0, sql_replay="frame", graph_materialization=graph_materialization)
             args = dict(expected_generation=0, attempt_id=reply["attempt_id"])
             writer = db if local_write else concurrent
             writer.execute(f"UPDATE {servers} SET price=7000 WHERE id='A'")

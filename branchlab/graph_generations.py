@@ -85,7 +85,12 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
         try:
             with db.transaction():
                 db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-                observation = call(round_operation, **(dict(sql_replay=sql_replay, graph_materialization=graph_materialization) if not refresh else {}))
+                round_options = {}
+                if not refresh:
+                    round_options["sql_replay"] = sql_replay
+                    if graph_materialization != "row":
+                        round_options["graph_materialization"] = graph_materialization
+                observation = call(round_operation, **round_options)
                 entry["observation_mode"] = observation["report"]["validation_report"].get(
                     "observation_mode", "full_diagnostic")
                 entry["observation"] = observation

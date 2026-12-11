@@ -365,3 +365,66 @@ def test_batch_bytes_capacity_rejects_without_truncation(staged, db, concurrent,
         assert db.execute(f"SELECT length(t) FROM {table}").fetchone()[0] == 1100000
     finally:
         tx.call("cancel_transaction", expected_generation=0)
+
+
+@pytest.mark.parametrize("mode", ["batch", "transfer"])
+def test_frame_rejects_track_counts_off(db, concurrent, mode):
+    table = "public.mat_stats_" + uuid4().hex
+    with psycopg.connect(os.environ["BRANCHLAB_G0_ADMIN_DSN"], autocommit=True) as session:
+        session.execute("SET track_counts=off")
+        session.execute(f"SET SESSION AUTHORIZATION {db.info.user}")
+        session.execute(f"CREATE TABLE {table}(id int PRIMARY KEY,n int)")
+        tx = None
+        try:
+            session.execute(f"INSERT INTO {table} VALUES(1,1)")
+            graph = PhysicalGraph(session, uuid4().hex, staged=True)
+            graph.register(table)
+            q = graph.read("read", table)
+            graph.invoke_llm("model", lambda _: {}, "check", inputs=[q])
+            freeze(graph)
+            tx = LogicalTransaction.adopt(graph)
+            concurrent.execute(f"UPDATE {table} SET n=2")
+            result = repair_until_observed_valid(tx, lambda *_: {}, sql_replay="frame", graph_materialization=mode)
+            assert result["status"] == "FAILED" and "track_counts" in result["error"]
+        finally:
+            if tx is not None:
+                tx.call("cancel_transaction", expected_generation=0)
+            session.execute(f"DROP TABLE {table}")
+
+
+@pytest.mark.parametrize("mode", ["batch", "transfer"])
+@pytest.mark.parametrize("fault", ["missing_column", "extra_column", "wrong_pk", "duplicate_row"])
+def test_malformed_internal_frame_rejected(db, mode, fault):
+    """Deliberate administrator fault; ordinary callers cannot edit frames."""
+    table = "public.mat_frame_fault_" + uuid4().hex
+    dsn = os.environ["BRANCHLAB_G0_ADMIN_DSN"]
+    with psycopg.connect(dsn, autocommit=True) as session, psycopg.connect(dsn, autocommit=True) as writer:
+        session.execute(f"CREATE TABLE {table}(id int PRIMARY KEY,n int)")
+        tx = None
+        try:
+            session.execute(f"INSERT INTO {table} VALUES(1,1)")
+            graph = PhysicalGraph(session, uuid4().hex, staged=True)
+            graph.register(table)
+            q = graph.read("read", table)
+            graph.invoke_llm("model", lambda _: {}, "check", inputs=[q])
+            freeze(graph)
+            before = graph.call_exact("snapshot")
+            tx = LogicalTransaction.adopt(graph)
+            writer.execute(f"UPDATE {table} SET n=2")
+            with session.transaction(force_rollback=True):
+                session.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+                start = tx.call("begin_transaction_round", expected_generation=0, sql_replay="frame", graph_materialization=mode)
+                replacement = {
+                    "missing_column": "jsonb_set(external_rows,'{0,value}',(external_rows->0->'value')-'n')",
+                    "extra_column": "jsonb_set(external_rows,'{0,value}',(external_rows->0->'value')||'{\"extra\":1}'::jsonb)",
+                    "wrong_pk": "jsonb_set(external_rows,'{0,key}','{\"id\":999}'::jsonb)",
+                    "duplicate_row": "external_rows||external_rows",
+                }[fault]
+                session.execute(f"UPDATE branchlab_g0.repair_read_frames SET external_rows={replacement} WHERE attempt=%s", (start["attempt_id"],))
+                with pytest.raises(psycopg.Error, match="schema|primary key|duplicate|collision"):
+                    tx.call("advance_transaction_repair", expected_generation=0, attempt_id=start["attempt_id"])
+            assert graph.call_exact("snapshot") == before
+        finally:
+            if tx is not None:
+                tx.call("cancel_transaction", expected_generation=0)
+            session.execute(f"DROP TABLE {table}")

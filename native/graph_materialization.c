@@ -174,11 +174,31 @@ bl_capture_read_batch(Jsonb *p, const char *sqlnode, const char *oid,
                       BlMaterializationStats *s)
 {
     uint64 offset=0;
+    uint64 column_count,pk_count=0;
+    char **columns;
+    bool *primary;
     TimestampTz started=GetCurrentTimestamp();
     StringInfoData witness;
     const char *cells="WITH cells AS (SELECT body,ord FROM jsonb_array_elements($1->'cells') WITH ORDINALITY c(body,ord)) ";
     initStringInfo(&witness);
     appendStringInfoChar(&witness,'[');
+    /* Independently enforce the complete registered row/PK schema. This also
+     * rejects malformed internal frame metadata instead of manufacturing a
+     * self-consistent but incomplete candidate from it. */
+    bl_materialization_query(psprintf(
+        "SELECT a.attname,a.attname=ANY(r.pk) FROM pg_attribute a JOIN branchlab_g0.relations r "
+        "ON r.graph=$1->>'graph' AND r.relid=a.attrelid WHERE a.attrelid=%s::oid "
+        "AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum",oid),p,s,BL_MAT_RESOLVE);
+    column_count=SPI_processed;
+    if (!column_count) elog(ERROR,"READ materialization has no registered row schema");
+    columns=palloc(sizeof(char *)*column_count);
+    primary=palloc(sizeof(bool)*column_count);
+    for (uint64 i=0;i<column_count;i++)
+    {
+        columns[i]=bl_repair_cell(i,1);
+        primary[i]=!strcmp(bl_repair_cell(i,2),"t");
+        pk_count+=primary[i];
+    }
 
     while (offset<count)
     {
@@ -198,6 +218,23 @@ bl_capture_read_batch(Jsonb *p, const char *sqlnode, const char *oid,
             uint64 cols=JB_ROOT_COUNT(v);
             uint64 size=strlen(r->value)+strlen(r->key)+strlen(r->version);
             uint64 budget=size+cols*(strlen(r->key)+strlen(r->version)+256);
+            Jsonb *key=bl_repair_parse(r->key);
+            if (!JB_ROOT_IS_OBJECT(v) || cols!=column_count || !JB_ROOT_IS_OBJECT(key) || JB_ROOT_COUNT(key)!=pk_count)
+                elog(ERROR,"READ materialization full row schema or primary key mismatch");
+            for (uint64 c=0;c<column_count;c++)
+            {
+                JsonbValue *value=member(v,columns[c]);
+                if (primary[c])
+                {
+                    Jsonb *actual=JsonbValueToJsonb(value);
+                    Jsonb *identity=JsonbValueToJsonb(member(key,columns[c]));
+                    if (value->type==jbvNull || compareJsonbContainers(&actual->root,&identity->root))
+                        elog(ERROR,"READ materialization primary key differs from the observed row");
+                }
+            }
+            if ((r->producer==NULL)!=(r->intent==NULL) ||
+                (r->intent && strcmp(r->version,psprintf("staged:%s",r->intent))))
+                elog(ERROR,"READ materialization private provenance mismatch");
             if (!JB_ROOT_IS_OBJECT(v) || !cols || cols>2048 || budget>1024*1024)
                 elog(ERROR,"READ materialization row exceeds bounded batch capacity");
             if (nrows && (ncells+cols>2048 || estimate+budget>1024*1024)) break;
