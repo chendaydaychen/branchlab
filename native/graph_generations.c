@@ -428,7 +428,7 @@ bl_generation_call(const char *op, Jsonb *p)
     bl_pws_keys(p,fields);
     bl_repair_require("SELECT NOT($1 ? 'sql_replay') OR ($1->>'sql_replay' IN ('full','frame')) IS TRUE",
         p,"sql_replay must be full or frame");
-    bl_repair_require("SELECT NOT($1 ? 'graph_materialization') OR ($1->>'graph_materialization' IN ('row','batch')) IS TRUE",p,"graph_materialization must be row or batch");
+    bl_repair_require("SELECT NOT($1 ? 'graph_materialization') OR ($1->>'graph_materialization' IN ('row','batch','transfer')) IS TRUE",p,"graph_materialization must be row, batch or transfer");
     p = load_transaction(p);
     if (!strcmp(op,"get_transaction"))
     {

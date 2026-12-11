@@ -23,7 +23,7 @@ from test_private_write_set import freeze
 from test_private_write_set import staged
 
 
-@pytest.mark.parametrize("graph_materialization", ["row", "batch"])
+@pytest.mark.parametrize("graph_materialization", ["row", "batch", "transfer"])
 @pytest.mark.parametrize("observation", ["full", "incremental"])
 def test_order_frame_replays_each_sql_and_publishes(db, concurrent, observation, graph_materialization):
     def check(graph):

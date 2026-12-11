@@ -18,6 +18,7 @@ typedef struct BlMaterializationStats
     uint64 inserts[4], calls[5];
     double ms[5], total_ms;
     uint64 peak_bytes;
+    char *witness;
 } BlMaterializationStats;
 
 enum { BL_MAT_NODE, BL_MAT_RESOLVE, BL_MAT_READ, BL_MAT_RAW, BL_MAT_TRANSFER };

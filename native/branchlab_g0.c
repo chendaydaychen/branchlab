@@ -746,7 +746,7 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
     if (replayable)
         run(psprintf("UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('original_request',$1) "
             "WHERE graph=$1->>'graph' AND id=%s",node),original);
-    metrics.fresh=metrics.cells;
+    metrics.fresh=metrics.cells-metrics.transferred;
     metrics.hits=metrics.cells-metrics.inserts[BL_MAT_NODE];
     if (attempt)
     {

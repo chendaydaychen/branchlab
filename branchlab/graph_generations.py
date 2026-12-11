@@ -39,8 +39,8 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
         raise ValueError("observation_mode must be 'full' or 'incremental'")
     if sql_replay not in ("full", "frame"):
         raise ValueError("sql_replay must be 'full' or 'frame'")
-    if graph_materialization not in ("row", "batch"):
-        raise ValueError("graph_materialization must be row or batch")
+    if graph_materialization not in ("row", "batch", "transfer"):
+        raise ValueError("graph_materialization must be row, batch or transfer")
     if refresh:
         round_operation = "begin_transaction_refresh"
     elif observation_mode == "incremental":

@@ -5,6 +5,7 @@
 #include "miscadmin.h"
 #include "utils/builtins.h"
 #include "utils/json.h"
+#include "utils/numeric.h"
 #include "utils/memutils.h"
 #include "exact_observation.h"
 #include "repair_internal.h"
@@ -37,10 +38,10 @@ bl_materialization_stats(BlMaterializationStats *s)
         "\"read\":" UINT64_FORMAT ",\"raw\":" UINT64_FORMAT ",\"transfer\":" UINT64_FORMAT "},"
         "\"node_insert_ms\":%.3f,\"identity_resolve_ms\":%.3f,\"read_insert_ms\":%.3f,"
         "\"raw_insert_ms\":%.3f,\"transfer_proof_ms\":%.3f,\"total_materialize_ms\":%.3f,"
-        "\"peak_input_bytes_proxy\":" UINT64_FORMAT "}",
+        "\"peak_batch_context_bytes\":" UINT64_FORMAT ",\"transfer_witness\":%s}",
         s->mode,s->mode,s->rows,s->cells,s->bytes,s->batches,s->transferred,s->fresh,s->hits,
         s->inserts[0],s->inserts[2],s->inserts[3],s->calls[0],s->calls[1],s->calls[2],s->calls[3],s->calls[4],
-        s->ms[0],s->ms[1],s->ms[2],s->ms[3],s->ms[4],s->total_ms,s->peak_bytes);
+        s->ms[0],s->ms[1],s->ms[2],s->ms[3],s->ms[4],s->total_ms,s->peak_bytes,s->witness ? s->witness:"null");
 }
 
 static char *
@@ -53,6 +54,107 @@ json_string(const char *value)
     return result.data;
 }
 
+/* Sorted, full JSONB identity lookup. Sorting is internal to resolution;
+ * allocation order remains the original row/locale-column order in SQL. */
+typedef struct CellRef
+{
+    Jsonb *body,*key;
+    char *column,*version;
+    uint64 ordinal;
+    int64 id;
+    char *producer;
+} CellRef;
+
+static JsonbValue *
+member(Jsonb *j,const char *name)
+{
+    JsonbValue k={.type=jbvString,.val.string={.val=(char *)name,.len=strlen(name)}};
+    JsonbValue *v=findJsonbValueFromContainer(&j->root,JB_FOBJECT,&k);
+    if (!v) elog(ERROR,"missing materialization cell field: %s",name);
+    return v;
+}
+
+static char *
+string_member(Jsonb *j,const char *name)
+{
+    JsonbValue *v=member(j,name);
+    if (v->type!=jbvString) elog(ERROR,"invalid materialization identity string");
+    return pnstrdup(v->val.string.val,v->val.string.len);
+}
+
+static CellRef
+cell_ref(Jsonb *body)
+{
+    CellRef r={0};
+    r.body=body;
+    r.key=JsonbValueToJsonb(member(body,"row_id"));
+    r.column=string_member(body,"column_id");
+    r.version=string_member(body,"version_ref");
+    return r;
+}
+
+static int
+identity_compare(const void *a,const void *b)
+{
+    const CellRef *x=a,*y=b;
+    int c=compareJsonbContainers(&x->key->root,&y->key->root);
+    if (!c) c=strcmp(x->column,y->column);
+    if (!c) c=strcmp(x->version,y->version);
+    return c;
+}
+
+static char *
+resolve_cells(Jsonb *args,BlMaterializationStats *s,uint64 count)
+{
+    Jsonb *cells=JsonbValueToJsonb(bl_repair_field(args,"cells"));
+    JsonbValue *parents=bl_repair_field(args,"parent_ids");
+    Jsonb *parent_ids=parents ? JsonbValueToJsonb(parents):NULL;
+    CellRef *refs=palloc0(sizeof(CellRef)*count);
+    uint64 i,found=0;
+    StringInfoData out;
+    TimestampTz start=GetCurrentTimestamp();
+    for (i=0;i<count;i++)
+    {
+        JsonbValue *value=getIthJsonbValueFromContainer(&cells->root,i);
+        refs[i]=cell_ref(JsonbValueToJsonb(value)); refs[i].ordinal=i;
+    }
+    qsort(refs,count,sizeof(CellRef),identity_compare);
+    for (i=1;i<count;i++)
+        if (!identity_compare(&refs[i-1],&refs[i])) elog(ERROR,"duplicate requested cell identity");
+    /* One graph/table scan, no graph-only join multiplied by input cells.
+     * Native merge lookup is independent of the planner's new-graph estimate
+     * (which can be one row even immediately after 5000 INSERTs). */
+    bl_materialization_query("SELECT id,body FROM branchlab_g0.nodes WHERE graph=$1->>'graph' AND kind='Data' "
+        "AND body->>'table_id'=$1->>'table'",args,s,BL_MAT_RESOLVE);
+    for (i=0;i<SPI_processed;i++)
+    {
+        Jsonb *body=bl_repair_parse(bl_repair_cell(i,2));
+        CellRef needle=cell_ref(body);
+        CellRef *match=bsearch(&needle,refs,count,sizeof(CellRef),identity_compare);
+        CHECK_FOR_INTERRUPTS();
+        if (!match) continue;
+        if (match->id || strcmp(JsonbToCString(NULL,&match->body->root,0),JsonbToCString(NULL,&body->root,0)))
+            elog(ERROR,"candidate DataNode identity or exact body mismatch");
+        match->id=pg_strtoint64(bl_repair_cell(i,1));
+        match->producer=bl_repair_json(member(body,"producer"));
+        found++;
+        if (MemoryContextMemAllocated(CurrentMemoryContext,true)>64*1024*1024)
+            elog(ERROR,"READ batch memory exceeds 64 MiB capacity");
+    }
+    if (found!=count) elog(ERROR,"READ batch identity resolution is incomplete");
+    initStringInfo(&out); appendStringInfoString(&out,"{\"resolved\":[");
+    for (i=0;i<count;i++)
+    {
+        JsonbValue *parent=parent_ids ? getIthJsonbValueFromContainer(&parent_ids->root,refs[i].ordinal):NULL;
+        appendStringInfo(&out,"%s{\"id\":" INT64_FORMAT ",\"producer\":%s,\"source_data_id\":%s}",
+            i ? ",":"",refs[i].id,refs[i].producer,parent ? bl_repair_json(parent):"null");
+    }
+    appendStringInfoString(&out,"]}");
+    /* Include native lookup/representation checking in resolution timing. */
+    s->ms[BL_MAT_RESOLVE]+=(GetCurrentTimestamp()-start)/1000.0;
+    return out.data;
+}
+
 /* All inputs originate in the controlled SELECT/overlay, never in an API
  * payload. The per-batch context owns JSON expansion and compact ID mappings.
  * SQL statements are separate: resolution must see conflicts AND new rows. */
@@ -63,7 +165,10 @@ bl_capture_read_batch(Jsonb *p, const char *sqlnode, const char *oid,
 {
     uint64 offset=0;
     TimestampTz started=GetCurrentTimestamp();
+    StringInfoData witness;
     const char *cells="WITH cells AS (SELECT body,ord FROM jsonb_array_elements($1->'cells') WITH ORDINALITY c(body,ord)) ";
+    initStringInfo(&witness);
+    appendStringInfoChar(&witness,'[');
 
     while (offset<count)
     {
@@ -104,20 +209,59 @@ bl_capture_read_batch(Jsonb *p, const char *sqlnode, const char *oid,
         expanded=bl_repair_cell(0,1);
         if (strlen(expanded)>4*1024*1024) elog(ERROR,"expanded READ batch exceeds 4 MiB");
         args=bl_repair_merge(args,psprintf("{\"cells\":%s}",expanded));
+        if (!strcmp(s->mode,"transfer"))
+        {
+            char *proof;
+            args=bl_repair_merge(args,psprintf("{\"parent\":%s,\"source_sql\":%s}",
+                bl_repair_json(bl_repair_field(attempt,"graph")),bl_repair_json(bl_repair_field(attempt,"original"))));
+            /* Drive history from this source SQL's incoming READs, then node
+             * primary keys. Never join entire source and candidate graphs. */
+            bl_materialization_query(psprintf(
+                "%s, history AS MATERIALIZED (SELECT d.id,d.body FROM branchlab_g0.relations r "
+                "JOIN branchlab_g0.relations cur ON cur.graph=$1->>'graph' AND cur.relid=r.relid "
+                "AND cur.signature=r.signature AND cur.pk=r.pk "
+                "CROSS JOIN LATERAL (SELECT src FROM branchlab_g0.edges e WHERE e.graph=r.graph "
+                "AND e.dst=($1->>'source_sql')::bigint AND e.type='READ' OFFSET 0) e "
+                "CROSS JOIN LATERAL (SELECT id,body FROM branchlab_g0.nodes d WHERE d.id=e.src AND d.graph=r.graph "
+                "AND d.kind='Data' OFFSET 0) d WHERE r.graph=$1->>'parent' AND r.relid=($1->>'table')::oid),"
+                "matched AS (SELECT c.ord,c.body,h.id,h.body parent_body FROM cells c LEFT JOIN history h "
+                "ON h.body->'table_id'=c.body->'table_id' AND h.body->'row_id'=c.body->'row_id' "
+                "AND h.body->>'column_id'=c.body->>'column_id' AND h.body->>'version_ref'=c.body->>'version_ref' "
+                "AND c.body->>'producer' IS NULL AND h.body->>'producer' IS NULL "
+                "AND c.body->>'version_ref' ~ '^[0-9]+:[0-9]+:\\([0-9]+,[0-9]+\\)$') "
+                "SELECT jsonb_build_object('cells',jsonb_agg(CASE WHEN id IS NULL THEN body ELSE parent_body END ORDER BY ord),"
+                "'parent_ids',jsonb_agg(id ORDER BY ord),'transfer_count',count(id),"
+                "'transfer_valid',count(*)=jsonb_array_length($1->'cells') AND "
+                "bool_and(id IS NULL OR " BL_EXACT_JSON("body") "=" BL_EXACT_JSON("parent_body") ")) FROM matched",cells),args,s,BL_MAT_TRANSFER);
+            proof=bl_repair_cell(0,1);
+            args=bl_repair_merge(args,proof);
+            bl_repair_require("SELECT ($1->>'transfer_valid')::bool",args,
+                "parent transfer has ambiguous identity or same version with different exact body");
+            s->transferred+=pg_strtoint64(bl_repair_one("SELECT $1->>'transfer_count'",args));
+        }
         bl_materialization_query(psprintf("%s INSERT INTO branchlab_g0.nodes(graph,kind,body) "
             "SELECT $1->>'graph','Data',body FROM cells ORDER BY ord ON CONFLICT DO NOTHING",cells),args,s,BL_MAT_NODE);
-        bl_materialization_query(psprintf("%s SELECT jsonb_build_object('valid',count(*)=jsonb_array_length($1->'cells') "
-            "AND coalesce(bool_and(" BL_EXACT_JSON("n.body") "=" BL_EXACT_JSON("c.body") "),false),"
-            "'resolved',jsonb_agg(jsonb_build_object('id',n.id,'producer',n.body->'producer') ORDER BY n.id),"
-            "'existing_reads',count(e.id)) FROM cells c "
-            "JOIN branchlab_g0.nodes n ON n.graph=$1->>'graph' AND n.kind='Data' "
-            "AND n.body->>'table_id'=$1->>'table' AND n.body->'row_id'=c.body->'row_id' "
-            "AND n.body->>'column_id'=c.body->>'column_id' AND n.body->>'version_ref'=c.body->>'version_ref' "
-            "LEFT JOIN branchlab_g0.edges e ON e.graph=n.graph AND e.src=n.id AND e.dst=($1->>'sql')::bigint AND e.type='READ'",cells),args,s,BL_MAT_RESOLVE);
-        resolved=bl_repair_cell(0,1);
+        resolved=resolve_cells(args,s,ncells);
         args=bl_repair_merge(args,resolved);
-        bl_repair_require("SELECT ($1->>'valid')::bool",args,"candidate DataNode identity or exact body mismatch");
-        s->inserts[BL_MAT_READ]-=pg_strtoint64(bl_repair_one("SELECT $1->>'existing_reads'",args));
+        if (!strcmp(s->mode,"transfer"))
+        {
+            char *digest;
+            /* Compact call-local map witness binds source creation identity,
+             * source SQL and the validated source -> NEW candidate IDs. The
+             * SQL body and repair-step evidence are covered by fingerprint. */
+            bl_materialization_query("SELECT jsonb_build_object('source_graph',$1->'parent',"
+                "'source_start_xid',g.start_xid::text,'source_sql',$1->'source_sql',"
+                "'table',$1->'table','cells',$1->'transfer_count',"
+                "'mapping_sha256',encode(sha256(convert_to(($1->'resolved')::text,'UTF8')),'hex')) "
+                "FROM branchlab_g0.graphs g WHERE g.id=$1->>'parent'",args,s,BL_MAT_TRANSFER);
+            if (SPI_processed!=1) elog(ERROR,"parent transfer source disappeared");
+            digest=bl_repair_cell(0,1);
+            appendStringInfo(&witness,"%s%s",s->batches ? ",":"",digest);
+        }
+        bl_materialization_query("SELECT count(*) FROM branchlab_g0.edges WHERE graph=$1->>'graph' "
+            "AND dst=($1->>'sql')::bigint AND type='READ' AND src=ANY(ARRAY(SELECT (x->>'id')::bigint "
+            "FROM jsonb_array_elements($1->'resolved') x))",args,s,BL_MAT_RESOLVE);
+        s->inserts[BL_MAT_READ]-=pg_strtoint64(bl_repair_cell(0,1));
         bl_materialization_query("INSERT INTO branchlab_g0.edges(graph,src,dst,type) "
             "SELECT $1->>'graph',(x->>'id')::bigint,($1->>'sql')::bigint,'READ' "
             "FROM jsonb_array_elements($1->'resolved') x ORDER BY (x->>'id')::bigint "
@@ -128,13 +272,17 @@ bl_capture_read_batch(Jsonb *p, const char *sqlnode, const char *oid,
             "SELECT DISTINCT $1->>'graph',(x->>'producer')::bigint,($1->>'sql')::bigint,'READ_OWN_WRITE' "
             "FROM jsonb_array_elements($1->'resolved') x WHERE x->>'producer' IS NOT NULL "
             "ORDER BY 2 ON CONFLICT DO NOTHING",args,s,BL_MAT_RAW);
+        if (MemoryContextMemAllocated(batch,true)>64*1024*1024)
+            elog(ERROR,"READ batch memory exceeds 64 MiB capacity");
         s->batches++; s->cells+=ncells; s->bytes+=bytes;
         s->peak_bytes=Max(s->peak_bytes,MemoryContextMemAllocated(batch,true));
         offset+=nrows;
         MemoryContextSwitchTo(previous);
         MemoryContextDelete(batch);
     }
-    s->fresh=s->cells;
+    appendStringInfoChar(&witness,']');
+    s->witness=witness.data;
+    s->fresh=s->cells-s->transferred;
     s->hits=s->cells-s->inserts[BL_MAT_NODE];
     s->total_ms=(GetCurrentTimestamp()-started)/1000.0;
     return NULL;
