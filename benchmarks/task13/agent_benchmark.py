@@ -18,12 +18,17 @@ def main():
     parser.add_argument("--samples", type=int, default=10)
     parser.add_argument("--model-delay", nargs="+", type=int, default=[0, 250])
     parser.add_argument("--plan-delay", type=int, default=0)
+    parser.add_argument("--scenario", nargs="+", help="Run selected named conflict scenarios")
     args = parser.parse_args()
     if args.samples < 1 or min(*args.model_delay, args.plan_delay) < 0:
         parser.error("sample count must be positive and delays nonnegative")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     cases = [("procurement", scenario) for scenario in ("N", "P", "G", "F", "LATE_F", "D", "STOCK")]
     cases.extend([("independent", "BRANCH_MOVE"), ("shared-budget", "BUDGET")])
+    if args.scenario:
+        if unknown := set(args.scenario) - {scenario for _, scenario in cases}:
+            parser.error(f"unknown scenarios: {', '.join(sorted(unknown))}")
+        cases = [case for case in cases if case[1] in args.scenario]
     labels = {"BL-Raw": "Raw", "BL-Semantic": "Semantic"}
     with args.out.open("x", encoding="utf-8") as output:
         for workload, scenario in cases:

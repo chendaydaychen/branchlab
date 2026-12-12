@@ -1,7 +1,13 @@
-# BranchLab
+# Semantic Transaction Conflict Handling for Agents
 
-Current engineering task: the native PostgreSQL 16 **G0 physical dependency
-graph** for the semantic conflict-handling research line (G0 → C1 → C2 → C3).
+This PostgreSQL prototype traces Agent workflows through SQL reads, model
+decisions and staged writes. It uses semantic dependencies to narrow conflicts,
+validate earlier decisions and repair affected steps before an atomic commit.
+The experimental framework compares these mechanisms with strict relation-level
+2PL and full-read OCC. See the [Agent workload and ablation report](docs/Task_13B_Agent_Workloads_and_Ablation.md).
+
+The native PostgreSQL 16 **G0 physical dependency graph** is the foundation
+of the semantic conflict-handling research line (G0 → C1 → C2 → C3).
 See [native setup and API](native/README.md),
 [implementation and real integration results](docs/BranchLab_01_Implementation_Report.md),
 and [the original task](docs/BranchLab_01_Physical_Dependency_Graph_v1.1.md).
