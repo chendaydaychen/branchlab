@@ -117,3 +117,88 @@ BEGIN
     RETURN answer;
 END $$;
 REVOKE ALL ON FUNCTION branchlab_g0.plan_view(text,jsonb,boolean) FROM PUBLIC;
+
+-- Build handles from the completed attempt, never from names or an ID delta.
+CREATE FUNCTION branchlab_g0.plan_mapping(parent_id text, g text, a uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog,branchlab_g0,pg_temp AS $$
+DECLARE ids jsonb; links jsonb; n integer;
+BEGIN
+    SELECT count(*),jsonb_object_agg(s.original,s.candidate) INTO n,ids
+    FROM repair_steps s JOIN nodes old ON old.id=s.original AND old.graph=parent_id
+    JOIN nodes cur ON cur.id=s.candidate AND cur.graph=g
+    WHERE s.attempt=a AND old.kind=cur.kind AND old.kind IN ('SQL','LLM')
+      AND old.event COLLATE "C"=cur.event AND s.decision IS NOT NULL;
+    IF n<>(SELECT count(*) FROM repair_steps WHERE attempt=a)
+       OR n<>(SELECT count(*) FROM nodes WHERE graph=g AND kind<>'Data')
+       OR n<>(SELECT count(*) FROM nodes WHERE graph=parent_id AND kind<>'Data')
+       OR NOT EXISTS(SELECT 1 FROM repair_attempts WHERE id=a AND finished AND source=parent_id AND scratch=g)
+    THEN RAISE EXCEPTION 'invalid plan execution mapping'; END IF;
+    SELECT count(*),jsonb_object_agg(e.id,c.id) INTO n,links
+    FROM edges e JOIN edges c ON c.graph=g AND c.type=e.type
+        AND c.src=(ids->>e.src::text)::bigint AND c.dst=(ids->>e.dst::text)::bigint
+    WHERE e.graph=parent_id AND e.type IN ('DATA_FLOW','OUTPUT','CONTROL');
+    IF n<>(SELECT count(*) FROM edges WHERE graph=parent_id AND type IN ('DATA_FLOW','OUTPUT','CONTROL'))
+       OR n<>(SELECT count(*) FROM edges WHERE graph=g AND type IN ('DATA_FLOW','OUTPUT','CONTROL'))
+    THEN RAISE EXCEPTION 'invalid plan edge mapping'; END IF;
+    RETURN jsonb_build_object('nodes',ids,'edges',links);
+END $$;
+REVOKE ALL ON FUNCTION branchlab_g0.plan_mapping(text,text,uuid) FROM PUBLIC;
+
+CREATE FUNCTION branchlab_g0.plan_remap(f text, p jsonb, mapping jsonb) RETURNS jsonb
+LANGUAGE plpgsql IMMUTABLE STRICT AS $$
+DECLARE
+    ids jsonb := mapping->'nodes';
+    key_list text := CASE WHEN f='reuse' THEN 'contracts' ELSE 'rules' END;
+    target text := CASE f WHEN 'pruning' THEN 'target_llm_id' WHEN 'svn' THEN 'protected_result' ELSE 'protected_result_id' END;
+    r jsonb; b jsonb; binds jsonb; parts jsonb; rules jsonb := '[]';
+BEGIN
+    FOR r IN SELECT value FROM jsonb_array_elements(p->key_list) LOOP
+        r := r || jsonb_build_object(target,ids->(r->>target));
+        IF f='pruning' THEN
+            r := r || jsonb_build_object('source_sql_id',ids->(r->>'source_sql_id'));
+        ELSE
+            binds := '[]';
+            FOR b IN SELECT value FROM jsonb_array_elements(r->'bindings') LOOP
+                b := b || jsonb_build_object('source_sql_id',ids->(b->>'source_sql_id'));
+                IF f='reuse' THEN
+                    SELECT jsonb_object_agg(k,CASE WHEN v->>'kind'='upstream_output'
+                        THEN v||jsonb_build_object('node_id',ids->(v->>'node_id')) ELSE v END)
+                    INTO parts FROM jsonb_each(b->'row_key') x(k,v);
+                    b := b || jsonb_build_object('row_key',parts);
+                END IF;
+                binds := binds || jsonb_build_array(b);
+            END LOOP;
+            r := r || jsonb_build_object('bindings',binds);
+            IF f='reuse' THEN
+                r := r || jsonb_build_object('covered_input_edge_ids',ARRAY(
+                    SELECT mapping->'edges'->e FROM jsonb_array_elements_text(r->'covered_input_edge_ids')
+                    WITH ORDINALITY x(e,i) ORDER BY i));
+            END IF;
+        END IF;
+        rules := rules || jsonb_build_array(r);
+    END LOOP;
+    RETURN jsonb_set(p,ARRAY[key_list],rules);
+END $$;
+REVOKE ALL ON FUNCTION branchlab_g0.plan_remap(text,jsonb,jsonb) FROM PUBLIC;
+
+-- A semantics record seals the previous phase. Each record is tied to the
+-- graph's start xid and the exact committed revision produced by installation.
+CREATE FUNCTION branchlab_g0.plan_check(g text, phase_name text) RETURNS void
+LANGUAGE plpgsql SET search_path=pg_catalog,branchlab_g0,pg_temp AS $$
+DECLARE rev uuid;
+BEGIN
+    SELECT revision INTO STRICT rev FROM frozen_graph_revisions WHERE graph=g FOR SHARE;
+    IF NOT EXISTS(SELECT 1 FROM plan_reuse_records r JOIN graphs t ON t.id=r.graph
+        WHERE r.graph=g AND r.creation=t.start_xid AND r.revision=rev
+        AND r.family=CASE WHEN phase_name='core' THEN 'pruning' ELSE 'svn' END)
+    THEN RAISE EXCEPTION 'stale installed plan revision'; END IF;
+    IF phase_name='semantics' AND (SELECT count(*) FROM plan_reuse_records r
+        JOIN graphs t ON t.id=r.graph JOIN plan_requests q ON q.graph=r.graph AND q.phase='semantics'
+        WHERE r.graph=g AND r.creation=t.start_xid AND r.revision=CASE WHEN r.family='pruning' THEN q.revision ELSE rev END
+          AND (r.family='pruning' OR r.plan::text COLLATE "C"=CASE WHEN r.family='svn'
+            THEN (SELECT plan::text FROM semantic_plans WHERE graph=g)
+            ELSE (SELECT plan::text FROM reuse_plans WHERE graph=g) END))<>3
+    THEN RAISE EXCEPTION 'incomplete installed plan evidence'; END IF;
+END $$;
+REVOKE ALL ON FUNCTION branchlab_g0.plan_check(text,text) FROM PUBLIC;
+
