@@ -202,3 +202,124 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION branchlab_g0.plan_check(text,text) FROM PUBLIC;
 
+
+-- A branch is closed in BOTH directions, including other users of the same
+-- relation. The provider must additionally declare semantic independence.
+CREATE FUNCTION branchlab_g0.plan_scope(v jsonb, targets jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE STRICT AS $$
+WITH RECURSIVE
+items AS MATERIALIZED (SELECT n,ord,n->>'event' ev FROM jsonb_array_elements(v->'nodes') WITH ORDINALITY a(n,ord)),
+rels AS MATERIALIZED (SELECT DISTINCT ev,l->>'table_id' rel FROM items CROSS JOIN LATERAL
+    jsonb_array_elements(nullif(n->'logical','null')) l),
+links AS MATERIALIZED (
+    SELECT e->>0 a,e->>1 b FROM jsonb_array_elements(v->'edges') e
+    UNION SELECT ev,ref FROM items CROSS JOIN LATERAL jsonb_array_elements_text(n->'prior') ref
+    UNION SELECT ev,min(ev) OVER (PARTITION BY rel) FROM rels),
+closed(ev) AS (
+    SELECT jsonb_array_elements_text(targets)
+    UNION SELECT CASE WHEN a=c.ev THEN b ELSE a END FROM closed c JOIN links ON a=c.ev OR b=c.ev)
+SELECT jsonb_build_object('version',v->'version','task',v->'task','tables',v->'tables',
+    'nodes',ARRAY(SELECT n FROM items JOIN closed USING(ev) ORDER BY ord),
+    'edges',ARRAY(SELECT e FROM jsonb_array_elements(v->'edges') WITH ORDINALITY z(e,i)
+        WHERE e->>0 IN (SELECT ev FROM closed) ORDER BY i))
+$$;
+REVOKE ALL ON FUNCTION branchlab_g0.plan_scope(jsonb,jsonb) FROM PUBLIC;
+
+CREATE FUNCTION branchlab_g0.plan_decide(g text, f text, v jsonb, cfg jsonb, prev text, mapping jsonb, validate boolean)
+RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path=pg_catalog,branchlab_g0,pg_temp AS $$
+DECLARE
+    old plan_reuse_records%ROWTYPE;
+    all_targets jsonb; kept jsonb := '[]'; needed jsonb := '[]'; t jsonb;
+    why text; decision_name text; remapped jsonb; ctx jsonb; handles jsonb;
+    scoped boolean := cfg->>'scope'='independent_branch_v1';
+    key_list text := CASE WHEN f='reuse' THEN 'contracts' ELSE 'rules' END;
+    target text := CASE f WHEN 'pruning' THEN 'target_llm_id' WHEN 'svn' THEN 'protected_result' ELSE 'protected_result_id' END;
+BEGIN
+    SELECT to_jsonb(ARRAY(SELECT n->>'event' FROM jsonb_array_elements(v->'nodes') WITH ORDINALITY z(n,i)
+        WHERE n->>'kind'='LLM' ORDER BY i)) INTO all_targets;
+    IF cfg IS NULL OR cfg='null' THEN
+        RETURN jsonb_build_object('decision','CONSERVATIVE_EMPTY','reason','no_callback',
+            'kept',kept,'needed',needed,'retained',jsonb_build_object('version',1,key_list,'[]'::jsonb));
+    END IF;
+    IF (cfg->>'version'='semantic_view_v1' AND jsonb_typeof(cfg->'config_id')='string'
+        AND length(cfg->>'config_id') BETWEEN 1 AND 256 AND cfg->>'scope' IN ('whole_transaction','independent_branch_v1')
+        AND cfg-ARRAY['version','config_id','scope']='{}') IS NOT TRUE
+    THEN RAISE EXCEPTION 'unsupported plan protocol'; END IF;
+    SELECT * INTO old FROM plan_reuse_records WHERE graph=prev AND family=f;
+    IF NOT validate THEN why:='full_requested';
+    ELSIF NOT FOUND OR old.decision='CONSERVATIVE_EMPTY' THEN why:='missing_record';
+    ELSIF old.task::text COLLATE "C"<>(v->'task')::text THEN why:='task_changed';
+    ELSIF old.protocol::text COLLATE "C"<>cfg::text THEN why:='config_changed';
+    ELSIF old.view_data::text COLLATE "C"=v::text THEN
+        kept:=all_targets; why:='exact_view';
+    ELSIF scoped AND jsonb_array_length(all_targets)>0 THEN
+        FOR t IN SELECT value FROM jsonb_array_elements(all_targets) LOOP
+            IF plan_scope(old.view_data,jsonb_build_array(t))::text COLLATE "C" =
+               plan_scope(v,jsonb_build_array(t))::text THEN
+                kept:=kept||jsonb_build_array(t);
+            ELSE needed:=needed||jsonb_build_array(t); END IF;
+        END LOOP;
+        why:='scope_changed';
+    ELSE why:='full_view_changed'; END IF;
+
+    IF why='exact_view' OR kept<>'[]' THEN
+        remapped:=plan_remap(f,old.plan,mapping);
+        IF needed<>'[]' THEN
+            remapped:=jsonb_set(remapped,ARRAY[key_list],to_jsonb(ARRAY(
+                SELECT r FROM jsonb_array_elements(remapped->key_list) WITH ORDINALITY a(r,i)
+                JOIN nodes n ON n.id=(r->>target)::bigint AND n.graph=g
+                WHERE kept ? n.event ORDER BY i)));
+            decision_name:='REGENERATE_GROUPS';
+        ELSE decision_name:=CASE WHEN why='exact_view' THEN 'REUSE_EXACT_VIEW' ELSE 'REUSE_SCOPED_GROUP' END;
+        END IF;
+    ELSE
+        needed:=all_targets; decision_name:='REGENERATE_FULL';
+        remapped:=jsonb_build_object('version',1,key_list,'[]'::jsonb);
+    END IF;
+    IF decision_name LIKE 'REGENERATE%' THEN
+        ctx:=CASE WHEN decision_name='REGENERATE_GROUPS' THEN plan_scope(v,needed) ELSE v END;
+        WITH selected AS (SELECT id,event FROM nodes WHERE graph=g AND event IN
+            (SELECT n->>'event' FROM jsonb_array_elements(ctx->'nodes') n))
+        SELECT jsonb_build_object('nodes',coalesce((SELECT jsonb_object_agg(event,id) FROM selected),'{}'),
+            'edges',ARRAY(SELECT jsonb_build_object('id',e.id,'src',e.src,'dst',e.dst,'type',e.type)
+            FROM edges e JOIN selected s ON s.id=e.src JOIN selected d ON d.id=e.dst
+            WHERE e.graph=g ORDER BY e.id)) INTO handles;
+        ctx:=ctx||jsonb_build_object('handles',handles,'family',f,'needed',needed,'kept',kept,'protocol',cfg);
+        IF octet_length(ctx::text)>1048576 THEN RAISE EXCEPTION 'semantic context exceeds 1 MiB'; END IF;
+    END IF;
+    RETURN jsonb_build_object('decision',decision_name,'reason',why,'kept',kept,'needed',needed,
+        'retained',remapped,'context',ctx,'mapped_rules',jsonb_array_length(remapped->key_list),
+        'source_available',old.graph IS NOT NULL);
+END $$;
+REVOKE ALL ON FUNCTION branchlab_g0.plan_decide(text,text,jsonb,jsonb,text,jsonb,boolean) FROM PUBLIC;
+
+CREATE FUNCTION branchlab_g0.plan_merge(g text,f text,d jsonb,reply jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog,branchlab_g0,pg_temp AS $$
+DECLARE
+    key_list text := CASE WHEN f='reuse' THEN 'contracts' ELSE 'rules' END;
+    target text := CASE f WHEN 'pruning' THEN 'target_llm_id' WHEN 'svn' THEN 'protected_result' ELSE 'protected_result_id' END;
+    p jsonb := reply->'plan'; entries jsonb; r jsonb; name text;
+BEGIN
+    IF d->>'decision' NOT LIKE 'REGENERATE%' THEN
+        IF reply IS NOT NULL THEN RAISE EXCEPTION 'cannot override retained plan'; END IF;
+        RETURN d->'retained';
+    END IF;
+    IF (reply-ARRAY['scope','groups','plan']='{}' AND reply->'scope'=d#>'{context,protocol,scope}'
+        AND reply->'groups'=d->'needed' AND jsonb_typeof(p->key_list)='array'
+        AND octet_length(reply::text)<=1048576) IS NOT TRUE THEN
+        RAISE EXCEPTION 'invalid plan scope coverage or size';
+    END IF;
+    FOR r IN SELECT value FROM jsonb_array_elements(p->key_list) LOOP
+        SELECT event INTO STRICT name FROM nodes WHERE graph=g AND id=(r->>target)::bigint AND kind='LLM';
+        IF NOT (d->'needed' ? name) THEN RAISE EXCEPTION 'rule outside requested group'; END IF;
+    END LOOP;
+    entries:=(d->'retained'->key_list)||(p->key_list);
+    IF f<>'pruning' AND EXISTS(SELECT 1 FROM jsonb_array_elements(entries) x
+        GROUP BY coalesce(x->>'rule_id',x->>'contract_id') HAVING count(*)>1)
+    THEN RAISE EXCEPTION 'plan group identifier collision' USING ERRCODE='P1190'; END IF;
+    p:=jsonb_set(p,ARRAY[key_list],entries);
+    IF octet_length(p::text)>1048576 THEN RAISE EXCEPTION 'combined plan exceeds 1 MiB'; END IF;
+    RETURN p;
+END $$;
+REVOKE ALL ON FUNCTION branchlab_g0.plan_merge(text,text,jsonb,jsonb) FROM PUBLIC;
+
