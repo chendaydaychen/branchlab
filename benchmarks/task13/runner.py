@@ -91,7 +91,7 @@ ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2"))}
 
 def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_delay=0,
         recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None,
-        arrival_ns=None, verify=True):
+        arrival_ns=None, verify=True, diagnose=False):
     if engine not in (*ENGINES, *ABLATIONS) or not 0 <= recoveries <= 9:
         raise ValueError("invalid strategy or budget")
     setup_start = now()
@@ -122,6 +122,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         cls = {"T-OCC": OCC, "T-2PL": TwoPL}.get(engine, BranchLab)
         e = cls(db, task, calls, t, logical_id=sample["logical_id"], semantic=engine == "BL-Semantic",
                 components=ABLATIONS.get(engine),
+                diagnose=diagnose,
                 remaining=remaining, activated=lambda state: schedule.notify("activated", attempt))
         try:
             calls.check()

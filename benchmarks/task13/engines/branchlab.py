@@ -13,11 +13,13 @@ from ..workloads import TASK, Stop, now, ms
 
 
 class BranchLab:
-    def __init__(self, db, task, calls, trace, *, semantic, remaining, activated, components=None, **_):
+    def __init__(self, db, task, calls, trace, *, semantic, remaining, activated, components=None,
+                 diagnose=False, **_):
         self.db, self.task, self.calls, self.trace = db, task, calls, trace
         self.semantic, self.remaining, self.activated = semantic, remaining, activated
         self.graph = self.tx = None
         self.events = {}
+        self.diagnose = diagnose
         self.components = frozenset(("C1", "C2", "C3") if semantic else ()) if components is None else components
 
     def begin(self):
@@ -135,6 +137,11 @@ class BranchLab:
                 rr_ms=r.get("rr_through_finish_ms"), api=r["api_calls"], actual=r["graph_materialization"],
                 plans=r["plan_update_stats"], decisions=[(s["event"], s["decision"])
                 for s in r.get("finish", {}).get("steps", [])]) for r in rounds]
+            if self.diagnose:
+                for summary, round_result in zip(self.trace["rounds"], rounds):
+                    summary.update(observation=round_result.get("observation"),
+                                   model_calls=round_result["model_calls"],
+                                   plan_calls=round_result["plan_calls"], total_ms=round_result.get("total_ms"))
             self.trace["local_repairs"] = sum("finish" in r for r in rounds)
             self.trace["validation_attempts"] = len(rounds)
             self.trace["reason"] = next((p.get("error") for p in outcome["preparations"] if p.get("error")), None)
@@ -146,6 +153,9 @@ class BranchLab:
                           certificates=[dict(status=f["status"], timings=f.get("timings"),
                                              physical_commit_ms=f.get("physical_commit_ms")) for f in finals])
         if finals:
+            if self.diagnose:
+                for item, final in zip(self.trace["certificates"], finals):
+                    item["evidence"] = final.get("final_read_certificate", final.get("certificate"))
             final = finals[-1]
             self.trace.update(sqlstate=final.get("sqlstate"), commit_ms=final.get("physical_commit_ms"),
                               receipt=final.get("digest"), publication=final.get("publication"))

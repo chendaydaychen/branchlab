@@ -2,7 +2,7 @@
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import platform
 from pathlib import Path
 from time import sleep
@@ -26,11 +26,22 @@ STRATEGIES = ("T-2PL", "T-OCC", "BL-Semantic")
 @dataclass(frozen=True)
 class SharedBranches(Branches):
     job_id: int = 0
+    separate_results: bool = False
+
+    def destination(self, branch):
+        name = f"dest{branch}"
+        if self.separate_results:
+            name += f"_job{self.job_id}"
+        return Relation(self.schema, name, True)
+
+    @property
+    def relations(self):
+        return tuple(self.destination(int(rel.name[4:])) if rel.write else rel for rel in super().relations)
 
     def execute(self, engine, hook):
         for i in range(self.targets):
             source = Relation(self.schema, f"items{i}")
-            dest = Relation(self.schema, f"dest{i}", True)
+            dest = self.destination(i)
             choice = engine.read(f"q{i}", source)
             selection = engine.invoke(f"m{i}", "select first", inputs=[choice, choice])
             engine.insert(f"w{i}", dest, {"job_id": self.job_id},
@@ -38,10 +49,11 @@ class SharedBranches(Branches):
             engine.read(f"own{i}", dest, filter={"job_id": self.job_id})
 
 
-def setup(db):
-    task = SharedBranches("c13_" + uuid4().hex, 4, False, validated=True)
+def setup(db, jobs, separate_results):
+    task = SharedBranches("c13_" + uuid4().hex, 4, False, validated=True, separate_results=separate_results)
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))
-    for rel in task.relations:
+    relations = dict.fromkeys(rel for job in range(1, jobs+1) for rel in replace(task, job_id=job).relations)
+    for rel in relations:
         if rel.write:
             db.execute(sql.SQL("CREATE TABLE {}(job_id int PRIMARY KEY,item_id int NOT NULL)").format(rel.ident))
         else:
@@ -78,10 +90,13 @@ def write_at(db, task, at):
 def audit(db, task, jobs, writer):
     """Check all four physical outputs against commit order from the server."""
     outputs = {}
-    for i in range(task.targets):
-        table = sql.Identifier(task.schema, f"dest{i}")
+    destinations = {(i, replace(task, job_id=job["job_id"]).destination(i))
+                    for job in jobs for i in range(task.targets)}
+    for i, rel in destinations:
         for job, item, committed in db.execute(sql.SQL(
-            "SELECT job_id,item_id,pg_xact_commit_timestamp(xmin) FROM {}").format(table)):
+            "SELECT job_id,item_id,pg_xact_commit_timestamp(xmin) FROM {}").format(rel.ident)):
+            if i in outputs.get(job, {}):
+                raise RuntimeError(f"duplicate durable branch for job {job}")
             outputs.setdefault(job, {})[i] = (item, committed.isoformat())
     writer_time = writer.get("commit_timestamp") if writer else None
     if set(outputs) - {job["job_id"] for job in jobs}:
@@ -104,10 +119,11 @@ def audit(db, task, jobs, writer):
             job.update(oracle_pass=not writes, actual=[writes.get(i) for i in range(task.targets)])
 
 
-def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadline_s, model, plan, conflict):
+def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadline_s, model, plan, conflict,
+          diagnose=False, separate_results=False):
     if admin.execute("SHOW track_commit_timestamp").fetchone()[0] != "on":
         raise RuntimeError("start the dedicated instance with track_commit_timestamp=on")
-    task = setup(db)
+    task = setup(db, jobs, separate_results)
     try:
         configure(writer)
         # Consume setup outside the arrival window. One dedicated writer and a
@@ -126,9 +142,9 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
             def execute(job_id, arrival):
                 client = clients.get()
                 try:
-                    spec = SharedBranches(task.schema, task.targets, task.connected, task.validated, job_id=job_id)
+                    spec = replace(task, job_id=job_id)
                     result = run(client, None, spec, strategy, model_delay=model, plan_delay=plan,
-                                 deadline_s=deadline_s, arrival_ns=arrival, verify=False)
+                                 deadline_s=deadline_s, arrival_ns=arrival, verify=False, diagnose=diagnose)
                     return dict(result, job_id=job_id)
                 finally:
                     clients.put(client)
@@ -142,6 +158,9 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
             completed = [future.result() for future in futures]
             update = mutation.result() if mutation else None
         audit(db, task, completed, update)
+        relation_oids = dict(admin.execute(
+            "SELECT c.oid::bigint,c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+            "WHERE n.nspname=%s AND c.relkind='r'", (task.schema,)).fetchall()) if diagnose else {}
         end = max(row["end_ns"] for row in completed)
         span = (end - epoch) / 1e9
         return dict(engine=strategy, concurrency=concurrency, jobs=jobs, arrival_interval_ms=arrival_ms,
@@ -151,7 +170,9 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
                     on_time=sum(r["acknowledged_by_deadline"] and r["oracle_pass"] for r in completed),
                     committed_latency_ms=distribution(r["arrival_to_ack_ms"] for r in completed
                                                       if r["outcome"] == "COMMITTED"),
-                    host=platform.node(), kernel=platform.release(), settings=settings(db))
+                    host=platform.node(), kernel=platform.release(), settings=settings(db),
+                    relation_names={str(oid): name for oid, name in relation_oids.items()},
+                    separate_results=separate_results)
     finally:
         cleanup(db, task)
 
@@ -167,6 +188,9 @@ def main():
     parser.add_argument("--plan-delay", nargs="+", type=int, default=[0])
     parser.add_argument("--trials", type=int, default=3)
     parser.add_argument("--scenario", choices=("both", "none", "move"), default="both")
+    parser.add_argument("--diagnose", action="store_true", help="Retain observation and certification evidence")
+    parser.add_argument("--separate-results", action="store_true",
+                        help="Allocate result tables per job to isolate result-table interference")
     args = parser.parse_args()
     if min(*args.workers, args.jobs, args.arrival_ms, args.deadline_s, args.trials) < 1:
         parser.error("workers, jobs, interval, deadline and trials must be positive")
@@ -182,7 +206,8 @@ def main():
                         for strategy in order:
                             with connections(True) as (db, writer, admin):
                                 result = trial(db, writer, admin, db.info.dsn, strategy, workers, args.jobs,
-                                               args.arrival_ms, args.deadline_s, args.model_delay, plan, conflict)
+                                               args.arrival_ms, args.deadline_s, args.model_delay, plan, conflict,
+                                               diagnose=args.diagnose, separate_results=args.separate_results)
                             result.update(trial=index, order=order)
                             file.write(dumps(result) + "\n")
                             file.flush()
