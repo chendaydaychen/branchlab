@@ -27,7 +27,7 @@ def catalog(admin):
                               "SELECT 'edges',count(*) FROM branchlab_g0.edges").fetchall())
 
 
-def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=False, writes=1, fanout=1, rounds=1, collision=False, change_seed=0, full_results=False):
+def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=False, writes=1, fanout=1, rounds=1, collision=False, change_seed=0, full_results=False, dual_svn=False):
     schema = "mat_bench_" + uuid4().hex
     table, trigger, target = [f"{schema}.{t}" for t in ("items", "trigger", "target")]
     setup = perf_counter()
@@ -41,8 +41,9 @@ def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=Fa
         db.execute(f"INSERT INTO {table} SELECT i,1.00," + ",".join("'payload'" for _ in range(columns-2)) +
                    f" FROM generate_series(1,{rows}) i")
         g = PhysicalGraph(db, uuid4().hex, staged=True)
-        for t in (table, trigger, target):
-            g.register(t)
+        g.register(table)
+        trigger_oid = g.register(trigger)["registered"]
+        g.register(target)
         q = g.read("changing", trigger)
         models = []
         for i in range(fanout):
@@ -52,8 +53,20 @@ def repeated_trial(db, writer, *, rows, columns, reads, changed=0, same_value=Fa
         for i in range(writes):
             g.stage_insert(f"insert{i}", target, {"id": i+1}, bindings=[dict(node=models[0], column="n", key="n")])
             g.read(f"own{i}", target)
-        g.seal(); g.init_effective_sets(); g.build_core_graph([])
-        g.install_semantic_nodes(dict(version=1, rules=[])); g.build_semantic_graph()
+        g.seal()
+        g.init_effective_sets()
+        rules = []
+        if dual_svn:
+            # Both guards hold initially. The writer invalidates the upper bound.
+            rules = [dict(
+                rule_id=f"guard{j}", protected_result=models[0],
+                bindings=[dict(name="n", source_sql_id=q, table_id=trigger_oid,
+                               row_id={"id": 1}, column_id="n")],
+                predicate=dict(op=op, args=[{"ref": "n"}, {"const": {"type": "numeric", "value": value}}]),
+            ) for j, (op, value) in enumerate([("le", "1"), ("ge", "0")])]
+        g.build_core_graph([q] if dual_svn else [])
+        g.install_semantic_nodes(dict(version=1, rules=rules))
+        g.build_semantic_graph()
         tx = LogicalTransaction.adopt(g)
         writer.execute(f"UPDATE {trigger} SET n=2")
         updated_ids = sorted(Random(change_seed).sample(range(1, rows+1), changed))
@@ -161,6 +174,7 @@ def main():
     parser.add_argument("--writes", nargs="+", type=int, default=[1])
     parser.add_argument("--same-value", action="store_true")
     parser.add_argument("--fanout", type=int, default=1)
+    parser.add_argument("--dual-svn", action="store_true", help="Protect model0 with two source guards")
     parser.add_argument("--rounds", type=int, choices=[1, 2], default=1)
     parser.add_argument("--collision", action="store_true")
     parser.add_argument("--full-results", action="store_true")
@@ -173,6 +187,8 @@ def main():
     cases = [(dict(rows=r, columns=c, reads=n, changed=min(r, round(r*f)), same_value=args.same_value, writes=w, fanout=args.fanout, rounds=args.rounds, collision=args.collision, full_results=args.full_results))
              for r in args.rows for c in args.columns for n in args.reads for f in args.change_ratios for w in args.writes] if args.repeated else [dict(rows=r) for r in args.rows]
     for size in cases:
+        if args.dual_svn and args.repeated:
+            size["dual_svn"] = True
         for kind in args.catalog:
             key = dumps(size) + "/" + kind
             samples = {s: [] for s in args.strategies}
