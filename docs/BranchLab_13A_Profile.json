@@ -1,0 +1,543 @@
+{
+  "kernel": "6.6.87.2-microsoft-standard-WSL2",
+  "processor": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+  "memory": "MemTotal:        8130740 kB",
+  "pg_config": "'--prefix=/home/dayday/.local/branchlab-pg16' '--without-readline' '--without-icu'",
+  "storage": "Z:/BranchLab-Experiments/Ubuntu/ext4.vhdx",
+  "lock_trace": {
+    "path": "/mnt/z/BranchLab-Experiments/results/13a-cases/paired.jsonl",
+    "sha256": "2921df0d29fc74efcba74aff089f871f7260d4588120b56a60b32500d1a97fee"
+  },
+  "lock_examples": [
+    {
+      "scenario": "P",
+      "seed": 13006,
+      "requests": [
+        [
+          1652785,
+          "SHARE"
+        ],
+        [
+          1652798,
+          "SHARE"
+        ],
+        [
+          1652812,
+          "SHARE ROW EXCLUSIVE"
+        ]
+      ],
+      "writer": {
+        "change": "P",
+        "request_ns": 533689312176,
+        "blocked": true,
+        "status": "COMMITTED",
+        "lock_requested_ns": 533690390805,
+        "waiting_ns": 533691479200,
+        "pid": 3173,
+        "blocker": 3172,
+        "acquired_ns": 533697461041,
+        "rows": [
+          [
+            "A",
+            8316,
+            128,
+            15,
+            "new"
+          ]
+        ],
+        "commit_ns": 533698798800,
+        "latency_ms": 9.489295
+      },
+      "agent_commit_ack_ns": 533697250968,
+      "lock_hold_ms": 17.497402
+    },
+    {
+      "scenario": "F",
+      "seed": 13008,
+      "requests": [
+        [
+          1653542,
+          "SHARE"
+        ],
+        [
+          1653549,
+          "SHARE"
+        ],
+        [
+          1653556,
+          "SHARE ROW EXCLUSIVE"
+        ]
+      ],
+      "writer": {
+        "change": "F",
+        "request_ns": 536811082768,
+        "blocked": true,
+        "status": "COMMITTED",
+        "lock_requested_ns": 536811746861,
+        "waiting_ns": 536812608822,
+        "pid": 3201,
+        "blocker": 3200,
+        "acquired_ns": 536818155020,
+        "rows": [
+          [
+            "A",
+            12000,
+            128,
+            15,
+            "BrandA"
+          ]
+        ],
+        "commit_ns": 536819511210,
+        "latency_ms": 8.430724
+      },
+      "agent_commit_ack_ns": 536817987846,
+      "lock_hold_ms": 14.093236
+    },
+    {
+      "scenario": "D",
+      "seed": 13009,
+      "requests": [
+        [
+          1653697,
+          "SHARE"
+        ],
+        [
+          1653704,
+          "SHARE"
+        ],
+        [
+          1653711,
+          "SHARE ROW EXCLUSIVE"
+        ]
+      ],
+      "writer": {
+        "change": "D",
+        "request_ns": 537404036240,
+        "blocked": true,
+        "status": "COMMITTED",
+        "lock_requested_ns": 537404765450,
+        "waiting_ns": 537405829310,
+        "pid": 3214,
+        "blocker": 3213,
+        "acquired_ns": 537412446328,
+        "rows": [
+          [
+            "A",
+            7888,
+            128,
+            35,
+            "BrandA"
+          ]
+        ],
+        "commit_ns": 537414239294,
+        "latency_ms": 10.20823
+      },
+      "agent_commit_ack_ns": 537412106649,
+      "lock_hold_ms": 17.61942
+    },
+    {
+      "scenario": "W",
+      "seed": 13012,
+      "requests": [
+        [
+          1654580,
+          "SHARE"
+        ],
+        [
+          1654587,
+          "SHARE"
+        ],
+        [
+          1654594,
+          "SHARE ROW EXCLUSIVE"
+        ]
+      ],
+      "writer": {
+        "change": "W",
+        "request_ns": 541571774578,
+        "blocked": true,
+        "status": "DB_ERROR",
+        "lock_requested_ns": 541572503371,
+        "waiting_ns": 541573490086,
+        "pid": 3258,
+        "blocker": 3257,
+        "acquired_ns": 541575647512,
+        "sqlstate": "23505",
+        "error": "duplicate key value violates unique constraint \"orders_pkey\"\nDETAIL:  Key (id)=(1001) already exists.",
+        "latency_ms": 4.968914
+      },
+      "agent_commit_ack_ns": 541575385575,
+      "lock_hold_ms": 14.47372
+    }
+  ],
+  "shared_trace": {
+    "path": "/mnt/z/BranchLab-Experiments/results/13a-final/shared.jsonl",
+    "sha256": "2f22aa4fdeba3bcd432279d28188494ba61c220f91fe73897492b7e448c65caf"
+  },
+  "shared_samples": [
+    {
+      "engine": "T-2PL",
+      "window_s": 0.02823133,
+      "throughput": 70.84327943458563,
+      "successful_per_s": 70.84327943458563,
+      "outcomes": [
+        "COMMITTED",
+        "COMMITTED"
+      ],
+      "attempts": [
+        1,
+        1
+      ],
+      "lock_wait_ms": [
+        10.189839,
+        0.783281
+      ]
+    },
+    {
+      "engine": "T-OCC",
+      "window_s": 0.04663615,
+      "throughput": 42.885186706020974,
+      "successful_per_s": 42.885186706020974,
+      "outcomes": [
+        "COMMITTED",
+        "COMMITTED"
+      ],
+      "attempts": [
+        2,
+        1
+      ],
+      "lock_wait_ms": [
+        10.425623,
+        0.752341
+      ]
+    },
+    {
+      "engine": "BL-Raw",
+      "window_s": 0.305610223,
+      "throughput": 6.544283696949496,
+      "successful_per_s": 6.544283696949496,
+      "outcomes": [
+        "COMMITTED",
+        "COMMITTED"
+      ],
+      "attempts": [
+        1,
+        2
+      ],
+      "lock_wait_ms": [
+        0.035987,
+        10.294545
+      ]
+    },
+    {
+      "engine": "BL-Semantic",
+      "window_s": 0.580602419,
+      "throughput": 3.4446980145978348,
+      "successful_per_s": 3.4446980145978348,
+      "outcomes": [
+        "COMMITTED",
+        "COMMITTED"
+      ],
+      "attempts": [
+        1,
+        1
+      ],
+      "lock_wait_ms": [
+        13.800216,
+        0.028836
+      ]
+    }
+  ],
+  "diagnostic": {
+    "workload": "fresh 1000-row BL-Raw D",
+    "threshold_ms": 200,
+    "raw_log": "/mnt/z/BranchLab-Experiments/results/13a-diagnostic.log",
+    "sha256": "5c939b77cf5465e45196cafe73730c4f3acbdc5a33e5ac1bd21f0e43574d966c",
+    "plans": [
+      {
+        "duration_ms": 916.955,
+        "plan": {
+          "Query Text": "SELECT branchlab_g0.call($1,$2::jsonb)::text",
+          "Plan": {
+            "Node Type": "Result",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Startup Cost": 0.0,
+            "Total Cost": 0.02,
+            "Plan Rows": 1,
+            "Plan Width": 32,
+            "Actual Startup Time": 916.951,
+            "Actual Total Time": 916.951,
+            "Actual Rows": 1,
+            "Actual Loops": 1,
+            "Shared Hit Blocks": 292343,
+            "Shared Read Blocks": 14,
+            "Shared Dirtied Blocks": 701,
+            "Shared Written Blocks": 696,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          }
+        }
+      },
+      {
+        "duration_ms": 243.3,
+        "plan": {
+          "Query Text": "DELETE FROM branchlab_g0.graphs WHERE id IN (SELECT jsonb_array_elements_text($1->'members'))",
+          "Plan": {
+            "Node Type": "ModifyTable",
+            "Operation": "Delete",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Relation Name": "graphs",
+            "Alias": "graphs",
+            "Startup Cost": 2.77,
+            "Total Cost": 19.69,
+            "Plan Rows": 0,
+            "Plan Width": 0,
+            "Actual Startup Time": 0.016,
+            "Actual Total Time": 0.017,
+            "Actual Rows": 0,
+            "Actual Loops": 1,
+            "Shared Hit Blocks": 3,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Hash Join",
+                "Parent Relationship": "Outer",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Join Type": "Semi",
+                "Startup Cost": 2.77,
+                "Total Cost": 19.69,
+                "Plan Rows": 100,
+                "Plan Width": 62,
+                "Actual Startup Time": 0.011,
+                "Actual Total Time": 0.012,
+                "Actual Rows": 1,
+                "Actual Loops": 1,
+                "Inner Unique": false,
+                "Hash Cond": "(graphs.id = \"ANY_subquery\".jsonb_array_elements_text)",
+                "Shared Hit Blocks": 1,
+                "Shared Read Blocks": 0,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Local Hit Blocks": 0,
+                "Local Read Blocks": 0,
+                "Local Dirtied Blocks": 0,
+                "Local Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Seq Scan",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Relation Name": "graphs",
+                    "Alias": "graphs",
+                    "Startup Cost": 0.0,
+                    "Total Cost": 14.6,
+                    "Plan Rows": 460,
+                    "Plan Width": 38,
+                    "Actual Startup Time": 0.002,
+                    "Actual Total Time": 0.002,
+                    "Actual Rows": 1,
+                    "Actual Loops": 1,
+                    "Shared Hit Blocks": 1,
+                    "Shared Read Blocks": 0,
+                    "Shared Dirtied Blocks": 0,
+                    "Shared Written Blocks": 0,
+                    "Local Hit Blocks": 0,
+                    "Local Read Blocks": 0,
+                    "Local Dirtied Blocks": 0,
+                    "Local Written Blocks": 0,
+                    "Temp Read Blocks": 0,
+                    "Temp Written Blocks": 0
+                  },
+                  {
+                    "Node Type": "Hash",
+                    "Parent Relationship": "Inner",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 1.52,
+                    "Total Cost": 1.52,
+                    "Plan Rows": 100,
+                    "Plan Width": 88,
+                    "Actual Startup Time": 0.006,
+                    "Actual Total Time": 0.006,
+                    "Actual Rows": 1,
+                    "Actual Loops": 1,
+                    "Hash Buckets": 1024,
+                    "Original Hash Buckets": 1024,
+                    "Hash Batches": 1,
+                    "Original Hash Batches": 1,
+                    "Peak Memory Usage": 9,
+                    "Shared Hit Blocks": 0,
+                    "Shared Read Blocks": 0,
+                    "Shared Dirtied Blocks": 0,
+                    "Shared Written Blocks": 0,
+                    "Local Hit Blocks": 0,
+                    "Local Read Blocks": 0,
+                    "Local Dirtied Blocks": 0,
+                    "Local Written Blocks": 0,
+                    "Temp Read Blocks": 0,
+                    "Temp Written Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Subquery Scan",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Alias": "ANY_subquery",
+                        "Startup Cost": 0.0,
+                        "Total Cost": 1.52,
+                        "Plan Rows": 100,
+                        "Plan Width": 88,
+                        "Actual Startup Time": 0.004,
+                        "Actual Total Time": 0.005,
+                        "Actual Rows": 1,
+                        "Actual Loops": 1,
+                        "Shared Hit Blocks": 0,
+                        "Shared Read Blocks": 0,
+                        "Shared Dirtied Blocks": 0,
+                        "Shared Written Blocks": 0,
+                        "Local Hit Blocks": 0,
+                        "Local Read Blocks": 0,
+                        "Local Dirtied Blocks": 0,
+                        "Local Written Blocks": 0,
+                        "Temp Read Blocks": 0,
+                        "Temp Written Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "ProjectSet",
+                            "Parent Relationship": "Subquery",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Startup Cost": 0.0,
+                            "Total Cost": 0.52,
+                            "Plan Rows": 100,
+                            "Plan Width": 32,
+                            "Actual Startup Time": 0.002,
+                            "Actual Total Time": 0.003,
+                            "Actual Rows": 1,
+                            "Actual Loops": 1,
+                            "Shared Hit Blocks": 0,
+                            "Shared Read Blocks": 0,
+                            "Shared Dirtied Blocks": 0,
+                            "Shared Written Blocks": 0,
+                            "Local Hit Blocks": 0,
+                            "Local Read Blocks": 0,
+                            "Local Dirtied Blocks": 0,
+                            "Local Written Blocks": 0,
+                            "Temp Read Blocks": 0,
+                            "Temp Written Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Result",
+                                "Parent Relationship": "Outer",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Startup Cost": 0.0,
+                                "Total Cost": 0.01,
+                                "Plan Rows": 1,
+                                "Plan Width": 0,
+                                "Actual Startup Time": 0.0,
+                                "Actual Total Time": 0.0,
+                                "Actual Rows": 1,
+                                "Actual Loops": 1,
+                                "Shared Hit Blocks": 0,
+                                "Shared Read Blocks": 0,
+                                "Shared Dirtied Blocks": 0,
+                                "Shared Written Blocks": 0,
+                                "Local Hit Blocks": 0,
+                                "Local Read Blocks": 0,
+                                "Local Dirtied Blocks": 0,
+                                "Local Written Blocks": 0,
+                                "Temp Read Blocks": 0,
+                                "Temp Written Blocks": 0
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "duration_ms": 244.761,
+        "plan": {
+          "Query Text": "SELECT branchlab_g0.call($1,$2::jsonb)::text",
+          "Plan": {
+            "Node Type": "Result",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Startup Cost": 0.0,
+            "Total Cost": 0.02,
+            "Plan Rows": 1,
+            "Plan Width": 32,
+            "Actual Startup Time": 244.757,
+            "Actual Total Time": 244.758,
+            "Actual Rows": 1,
+            "Actual Loops": 1,
+            "Shared Hit Blocks": 191573,
+            "Shared Read Blocks": 2,
+            "Shared Dirtied Blocks": 0,
+            "Shared Written Blocks": 0,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          }
+        }
+      },
+      {
+        "duration_ms": 900.099,
+        "plan": {
+          "Query Text": "SELECT branchlab_g0.call($1,$2::jsonb)::text",
+          "Plan": {
+            "Node Type": "Result",
+            "Parallel Aware": false,
+            "Async Capable": false,
+            "Startup Cost": 0.0,
+            "Total Cost": 0.02,
+            "Plan Rows": 1,
+            "Plan Width": 32,
+            "Actual Startup Time": 900.096,
+            "Actual Total Time": 900.096,
+            "Actual Rows": 1,
+            "Actual Loops": 1,
+            "Shared Hit Blocks": 302195,
+            "Shared Read Blocks": 0,
+            "Shared Dirtied Blocks": 963,
+            "Shared Written Blocks": 963,
+            "Local Hit Blocks": 0,
+            "Local Read Blocks": 0,
+            "Local Dirtied Blocks": 0,
+            "Local Written Blocks": 0,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0
+          }
+        }
+      }
+    ]
+  }
+}

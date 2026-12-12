@@ -1,0 +1,145 @@
+{
+  "extension": "1.19",
+  "core_sha": "857938b815d70ad7432b897692aefd019ebfb522",
+  "benchmark_commit": "3525d9f",
+  "build_note": "PostgreSQL 16.6 WSL; regression installed production library; compare DB pins 12C3C frozen/certification compare library",
+  "runs": {
+    "regression-final": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-regression-final.log",
+      "bytes": 1473,
+      "sha256": "32267de86bcfaf07786c5cb7593ca669eb59cee6be1b90f679a9bfa4ba925089",
+      "tail": "1250 passed in 572.21s (0:09:32)"
+    },
+    "baselines": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-baselines.log",
+      "bytes": 192,
+      "sha256": "a1985f2d7ce35c6b2f9d58a45f36542d5afcaf357dde06a6ab71d847f079ec95",
+      "tail": "115 passed in 160.96s (0:02:40)"
+    },
+    "baselines_compare": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-baselines_compare.log",
+      "bytes": 192,
+      "sha256": "a76ef9bd1881b130475916a24552be7d478a88485d2907f65a28a9e6c979e568",
+      "tail": "115 passed in 170.69s (0:02:50)"
+    },
+    "extra": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-extra.log",
+      "bytes": 99,
+      "sha256": "ae3005d4c4bec4081af29d433737d96b7df5300b536974b7fc969d3333c68142",
+      "tail": "26 passed in 4.64s"
+    },
+    "extra_compare": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-extra_compare.log",
+      "bytes": 99,
+      "sha256": "c0e0916417badedd48c145f98fc1484352cb4ff14dbb676e9a00b5c9f8d39959",
+      "tail": "26 passed in 5.21s"
+    },
+    "types": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-types.log",
+      "bytes": 114,
+      "sha256": "bd29f543d6b5aeb146c818f75c8b8c4e502a425cdf64e0afe15de59345f0115f",
+      "tail": "3 passed, 115 deselected in 0.52s"
+    },
+    "types_compare": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-types_compare.log",
+      "bytes": 114,
+      "sha256": "e6540d2f1d445b19106e60ddc9eff4f20a7d87c8edc62c861d8b79c937f80b0e",
+      "tail": "3 passed, 115 deselected in 0.55s"
+    },
+    "metrics-final": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-metrics-final.log",
+      "bytes": 99,
+      "sha256": "f48e4bd7a6d79b3cccaba67c23d70e435ae3b173ca47e2f51019e39126e0d96a",
+      "tail": "10 passed in 1.57s"
+    },
+    "metrics-final_compare": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-metrics-final_compare.log",
+      "bytes": 99,
+      "sha256": "99b371f3d470196cc2faa2bb14d834b9468b71af2861c3911ad43ca65a9ae39d",
+      "tail": "10 passed in 1.58s"
+    },
+    "regression": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-regression.log",
+      "bytes": 1093,
+      "sha256": "46102b78481733c2af6981ecd71208a3be01c9ac9739e74e233c105ac57f029b",
+      "tail": "....................................................."
+    },
+    "main-metrics-interrupted": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-main-metrics-interrupted.log",
+      "bytes": 1114,
+      "sha256": "66135cc713e617612a20c50397d5c131c0baf647c0f8c10822dc623f5e8a4df4",
+      "tail": "TypeError: unsupported operand type(s) for +: 'decimal.Decimal' and 'float'"
+    }
+  },
+  "traces": {
+    "cases/branches": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-cases/branches.jsonl",
+      "bytes": 344232,
+      "sha256": "12ab6af764cad9a4e2910f7db0e8f35350db35cb654df3391b29fc23abf62137",
+      "count": 20,
+      "outcomes": {
+        "COMMITTED": 20
+      }
+    },
+    "cases/paired": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-cases/paired.jsonl",
+      "bytes": 9122534,
+      "sha256": "2921df0d29fc74efcba74aff089f871f7260d4588120b56a60b32500d1a97fee",
+      "count": 400,
+      "outcomes": {
+        "COMMITTED": 333,
+        "NO_SOLUTION": 21,
+        "MODEL_FAILED": 28,
+        "WRITE_BLOCKED": 18
+      }
+    },
+    "cases/shared": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-cases/shared.jsonl",
+      "bytes": 53645,
+      "sha256": "65aa345bd5f3c256a0ba6f23f412662e08739e8150e0217a3195d6285062df92",
+      "count": 4,
+      "outcomes": {
+        "COMMITTED": 8
+      }
+    },
+    "cases_compare/branches": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-cases_compare/branches.jsonl",
+      "bytes": 345297,
+      "sha256": "d016395642f52d9bc31f17c30e1e46c76790d27936e382ca0be986be977b8878",
+      "count": 20,
+      "outcomes": {
+        "COMMITTED": 20
+      }
+    },
+    "cases_compare/paired": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-cases_compare/paired.jsonl",
+      "bytes": 9107020,
+      "sha256": "97b318006400d503289ef283909b48f7a11f48e63cd072d477fbb0ebeb7a4634",
+      "count": 400,
+      "outcomes": {
+        "COMMITTED": 333,
+        "NO_SOLUTION": 21,
+        "MODEL_FAILED": 28,
+        "WRITE_BLOCKED": 18
+      }
+    },
+    "final/shared": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-final/shared.jsonl",
+      "bytes": 53685,
+      "sha256": "2f22aa4fdeba3bcd432279d28188494ba61c220f91fe73897492b7e448c65caf",
+      "count": 4,
+      "outcomes": {
+        "COMMITTED": 8
+      }
+    },
+    "final_compare/shared": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13a-final_compare/shared.jsonl",
+      "bytes": 54091,
+      "sha256": "7276b1bc9f2b8805c77aea9009fe660d4dff41f3a0f0a386e2d5eaf7a93cc404",
+      "count": 4,
+      "outcomes": {
+        "COMMITTED": 8
+      }
+    }
+  }
+}
