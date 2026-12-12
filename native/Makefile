@@ -36,6 +36,8 @@ DATA += branchlab_g0--1.16--1.17.sql
 DATA_built += branchlab_g0--1.17.sql
 DATA += branchlab_g0--1.17--1.18.sql
 DATA_built += branchlab_g0--1.18.sql
+DATA += branchlab_g0--1.18--1.19.sql
+DATA_built += branchlab_g0--1.19.sql
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
@@ -111,3 +113,6 @@ branchlab_g0--1.18.sql: branchlab_g0--1.17.sql branchlab_g0--1.17--1.18.sql
 	cat $^ > $@
 
 branchlab_g0.o graph_materialization.o: graph_materialization.h
+
+branchlab_g0--1.19.sql: branchlab_g0--1.18.sql branchlab_g0--1.18--1.19.sql
+	cat $^ > $@

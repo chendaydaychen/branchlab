@@ -20,7 +20,7 @@ def db():
     with psycopg.connect(dsn, autocommit=True) as db:
         assert db.info.server_version // 10000 == 16
         version = db.execute("SELECT extversion FROM pg_extension WHERE extname='branchlab_g0'").fetchone()[0]
-        assert version in {f"1.{minor}" for minor in range(1, 19)}
+        assert version in {f"1.{minor}" for minor in range(1, 20)}
         assert not db.execute("SELECT rolsuper FROM pg_roles WHERE rolname=session_user").fetchone()[0]
         yield db
 
