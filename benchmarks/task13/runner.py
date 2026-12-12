@@ -122,6 +122,10 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         except (Stop, psycopg.Error) as exc:
             status = outcome_error(exc)
             t.update(reason=str(exc), sqlstate=getattr(exc, "sqlstate", None))
+        except BaseException:
+            e.cancel()
+            schedule.join()
+            raise
         finally:
             t.setdefault("initial_execution_ms", ms(t["start_ns"]))
         t.update(status=status, end_ns=now())
