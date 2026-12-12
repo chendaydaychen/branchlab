@@ -20,6 +20,8 @@ def _bytes(x):
 
 def run_plans(call, entry, callbacks, config, mode, origin, *, initial=False, internal=None, **identity):
     protocols = {k: config[k] for k, cb in callbacks.items() if cb is not None}
+    if any(not isinstance(value, dict) for value in protocols.values()):
+        raise ValueError("every supplied plan callback needs an explicit provider configuration")
     for phase in ("core", "semantics"):
         for retry in (False, True):
             try:
@@ -31,6 +33,11 @@ def run_plans(call, entry, callbacks, config, mode, origin, *, initial=False, in
                                 entry["plan_update_stats"]["phases"][-1]["families"].values())):
                     raise
                 entry["plan_update_stats"]["phases"][-1]["fallback"] = "identifier_collision"
+    stats = entry["plan_update_stats"]
+    active = [item for phase in stats["phases"] for item in phase["families"].values()
+              if item["decision"] != "CONSERVATIVE_EMPTY"]
+    if mode == "validated" and active and all(item["reason"] == "missing_record" for item in active):
+        stats.update(actual_mode="full", fallback_reason="missing_record")
 
 
 def _phase(call, entry, callbacks, protocols, mode, origin, initial, internal, identity, phase, retry):
@@ -49,6 +56,9 @@ def _phase(call, entry, callbacks, protocols, mode, origin, initial, internal, i
     responses = {}
     for family, item in ticket["families"].items():
         context = item.pop("context", None)
+        item.update(requested_mode=entry["plan_update_stats"]["requested_mode"],
+                    actual_mode={"REGENERATE_FULL": "full", "CONSERVATIVE_EMPTY": "conservative"}.get(
+                        item["decision"], "validated"))
         item.update(callbacks_attempted=0, callbacks_succeeded=0, callbacks_failed=0,
                     input_bytes=0, output_bytes=0, protocol=protocols.get(family))
         record["families"][family] = item

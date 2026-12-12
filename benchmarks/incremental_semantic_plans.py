@@ -160,6 +160,8 @@ def cases():
     for count in (0, 1, 2, 3, 4):
         yield f"changed-{count}", "growing", dict(targets=4, changed=count)
     yield "single", "growing", dict(targets=1, changed=0)
+    yield "hit-100", "growing", dict(rows=100, targets=1, changed=0)
+    yield "hit-1000", "growing", dict(rows=1000, targets=1, changed=0)
     yield "sixteen", "growing", dict(targets=16, changed=4)
     yield "two", "growing", dict(rounds=2)
     yield "three", "growing", dict(rounds=3)
