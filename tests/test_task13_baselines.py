@@ -1,5 +1,6 @@
 """Paired real transactions. Traces go to the configured external artifact root."""
 import os
+from decimal import Decimal
 from pathlib import Path
 from random import Random
 from uuid import uuid4
@@ -10,6 +11,7 @@ from psycopg import sql
 
 from branchlab.exact_json import dumps
 from benchmarks.task13.engines.occ import OCC
+from benchmarks.task13.engines.branchlab import BranchLab
 from benchmarks.task13.engines.two_pl import TwoPL
 from benchmarks.task13.runner import run
 from benchmarks.task13.workloads import (ENGINES, Calls, Relation, Stop, cleanup, now, setup, setup_branches)
@@ -149,3 +151,28 @@ def test_occ_read_set(db, concurrent, fixture, change):
         e.finish()
     e.cancel()
     assert e.trace["conflict_event"] == ("empty" if change == "empty" else "old")
+
+
+@pytest.mark.parametrize("cls", [OCC, TwoPL, BranchLab])
+def test_composite_order_and_decimal(db, fixture, cls):
+    rel = Relation(fixture.schema, "typed")
+    db.execute(sql.SQL("CREATE TABLE {}(a int,b text,n numeric, note text,PRIMARY KEY(a,b))").format(rel.ident))
+    db.execute(sql.SQL("INSERT INTO {} VALUES(10,'雪',9007199254740993.010,NULL),"
+                       "(2,'é',1.020,'x'),(2,'z',1.030,NULL)").format(rel.ident))
+    from types import SimpleNamespace
+    task = SimpleNamespace(schema=fixture.schema, relations=(rel,))
+    trace = dict(attempt=1, reads=[], publication=[], calls=[])
+    engine = cls(db, task, Calls(trace, now()+60*10**9), trace,
+                 logical_id=str(uuid4()), semantic=False, remaining=0, activated=None)
+    engine.begin()
+    try:
+        ref = engine.read("typed", rel)
+        if cls is BranchLab:
+            result = engine.graph.call_exact("get_execution_record", node=ref)["record"]["result_ref"]
+        else:
+            result = engine.values[ref]
+        assert [(r["a"], r["b"]) for r in result] == [(2, "z"), (2, "é"), (10, "雪")]
+        assert str(result[-1]["n"]) == str(Decimal("9007199254740993.010"))
+        assert result[-1]["note"] is None
+    finally:
+        engine.cancel()
