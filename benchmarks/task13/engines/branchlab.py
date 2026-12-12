@@ -48,6 +48,8 @@ class BranchLab:
     def freeze(self):
         g = self.graph
         g.seal()
+        if self.semantic and hasattr(self.task, "targets"):
+            return self.freeze_branches()
         opts = {}
         if self.semantic:
             opts = dict(pruning=self.calls.plan("pruning", pruning), svn=self.calls.plan("svn", guards),
@@ -75,6 +77,20 @@ class BranchLab:
         self.trace["transaction_id"] = self.tx.id
         return opts
 
+    def freeze_branches(self):
+        from branchlab.semantic_plans import capture_initial_plans, protocol
+        from examples.semantic_plans import independent
+        names = ("pruning", "svn", "reuse")
+        opts = {name: self.calls.plan(name, independent) for name in names}
+        opts.update(plan_protocol={name: protocol("branch-select-v1", independent=not self.task.connected)
+                                   for name in names}, plan_origin="stub")
+        task = dict(select="id=1", ordered=self.task.connected)
+        self.trace["initial_plan"] = capture_initial_plans(self.graph, task=task, internal_sql_ids=[
+            self.events[f"q{i}"] for i in range(self.task.targets)], **opts)
+        self.tx = LogicalTransaction.adopt(self.graph, task=task, max_repairs=max(1, self.remaining))
+        self.trace["transaction_id"] = self.tx.id
+        return opts
+
     def finish(self):
         start = now()
         opts = self.freeze()
@@ -82,9 +98,16 @@ class BranchLab:
         self.calls.check()
         start = now()
         if self.semantic:
+            def after_finish(_):
+                self.calls.check()
+                if self.remaining == 0:
+                    raise Stop("REPAIR_LIMIT")
+
             outcome = repair_to_commit(self.tx, self.calls.model, mode="semantic_commit",
                 observation_mode="incremental", sql_replay="full", graph_materialization="batch",
-                plan_update="full", after_activate=self.activated, before_final=lambda _: self.calls.check(), **opts)
+                plan_update="validated" if getattr(self.task, "validated", False) else "full",
+                after_finish=after_finish, after_activate=self.activated,
+                before_final=lambda _: self.calls.check(), **opts)
             rounds = [r for p in outcome["preparations"] for r in p["rounds"]]
             finals = outcome["final_attempts"]
             self.trace["rounds"] = [dict(status=r.get("observation", {}).get("status"),

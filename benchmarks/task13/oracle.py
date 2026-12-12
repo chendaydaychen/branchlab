@@ -9,6 +9,7 @@ from .workloads import now, ms
 
 # Fixed statements. Only server-quoted identifiers are interpolated.
 CHANGES = {
+    "SIGNAL": "UPDATE {} SET n=2",
     "V": "UPDATE {} SET price=price WHERE id='A'",
     "P": "UPDATE {} SET brand='new' WHERE id='A'",
     "G": "UPDATE {} SET price=9000 WHERE id='A'",
@@ -34,6 +35,9 @@ def configure(db):
 
 
 def witness(db, order):
+    if hasattr(order, "targets"):
+        return [db.execute(sql.SQL("SELECT id FROM {} ORDER BY id").format(r.ident)).fetchall()
+                for r in order.relations[1:] if not r.write]
     servers, carriers, _ = order.relations
     return dict(servers=db.execute(sql.SQL("SELECT id,price,memory,weight FROM {} WHERE price<=10000 "
                                             "AND memory>=64 ORDER BY id").format(servers.ident)).fetchall(),
@@ -41,6 +45,14 @@ def witness(db, order):
 
 
 def check(db, order, sample, before):
+    if hasattr(order, "targets"):
+        rows = [db.execute(sql.SQL("TABLE {}").format(r.ident)).fetchall()
+                for r in order.relations if r.write]
+        sample.update(actual_business_rows=rows, witness=before,
+                      writer_commit_order="agent_first" if sample["engine"] == "T-2PL" else "writer_first")
+        if sample["outcome"] != "COMMITTED":
+            return not any(rows)
+        return all(len(output) == 1 and output[0] in source for source, output in zip(before, rows))
     rows = db.execute(sql.SQL("SELECT id,server_id,logistics_id FROM {} WHERE id=%s").format(order.relations[-1].ident),
                       (order.order_id,)).fetchall()
     sample["actual_business_rows"] = rows

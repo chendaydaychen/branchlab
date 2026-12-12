@@ -47,6 +47,11 @@ def metrics(s):
         timings = [f["timings"] for t in traces for f in t.get("certificates", []) if f.get("timings")]
         if timings:
             s["lock_wait_ms"] = sum(t["lock_acquisition_ms"] for t in timings)
+            s["validation_ms"] = sum(t["frame_ms"] + t["certification_ms"] +
+                                     t["semantic_certification_ms"] for t in timings)
+            s["lock_hold_ms"] = sum(t.get("all_locks_acquired_to_receipt_ms",
+                                          t.get("all_locks_acquired_to_decision_ms", 0))
+                                    for t in timings) + (s["commit_ms"] or 0)
         s.update(actual_read_rows=None, actual_read_cells=None, logical_checks=None, business_scan_count=None)
     s.update(metadata_spi=None, memory_proxy=None)
     return s

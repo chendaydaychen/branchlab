@@ -39,7 +39,7 @@ class Relation:
 
 def choose(event, context):
     inputs = [item["value"] for item in context["inputs"]]
-    if event.startswith("target"):
+    if event.startswith("m"):
         return {"id": inputs[0][0]["id"]}
     if event == "L1":
         if inputs[0]:
@@ -145,3 +145,46 @@ def setup(db, rows=100, *, seed=0, randomize=False, schema=None):
 
 def cleanup(db, order):
     db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(order.schema)))
+
+
+@dataclass(frozen=True)
+class Branches:
+    schema: str
+    targets: int
+    connected: bool
+    validated: bool = False
+
+    @property
+    def relations(self):
+        return (Relation(self.schema, "signal"),) + tuple(
+            Relation(self.schema, prefix+str(i), prefix == "dest")
+            for i in range(self.targets) for prefix in ("items", "dest"))
+
+    def execute(self, engine, hook):
+        signal, *tables = self.relations
+        engine.read("signal", signal)
+        hook("Q1")
+        prev = None
+        for i in range(self.targets):
+            q = engine.read(f"q{i}", tables[2*i], filter={"id": 1},
+                            controls=[prev] if self.connected and prev else [])
+            prev = engine.invoke(f"m{i}", "select first", inputs=[q, q])
+            engine.insert(f"w{i}", tables[2*i+1], {}, bindings=[dict(node=prev, key="id", column="id")])
+            engine.read(f"own{i}", tables[2*i+1])
+        hook("Q4")
+
+
+def setup_branches(db, targets, connected=False, validated=False):
+    if targets not in (1, 4, 16):
+        raise ValueError("unsupported branch count")
+    task = Branches("a13_" + uuid4().hex, targets, connected, validated)
+    db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))
+    for r in task.relations:
+        if r.write:
+            db.execute(sql.SQL("CREATE TABLE {}(id int PRIMARY KEY)").format(r.ident))
+        else:
+            db.execute(sql.SQL("CREATE TABLE {}(id int PRIMARY KEY,n numeric,note text)").format(r.ident))
+            db.execute(sql.SQL("INSERT INTO {} VALUES (1,1.00,'雪')").format(r.ident))
+    db.execute(sql.SQL("CREATE TABLE {}(logical_id uuid PRIMARY KEY,attempt int NOT NULL,writes jsonb NOT NULL)").format(
+        sql.Identifier(task.schema, "receipts")))
+    return task
