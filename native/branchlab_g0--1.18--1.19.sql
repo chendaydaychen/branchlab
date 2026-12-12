@@ -122,7 +122,7 @@ REVOKE ALL ON FUNCTION branchlab_g0.plan_view(text,jsonb,boolean) FROM PUBLIC;
 -- Build handles from the completed attempt, never from names or an ID delta.
 CREATE FUNCTION branchlab_g0.plan_mapping(parent_id text, g text, a uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SET search_path=pg_catalog,branchlab_g0,pg_temp AS $$
-DECLARE ids jsonb; links jsonb; n integer;
+DECLARE ids jsonb; links jsonb; roles jsonb; n integer;
 BEGIN
     SELECT count(*),jsonb_object_agg(s.original,s.candidate) INTO n,ids
     FROM repair_steps s JOIN nodes old ON old.id=s.original AND old.graph=parent_id
@@ -134,10 +134,14 @@ BEGIN
        OR n<>(SELECT count(*) FROM nodes WHERE graph=parent_id AND kind<>'Data')
        OR NOT EXISTS(SELECT 1 FROM repair_attempts WHERE id=a AND finished AND source=parent_id AND scratch=g)
     THEN RAISE EXCEPTION 'invalid plan execution mapping'; END IF;
-    SELECT count(*),jsonb_object_agg(e.id,c.id) INTO n,links
-    FROM edges e JOIN edges c ON c.graph=g AND c.type=e.type
-        AND c.src=(ids->>e.src::text)::bigint AND c.dst=(ids->>e.dst::text)::bigint
-    WHERE e.graph=parent_id AND e.type IN ('DATA_FLOW','OUTPUT','CONTROL');
+    -- The graph-local (src,dst,type) constraint makes this a unique lookup.
+    -- Avoid scanning all source READ edges once per candidate READ edge.
+    SELECT jsonb_object_agg(src||':'||dst||':'||type,id) INTO roles FROM edges
+        WHERE graph=g AND type IN ('DATA_FLOW','OUTPUT','CONTROL');
+    SELECT count(mapped),jsonb_object_agg(id,mapped) INTO n,links FROM (
+        SELECT e.id,roles->((ids->>e.src::text)||':'||(ids->>e.dst::text)||':'||e.type) mapped
+        FROM edges e WHERE e.graph=parent_id AND e.type IN ('DATA_FLOW','OUTPUT','CONTROL')
+    ) m;
     IF n<>(SELECT count(*) FROM edges WHERE graph=parent_id AND type IN ('DATA_FLOW','OUTPUT','CONTROL'))
        OR n<>(SELECT count(*) FROM edges WHERE graph=g AND type IN ('DATA_FLOW','OUTPUT','CONTROL'))
     THEN RAISE EXCEPTION 'invalid plan edge mapping'; END IF;
@@ -437,7 +441,7 @@ BEGIN
     IF action='prepare' THEN
         RETURN (pr.proposal-'view'-'families')||jsonb_build_object('nonce',pr.nonce,'families',model_data,
             'view_bytes',octet_length((pr.proposal->'view')::text),'graph',g,'parent',prev,
-            'request_bytes',pg_column_size(pr.proposal));
+            'request_bytes',(SELECT pg_column_size(q.proposal) FROM plan_requests q WHERE q.graph=g AND q.phase=phase_name));
     END IF;
     RETURN plans||jsonb_build_object('origin',pr.settings->'origin','internal_sql_ids',pr.settings->'internal');
 END $$;
