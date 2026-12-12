@@ -1,0 +1,115 @@
+"""Only this adapter invokes the BranchLab extension."""
+from uuid import uuid4
+
+from branchlab.exact_json import loads
+from branchlab.final_commit import commit_once, repair_to_commit
+from branchlab.graph_generations import LogicalTransaction
+from branchlab.physical_graph import PhysicalGraph
+from examples.graph_generations import candidate_contract
+from examples.pruning_rules import example_model as pruning
+from examples.semantic_nodes import example_model as guards
+
+from ..workloads import TASK, Stop, now, ms
+
+
+class BranchLab:
+    def __init__(self, db, task, calls, trace, *, semantic, remaining, activated, **_):
+        self.db, self.task, self.calls, self.trace = db, task, calls, trace
+        self.semantic, self.remaining, self.activated = semantic, remaining, activated
+        self.graph = self.tx = None
+        self.events = {}
+
+    def begin(self):
+        self.graph = PhysicalGraph(self.db, uuid4().hex, staged=True)
+        self.trace["graph"] = self.graph.transaction_id
+        for r in self.task.relations:
+            self.graph.register(r.label)
+
+    def read(self, event, relation, *, filter=None, predicates=(), controls=(), bindings=()):
+        self.calls.check()
+        self.events[event] = self.graph.call_exact("read", event=event, relation=relation.label,
+            filter=filter or {}, predicates=predicates, controls=controls, bindings=bindings,
+            **({"ordering_controls": True} if controls else {}))["node"]
+        return self.events[event]
+
+    def invoke(self, event, context, *, inputs=(), controls=()):
+        self.events[event] = self.graph.invoke_llm(event, lambda c: self.calls.model(event, c),
+                                                   context, inputs=inputs, controls=controls)
+        return self.events[event]
+
+    def insert(self, event, relation, values, *, bindings=(), controls=()):
+        if not relation.write:
+            raise Stop("UNDECLARED_WRITE")
+        self.events[event] = self.graph.call_exact("stage_insert", event=event, relation=relation.label,
+            values=values, bindings=bindings, controls=controls,
+            **({"ordering_controls": True} if controls else {}))["node"]
+        return self.events[event]
+
+    def freeze(self):
+        g = self.graph
+        g.seal()
+        opts = {}
+        if self.semantic:
+            opts = dict(pruning=self.calls.plan("pruning", pruning), svn=self.calls.plan("svn", guards),
+                        reuse=self.calls.plan("reuse", candidate_contract), plan_origin="stub")
+        g.init_effective_sets()
+        rules = dict(version=1, rules=[])
+        contracts = dict(version=1, contracts=[])
+        if self.semantic:
+            rules = loads(opts["pruning"](dict(g.call_exact("get_pruning_context"), task=TASK)))
+        g.call_exact("apply_pruning_plan", plan=rules)
+        internal = [self.events[k] for k in ("Q1", "Q2")] if self.semantic else []
+        g.build_core_graph(internal)
+        svn = dict(version=1, rules=[])
+        if self.semantic:
+            context = dict(g.call_exact("get_semantic_context"), task=TASK)
+            svn = loads(opts["svn"](context))
+        g.call_exact("install_semantic_nodes", plan=svn)
+        g.build_semantic_graph()
+        if self.semantic:
+            edges = [e for name in ("L1", "L2") for e in g.call_exact("incoming", node=self.events[name])]
+            contracts = opts["reuse"](dict(context, input_edges=edges))
+        g.call_exact("install_reuse_plan", plan=contracts)
+        self.trace["initial_plan"] = dict(internal=internal, pruning=rules, svn=svn, reuse=contracts)
+        self.tx = LogicalTransaction.adopt(g, task=TASK, max_repairs=max(1, self.remaining))
+        self.trace["transaction_id"] = self.tx.id
+        return opts
+
+    def finish(self):
+        start = now()
+        opts = self.freeze()
+        self.trace["initial_plan_ms"] = ms(start)
+        self.calls.check()
+        start = now()
+        if self.semantic:
+            outcome = repair_to_commit(self.tx, self.calls.model, mode="semantic_commit",
+                observation_mode="incremental", sql_replay="full", graph_materialization="batch",
+                plan_update="full", after_activate=self.activated, before_final=lambda _: self.calls.check(), **opts)
+            rounds = [r for p in outcome["preparations"] for r in p["rounds"]]
+            finals = outcome["final_attempts"]
+            self.trace["rounds"] = [dict(status=r.get("observation", {}).get("status"),
+                rr_ms=r.get("rr_through_finish_ms"), api=r["api_calls"], actual=r["graph_materialization"],
+                plans=r["plan_update_stats"], decisions=[(s["event"], s["decision"])
+                for s in r.get("finish", {}).get("steps", [])]) for r in rounds]
+            self.trace["local_repairs"] = sum("finish" in r for r in rounds)
+            self.trace["validation_attempts"] = len(rounds)
+            self.trace["reason"] = next((p.get("error") for p in outcome["preparations"] if p.get("error")), None)
+            status = outcome["status"]
+        else:
+            finals = [commit_once(self.tx, mode="strict_version")]
+            status = finals[0]["status"]
+        self.trace.update(finish_ms=ms(start), final_attempts=len(finals),
+                          certificates=[dict(status=f["status"], timings=f.get("timings"),
+                                             physical_commit_ms=f.get("physical_commit_ms")) for f in finals])
+        if finals:
+            final = finals[-1]
+            self.trace.update(sqlstate=final.get("sqlstate"), commit_ms=final.get("physical_commit_ms"),
+                              receipt=final.get("digest"), publication=final.get("publication"))
+            self.trace["reason"] = final.get("error") or self.trace.get("reason")
+        return self.trace.get("callback_error", status)
+
+    def cancel(self):
+        if self.tx:
+            self.tx.call("cancel_transaction", expected_generation=self.tx.get()["generation"])
+        elif self.graph:
+            self.graph.release()
