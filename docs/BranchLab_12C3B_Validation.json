@@ -1,0 +1,56 @@
+{
+  "native_implementation": "c3f5d5403e73b673a524731fd9e64db3b42bb671",
+  "benchmark_driver": "3eaf263c9519b877dfb3eda85c6f5cc51e49a78e",
+  "extension": "1.18",
+  "runs": {
+    "native-final-tests": {
+      "path": "/mnt/z/BranchLab-Experiments/results/12c3b-native-final-tests.log",
+      "sha256": "3793b714da6471ac5ae3c61933b99fd3f8f1b2ea096780cc238301468ec3408d",
+      "bytes": 1313,
+      "pytest_summary": "1118 passed in 444.46s (0:07:24)"
+    },
+    "compare-final-tests": {
+      "path": "/mnt/z/BranchLab-Experiments/results/12c3b-compare-final-tests.log",
+      "sha256": "6236415945f4006fb0bee721fd6b1aa34b23235cd0c5c49f35e7f380fdec97cb",
+      "bytes": 1313,
+      "pytest_summary": "1118 passed in 458.43s (0:07:38)"
+    },
+    "asan-tests": {
+      "path": "/mnt/z/BranchLab-Experiments/results/12c3b-asan-tests.log",
+      "sha256": "9c93e473e9dca36254995cd5fec7ed20abb41a58e87f1dac38fbe9feec9a9233",
+      "bytes": 286,
+      "pytest_summary": "150 passed, 1 deselected in 426.60s (0:07:06)"
+    },
+    "grouped-cleaning": {
+      "path": "/mnt/z/BranchLab-Experiments/results/12c3b-grouped-cleaning.log",
+      "sha256": "64d0af921b4c6c00c8fb94087560abd6ff549dcc8eb30dab0528886f232e269f",
+      "bytes": 579,
+      "receipt": {
+        "published": true,
+        "reason": "committed",
+        "winner": "fill_20",
+        "metrics": {
+          "nulls": 0,
+          "retained_orders": 2,
+          "mean_deviation": 0.0
+        },
+        "snapshot_version": 0,
+        "validation_version": 1,
+        "version_changed": true,
+        "dirty_districts": [],
+        "ignored_events": 1,
+        "full_fallback": false
+      }
+    }
+  },
+  "asan_scope": {
+    "extension_instrumented": true,
+    "postgres_rebuilt_with_asan": false,
+    "leak_sanitizer": false,
+    "selected": 150,
+    "deselected_upgrade_case": 1,
+    "unexpected_reports": []
+  },
+  "supplemental_driver": "b1c6dcca7450fc63e8c9ddb6b683df10011de357",
+  "dual_svn_fanout_driver": "f16c0d06fa098312853ceeb17d9144c484166739"
+}
