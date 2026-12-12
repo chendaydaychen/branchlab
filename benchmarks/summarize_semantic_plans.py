@@ -103,4 +103,3 @@ if __name__ == "__main__":
     report = summarize(Path(sys.argv[1]))
     Path("docs/BranchLab_12C3C_Benchmark.json").write_text(
         json.dumps(report, ensure_ascii=False, separators=(",", ":")).replace('{"mode":', '\n{"mode":')+"\n")
-

@@ -117,4 +117,3 @@ result = repair_to_commit(tx, order_model, plan_update="validated", observation_
 ```
 
 Each provider depends only on the server's semantic view, task and fixed configuration. Change the configuration ID for every provider, prompt or policy change. Execution and edge handles only identify current compiler inputs. The protocol excludes physical versions and run-specific identities. Return `{"scope": view["protocol"]["scope"], "groups": view["needed"], "plan": plan}`, including every requested target even for empty groups. Use `protocol(config_id, independent=True)` only when the provider guarantees semantic independence of disjoint branches and joint sufficiency. A global budget or shared choice requires the default whole-transaction scope. See [the implementation report](docs/BranchLab_12C3C_Implementation_Report.md).
-

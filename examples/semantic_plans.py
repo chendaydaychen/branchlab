@@ -69,4 +69,3 @@ def order(view):
     else:
         plan = order_contract(view["handles"]["edges"], ids, records)
     return envelope(view, plan)
-

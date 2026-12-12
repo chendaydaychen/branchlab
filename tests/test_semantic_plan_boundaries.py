@@ -102,4 +102,3 @@ def test_missing_callback_protocol_is_never_conservative(db, fresh):
     opts["plan_protocol"]["svn"] = None
     with pytest.raises(ValueError, match="every supplied"):
         capture_initial_plans(g, task="stable", internal_sql_ids=ids, **opts)
-

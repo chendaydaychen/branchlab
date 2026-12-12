@@ -192,7 +192,7 @@ def run(args):
             modes = ["full", "validated"] + (["legacy"] if is_order else [])
             for index in range(args.samples+1):
                 sequence = modes[index % len(modes):] + modes[:index % len(modes)]
-                if index % 2:
+                if len(modes) > 2 and index % 2:
                     sequence.reverse()
                 for mode in sequence:
                     with connections(catalog_type == "fresh") as (db, writer, admin):
@@ -225,4 +225,3 @@ if __name__ == "__main__":
     parser.add_argument("--samples", type=int, default=10)
     parser.add_argument("--only", nargs="+")
     run(parser.parse_args())
-

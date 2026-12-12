@@ -278,4 +278,3 @@ def test_upgrade_from_118(db):
                 assert runner.execute("TABLE public.sink").fetchall() == [(1,)]
         finally:
             admin.execute(f"DROP DATABASE {database}")
-

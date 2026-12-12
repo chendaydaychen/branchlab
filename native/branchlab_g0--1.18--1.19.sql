@@ -467,4 +467,3 @@ BEGIN
     RETURN storage;
 END $$;
 REVOKE ALL ON FUNCTION branchlab_g0.plan_seal(jsonb) FROM PUBLIC;
-
