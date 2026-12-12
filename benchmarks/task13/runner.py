@@ -86,9 +86,12 @@ def resolve_unknown(db, task, sample, trace):
     return True
 
 
+ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2"))}
+
+
 def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_delay=0,
         recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None):
-    if engine not in ENGINES or not 0 <= recoveries <= 9:
+    if engine not in (*ENGINES, *ABLATIONS) or not 0 <= recoveries <= 9:
         raise ValueError("invalid strategy or budget")
     setup_start = now()
     configure(db)
@@ -112,6 +115,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         calls = Calls(t, start+deadline_s*10**9, model_delay, plan_delay, fault or ("L2" if scenario == "Z" else None))
         cls = {"T-OCC": OCC, "T-2PL": TwoPL}.get(engine, BranchLab)
         e = cls(db, task, calls, t, logical_id=sample["logical_id"], semantic=engine == "BL-Semantic",
+                components=ABLATIONS.get(engine),
                 remaining=remaining, activated=lambda state: schedule.notify("activated", attempt))
         try:
             calls.check()

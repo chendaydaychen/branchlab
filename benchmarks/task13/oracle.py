@@ -9,6 +9,9 @@ from .workloads import now, ms
 
 # Fixed statements. Only server-quoted identifiers are interpolated.
 CHANGES = {
+    "BUDGET": "UPDATE {} SET n=0",
+    "BRANCH_MOVE": "UPDATE {} SET id=2 WHERE id=1",
+    "STOCK": "UPDATE {} SET available=0 WHERE id='A'",
     "SIGNAL": "UPDATE {} SET n=2",
     "V": "UPDATE {} SET price=price WHERE id='A'",
     "P": "UPDATE {} SET brand='new' WHERE id='A'",
@@ -36,30 +39,41 @@ def configure(db):
 
 def witness(db, order):
     if hasattr(order, "targets"):
-        return [db.execute(sql.SQL("SELECT id FROM {} ORDER BY id").format(r.ident)).fetchall()
-                for r in order.relations[1:] if not r.write]
-    servers, carriers, _ = order.relations
-    return dict(servers=db.execute(sql.SQL("SELECT id,price,memory,weight FROM {} WHERE price<=10000 "
+        items = [db.execute(sql.SQL("SELECT id,n FROM {} ORDER BY id").format(r.ident)).fetchall()
+                 for r in order.relations if r.name.startswith("items")]
+        budget = (db.execute(sql.SQL("SELECT n FROM {}").format(order.relations[-1].ident)).fetchone()[0]
+                  if order.shared_budget else None)
+        return dict(items=items, budget=budget)
+    servers, carriers, *extra, _ = order.relations
+    evidence = dict(servers=db.execute(sql.SQL("SELECT id,price,memory,weight FROM {} WHERE price<=10000 "
                                             "AND memory>=64 ORDER BY id").format(servers.ident)).fetchall(),
                 carriers=db.execute(sql.SQL("SELECT id,max_weight FROM {} ORDER BY id").format(carriers.ident)).fetchall())
+    if extra:
+        evidence["inventory"] = dict(db.execute(sql.SQL("SELECT id,available FROM {}").format(extra[0].ident)))
+    return evidence
 
 
 def check(db, order, sample, before):
+    prior = sample["engine"] == "T-2PL" and any(w.get("blocked") for w in sample["writers"])
+    commit_order = "agent_first" if prior else ("writer_first" if sample["writers"] else None)
+    evidence = before if prior else witness(db, order)
+    sample.update(witness=evidence, writer_commit_order=commit_order)
     if hasattr(order, "targets"):
         rows = [db.execute(sql.SQL("TABLE {}").format(r.ident)).fetchall()
                 for r in order.relations if r.write]
-        sample.update(actual_business_rows=rows, witness=before,
-                      writer_commit_order="agent_first" if sample["engine"] == "T-2PL" else "writer_first")
+        sample["actual_business_rows"] = rows
         if sample["outcome"] != "COMMITTED":
             return not any(rows)
-        return all(len(output) == 1 and output[0] in source for source, output in zip(before, rows))
+        total = 0
+        for source, output in zip(evidence["items"], rows):
+            choices = dict(source)
+            if len(output) != 1 or output[0][0] not in choices:
+                return False
+            total += choices[output[0][0]]
+        return evidence["budget"] is None or total <= evidence["budget"]
     rows = db.execute(sql.SQL("SELECT id,server_id,logistics_id FROM {} WHERE id=%s").format(order.relations[-1].ident),
                       (order.order_id,)).fetchall()
     sample["actual_business_rows"] = rows
-    prior = sample["engine"] == "T-2PL" and any(w.get("blocked") for w in sample["writers"])
-    evidence = before if prior else witness(db, order)
-    sample["witness"] = evidence
-    sample["writer_commit_order"] = "agent_first" if prior else ("writer_first" if sample["writers"] else None)
     if sample["outcome"] != "COMMITTED":
         if sample["outcome"].startswith("COMMIT_"):
             return None
@@ -68,6 +82,8 @@ def check(db, order, sample, before):
     if len(rows) != 1:
         return False
     key, choice, carrier = rows[0]
+    if "inventory" in evidence and evidence["inventory"].get(choice, 0) < 1:
+        return False
     return key == order.order_id and any(
         sid == choice and price <= 10000 and memory >= 64 and cap >= weight and cid == carrier
         for sid, price, memory, weight in evidence["servers"] for cid, cap in evidence["carriers"])
@@ -89,8 +105,13 @@ class Schedule:
         n = len(self.sample["writers"])
         if self.scenario in ("N", "Z"):
             return
-        if not n and event == ("Q4" if self.scenario == "W" else "Q1"):
-            self.request("F" if self.scenario == "M" else self.scenario)
+        change = self.scenario.removeprefix("LATE_")
+        trigger = {"W": "Q4", "BRANCH_MOVE": "branch0_done", "STOCK": "stock_checked",
+                   "BUDGET": "budget_checked"}.get(change, "Q1")
+        if self.scenario.startswith("LATE_"):
+            trigger = "stock_checked"
+        if not n and event == trigger:
+            self.request("F" if change == "M" else change)
         elif (self.scenario == "M" and n == 1 and not self.locked and
               (event == "activated" or event == "Q1" and attempt == 2)):
             self.request("M2")
@@ -123,7 +144,8 @@ class Schedule:
 
     def _write(self, change, record, entered):
         db = self.writer
-        rel = self.order.relations[-1 if change == "W" else 0]
+        relation_index = {"W": -1, "BRANCH_MOVE": 1, "STOCK": 2, "BUDGET": -1}.get(change, 0)
+        rel = self.order.relations[relation_index]
         try:
             with db.transaction():
                 db.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")

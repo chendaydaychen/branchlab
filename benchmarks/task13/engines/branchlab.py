@@ -13,11 +13,12 @@ from ..workloads import TASK, Stop, now, ms
 
 
 class BranchLab:
-    def __init__(self, db, task, calls, trace, *, semantic, remaining, activated, **_):
+    def __init__(self, db, task, calls, trace, *, semantic, remaining, activated, components=None, **_):
         self.db, self.task, self.calls, self.trace = db, task, calls, trace
         self.semantic, self.remaining, self.activated = semantic, remaining, activated
         self.graph = self.tx = None
         self.events = {}
+        self.components = frozenset(("C1", "C2", "C3") if semantic else ()) if components is None else components
 
     def begin(self):
         self.graph = PhysicalGraph(self.db, uuid4().hex, staged=True)
@@ -60,24 +61,29 @@ class BranchLab:
         if self.semantic and hasattr(self.task, "targets"):
             return self.freeze_branches()
         opts = {}
-        if self.semantic:
-            opts = dict(pruning=self.calls.plan("pruning", pruning), svn=self.calls.plan("svn", guards),
-                        reuse=self.calls.plan("reuse", candidate_contract), plan_origin="stub")
+        for component, name, provider in (("C1", "pruning", pruning), ("C2", "svn", guards),
+                                          ("C3", "reuse", candidate_contract)):
+            if component in self.components:
+                opts[name] = self.calls.plan(name, provider)
+        if opts:
+            opts["plan_origin"] = "stub"
         g.init_effective_sets()
         rules = dict(version=1, rules=[])
         contracts = dict(version=1, contracts=[])
-        if self.semantic:
+        if "pruning" in opts:
             rules = loads(opts["pruning"](dict(g.call_exact("get_pruning_context"), task=TASK)))
         g.call_exact("apply_pruning_plan", plan=rules)
-        internal = [self.events[k] for k in ("Q1", "Q2")] if self.semantic else []
+        internal = [self.events[k] for k in ("Q1", "Q2")] if "C1" in self.components else []
         g.build_core_graph(internal)
         svn = dict(version=1, rules=[])
-        if self.semantic:
+        if "svn" in opts:
             context = dict(g.call_exact("get_semantic_context"), task=TASK)
             svn = loads(opts["svn"](context))
         g.call_exact("install_semantic_nodes", plan=svn)
         g.build_semantic_graph()
-        if self.semantic:
+        if "reuse" in opts:
+            if "svn" not in opts:
+                context = dict(g.call_exact("get_semantic_context"), task=TASK)
             edges = [e for name in ("L1", "L2") for e in g.call_exact("incoming", node=self.events[name])]
             contracts = opts["reuse"](dict(context, input_edges=edges))
         g.call_exact("install_reuse_plan", plan=contracts)
@@ -90,10 +96,16 @@ class BranchLab:
         from branchlab.semantic_plans import capture_initial_plans, protocol
         from examples.semantic_plans import independent
         names = ("pruning", "svn", "reuse")
-        opts = {name: self.calls.plan(name, independent) for name in names}
-        opts.update(plan_protocol={name: protocol("branch-select-v1", independent=not self.task.connected)
+        def branch_plans(view):
+            requested = view["needed"]
+            result = independent(dict(view, needed=[target for target in requested if target.startswith("m")]))
+            return dict(result, groups=requested)
+
+        opts = {name: self.calls.plan(name, branch_plans) for name in names}
+        opts.update(plan_protocol={name: protocol("branch-select-v1",
+                                   independent=not (self.task.connected or self.task.shared_budget))
                                    for name in names}, plan_origin="stub")
-        task = dict(select="id=1", ordered=self.task.connected)
+        task = dict(select="first visible option", ordered=self.task.connected, shared_budget=self.task.shared_budget)
         self.trace["initial_plan"] = capture_initial_plans(self.graph, task=task, internal_sql_ids=[
             self.events[f"q{i}"] for i in range(self.task.targets)], **opts)
         self.tx = LogicalTransaction.adopt(self.graph, task=task, max_repairs=max(1, self.remaining))
@@ -106,7 +118,7 @@ class BranchLab:
         self.trace["initial_plan_ms"] = ms(start)
         self.calls.check()
         start = now()
-        if self.semantic:
+        if "C3" in self.components:
             def after_finish(_):
                 self.calls.check()
                 if self.remaining == 0:
@@ -128,7 +140,7 @@ class BranchLab:
             self.trace["reason"] = next((p.get("error") for p in outcome["preparations"] if p.get("error")), None)
             status = outcome["status"]
         else:
-            finals = [commit_once(self.tx, mode="strict_version")]
+            finals = [commit_once(self.tx, mode="semantic_commit" if self.components else "strict_version")]
             status = finals[0]["status"]
         self.trace.update(finish_ms=ms(start), final_attempts=len(finals),
                           certificates=[dict(status=f["status"], timings=f.get("timings"),
