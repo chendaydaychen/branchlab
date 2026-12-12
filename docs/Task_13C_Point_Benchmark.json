@@ -1,0 +1,2596 @@
+{
+  "full": {
+    "raw": [
+      {
+        "path": "/mnt/z/BranchLab-Experiments/results/13c-node3/point-baseline.jsonl",
+        "sha256": "96fd292747e5087ff0f9b2f83bcbac218ccc551d3d34e2462b1bb1a76a9d68db",
+        "bytes": 5155815
+      }
+    ],
+    "groups": [
+      {
+        "conflict": false,
+        "workers": 4,
+        "model_delay_ms": 250,
+        "plan_delay_ms": 0,
+        "engines": {
+          "T-2PL": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.9486517913474309,
+              "p95": 0.9491168565764512,
+              "min": 0.9485950352885048,
+              "max": 0.9491168565764512
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 3762.3912929999997,
+              "p95": 6683.020496,
+              "min": 1075.870004,
+              "max": 6683.525058
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3762.3912929999997,
+              "p95": 6683.020496,
+              "min": 1075.870004,
+              "max": 6683.525058
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 6,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9485950352885048,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9491168565764512,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9486517913474309,
+                "writer": null
+              }
+            ]
+          },
+          "T-OCC": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 15,
+              "READ_CONFLICT": 9
+            },
+            "on_time": 0.625,
+            "throughput": {
+              "n": 3,
+              "median": 0.9317689251372544,
+              "p95": 0.9326646431766075,
+              "min": 0.9281805822697142,
+              "max": 0.9326646431766075
+            },
+            "agent_ms": {
+              "n": 15,
+              "median": 1980.781865,
+              "p95": 3636.882785,
+              "min": 1078.790518,
+              "max": 3636.882785
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3215.205948,
+              "p95": 4362.285998,
+              "min": 1078.790518,
+              "max": 4373.83881
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 204,
+            "plan_calls": 0,
+            "restarts": 27,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 5,
+                  "READ_CONFLICT": 3
+                },
+                "on_time": 5,
+                "throughput": 0.9281805822697142,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 5,
+                  "READ_CONFLICT": 3
+                },
+                "on_time": 5,
+                "throughput": 0.9326646431766075,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 5,
+                  "READ_CONFLICT": 3
+                },
+                "on_time": 5,
+                "throughput": 0.9317689251372544,
+                "writer": null
+              }
+            ]
+          },
+          "BL-Semantic": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 21,
+              "REPAIR_LIMIT": 3
+            },
+            "on_time": 0.875,
+            "throughput": {
+              "n": 3,
+              "median": 1.0492728967977807,
+              "p95": 1.0689368479496584,
+              "min": 0.976626539478615,
+              "max": 1.0689368479496584
+            },
+            "agent_ms": {
+              "n": 21,
+              "median": 3419.176829,
+              "p95": 4921.286394,
+              "min": 1578.054555,
+              "max": 5417.529979
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3575.037631,
+              "p95": 4921.286394,
+              "min": 1578.054555,
+              "max": 5417.529979
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 96,
+            "plan_calls": 183,
+            "restarts": 0,
+            "repairs": 37,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 7,
+                  "REPAIR_LIMIT": 1
+                },
+                "on_time": 7,
+                "throughput": 0.976626539478615,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 7,
+                  "REPAIR_LIMIT": 1
+                },
+                "on_time": 7,
+                "throughput": 1.0689368479496584,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 7,
+                  "REPAIR_LIMIT": 1
+                },
+                "on_time": 7,
+                "throughput": 1.0492728967977807,
+                "writer": null
+              }
+            ]
+          }
+        }
+      },
+      {
+        "conflict": false,
+        "workers": 8,
+        "model_delay_ms": 250,
+        "plan_delay_ms": 0,
+        "engines": {
+          "T-2PL": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.9484298694193409,
+              "p95": 0.9485919740680794,
+              "min": 0.948260568301804,
+              "max": 0.9485919740680794
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 3752.2852905,
+              "p95": 6684.993728,
+              "min": 1066.904583,
+              "max": 6686.4997
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3752.2852905,
+              "p95": 6684.993728,
+              "min": 1066.904583,
+              "max": 6686.4997
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 9,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.948260568301804,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9484298694193409,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9485919740680794,
+                "writer": null
+              }
+            ]
+          },
+          "T-OCC": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 18,
+              "READ_CONFLICT": 6
+            },
+            "on_time": 0.75,
+            "throughput": {
+              "n": 3,
+              "median": 0.9923328082014513,
+              "p95": 0.9935649974523006,
+              "min": 0.9856864941990943,
+              "max": 0.9935649974523006
+            },
+            "agent_ms": {
+              "n": 18,
+              "median": 2721.8163114999998,
+              "p95": 4333.898102,
+              "min": 1090.359223,
+              "max": 4333.898102
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3266.1127335,
+              "p95": 4333.898102,
+              "min": 1090.359223,
+              "max": 4337.128144
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 272,
+            "plan_calls": 0,
+            "restarts": 44,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 6,
+                  "READ_CONFLICT": 2
+                },
+                "on_time": 6,
+                "throughput": 0.9935649974523006,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 6,
+                  "READ_CONFLICT": 2
+                },
+                "on_time": 6,
+                "throughput": 0.9856864941990943,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 6,
+                  "READ_CONFLICT": 2
+                },
+                "on_time": 6,
+                "throughput": 0.9923328082014513,
+                "writer": null
+              }
+            ]
+          },
+          "BL-Semantic": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 15,
+              "REPAIR_LIMIT": 9
+            },
+            "on_time": 0.625,
+            "throughput": {
+              "n": 3,
+              "median": 0.9325223293315691,
+              "p95": 0.9399797426996007,
+              "min": 0.9309102531833777,
+              "max": 0.9399797426996007
+            },
+            "agent_ms": {
+              "n": 15,
+              "median": 2522.406773,
+              "p95": 4185.452638,
+              "min": 1611.250344,
+              "max": 4185.452638
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3365.4105394999997,
+              "p95": 4102.536098,
+              "min": 1611.250344,
+              "max": 4185.452638
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 96,
+            "plan_calls": 216,
+            "restarts": 0,
+            "repairs": 48,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 5,
+                  "REPAIR_LIMIT": 3
+                },
+                "on_time": 5,
+                "throughput": 0.9309102531833777,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 5,
+                  "REPAIR_LIMIT": 3
+                },
+                "on_time": 5,
+                "throughput": 0.9399797426996007,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 5,
+                  "REPAIR_LIMIT": 3
+                },
+                "on_time": 5,
+                "throughput": 0.9325223293315691,
+                "writer": null
+              }
+            ]
+          }
+        }
+      },
+      {
+        "conflict": true,
+        "workers": 4,
+        "model_delay_ms": 250,
+        "plan_delay_ms": 0,
+        "engines": {
+          "T-2PL": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.9505608072310662,
+              "p95": 0.951888658004408,
+              "min": 0.9473352837256096,
+              "max": 0.951888658004408
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 4134.7488285,
+              "p95": 7166.08442,
+              "min": 1066.800829,
+              "max": 7194.739827
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 4134.7488285,
+              "p95": 7166.08442,
+              "min": 1066.800829,
+              "max": 7194.739827
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 1728.340235,
+              "p95": 1734.121386,
+              "min": 1721.941217,
+              "max": 1734.121386
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 3,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.951888658004408,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "106373",
+                  "commit_timestamp": "2026-12-13T02:13:13.895732+08:00",
+                  "arrival_ns": 313425832529283,
+                  "start_ns": 313425833035774,
+                  "end_ns": 313427560869518
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9473352837256096,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "107679",
+                  "commit_timestamp": "2026-12-13T02:13:53.626323+08:00",
+                  "arrival_ns": 313465557173501,
+                  "start_ns": 313465557814219,
+                  "end_ns": 313467291294887
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9505608072310662,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "108310",
+                  "commit_timestamp": "2026-12-13T02:14:10.677665+08:00",
+                  "arrival_ns": 313482621657490,
+                  "start_ns": 313482623700908,
+                  "end_ns": 313484343598707
+                }
+              }
+            ]
+          },
+          "T-OCC": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 18,
+              "READ_CONFLICT": 6
+            },
+            "on_time": 0.75,
+            "throughput": {
+              "n": 3,
+              "median": 0.8919987148855582,
+              "p95": 0.8934681395818738,
+              "min": 0.8910936625318473,
+              "max": 0.8934681395818738
+            },
+            "agent_ms": {
+              "n": 18,
+              "median": 3026.8243494999997,
+              "p95": 5483.298925,
+              "min": 1091.549747,
+              "max": 5483.298925
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3438.047697,
+              "p95": 5476.46709,
+              "min": 1091.549747,
+              "max": 5483.298925
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 3.56884,
+              "p95": 4.577726,
+              "min": 3.147389,
+              "max": 4.577726
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 240,
+            "plan_calls": 0,
+            "restarts": 36,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 6,
+                  "READ_CONFLICT": 2
+                },
+                "on_time": 6,
+                "throughput": 0.8910936625318473,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "106400",
+                  "commit_timestamp": "2026-12-13T02:13:21.014925+08:00",
+                  "arrival_ns": 313434674191123,
+                  "start_ns": 313434676239252,
+                  "end_ns": 313434678768849
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 6,
+                  "READ_CONFLICT": 2
+                },
+                "on_time": 6,
+                "throughput": 0.8934681395818738,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "107039",
+                  "commit_timestamp": "2026-12-13T02:13:36.374791+08:00",
+                  "arrival_ns": 313450035435327,
+                  "start_ns": 313450036100424,
+                  "end_ns": 313450038582716
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 6,
+                  "READ_CONFLICT": 2
+                },
+                "on_time": 6,
+                "throughput": 0.8919987148855582,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "108337",
+                  "commit_timestamp": "2026-12-13T02:14:17.819091+08:00",
+                  "arrival_ns": 313491479829415,
+                  "start_ns": 313491480480250,
+                  "end_ns": 313491483398255
+                }
+              }
+            ]
+          },
+          "BL-Semantic": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 21,
+              "REPAIR_LIMIT": 3
+            },
+            "on_time": 0.875,
+            "throughput": {
+              "n": 3,
+              "median": 0.9104770710564153,
+              "p95": 0.9157219147755807,
+              "min": 0.8970320080842329,
+              "max": 0.9157219147755807
+            },
+            "agent_ms": {
+              "n": 21,
+              "median": 3964.780401,
+              "p95": 5938.277083,
+              "min": 1579.549964,
+              "max": 6053.511956
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3951.443581,
+              "p95": 5938.277083,
+              "min": 1579.549964,
+              "max": 6053.511956
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 3.278326,
+              "p95": 3.916955,
+              "min": 3.181396,
+              "max": 3.916955
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 102,
+            "plan_calls": 216,
+            "restarts": 0,
+            "repairs": 48,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 7,
+                  "REPAIR_LIMIT": 1
+                },
+                "on_time": 7,
+                "throughput": 0.9104770710564153,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "106463",
+                  "commit_timestamp": "2026-12-13T02:13:28.229804+08:00",
+                  "arrival_ns": 313441889864578,
+                  "start_ns": 313441891097795,
+                  "end_ns": 313441893781533
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 7,
+                  "REPAIR_LIMIT": 1
+                },
+                "on_time": 7,
+                "throughput": 0.8970320080842329,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "107101",
+                  "commit_timestamp": "2026-12-13T02:13:43.542339+08:00",
+                  "arrival_ns": 313457202832025,
+                  "start_ns": 313457203763408,
+                  "end_ns": 313457206110351
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 7,
+                  "REPAIR_LIMIT": 1
+                },
+                "on_time": 7,
+                "throughput": 0.9157219147755807,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "107741",
+                  "commit_timestamp": "2026-12-13T02:14:00.845017+08:00",
+                  "arrival_ns": 313474505620800,
+                  "start_ns": 313474506558472,
+                  "end_ns": 313474508802196
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "conflict": true,
+        "workers": 8,
+        "model_delay_ms": 250,
+        "plan_delay_ms": 0,
+        "engines": {
+          "T-2PL": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.9471911434869862,
+              "p95": 0.947504145610743,
+              "min": 0.9444297816342843,
+              "max": 0.947504145610743
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 3755.773755,
+              "p95": 7693.234826,
+              "min": 1073.781167,
+              "max": 7946.024918
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3755.773755,
+              "p95": 7693.234826,
+              "min": 1073.781167,
+              "max": 7946.024918
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 1728.503734,
+              "p95": 1733.43323,
+              "min": 1721.655756,
+              "max": 1733.43323
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 9,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9444297816342843,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "108367",
+                  "commit_timestamp": "2026-12-13T02:14:26.726804+08:00",
+                  "arrival_ns": 313498661137237,
+                  "start_ns": 313498661935048,
+                  "end_ns": 313500394570467
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9471911434869862,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "109695",
+                  "commit_timestamp": "2026-12-13T02:15:00.843866+08:00",
+                  "arrival_ns": 313532783044268,
+                  "start_ns": 313532783688347,
+                  "end_ns": 313534511548002
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.947504145610743,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "110373",
+                  "commit_timestamp": "2026-12-13T02:15:15.866138+08:00",
+                  "arrival_ns": 313547810716505,
+                  "start_ns": 313547812214283,
+                  "end_ns": 313549532372261
+                }
+              }
+            ]
+          },
+          "T-OCC": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "READ_CONFLICT": 7,
+              "COMMITTED": 17
+            },
+            "on_time": 0.7083333333333334,
+            "throughput": {
+              "n": 3,
+              "median": 0.9885665189123019,
+              "p95": 0.9911859763372398,
+              "min": 0.8267503759050421,
+              "max": 0.9911859763372398
+            },
+            "agent_ms": {
+              "n": 17,
+              "median": 3235.278805,
+              "p95": 4345.628933,
+              "min": 1084.819977,
+              "max": 4345.628933
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3766.034621,
+              "p95": 4335.559613,
+              "min": 1084.819977,
+              "max": 4345.628933
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 3.35891,
+              "p95": 3.608945,
+              "min": 3.187771,
+              "max": 3.608945
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 292,
+            "plan_calls": 0,
+            "restarts": 49,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "READ_CONFLICT": 3,
+                  "COMMITTED": 5
+                },
+                "on_time": 5,
+                "throughput": 0.8267503759050421,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "108394",
+                  "commit_timestamp": "2026-12-13T02:14:33.941320+08:00",
+                  "arrival_ns": 313507601957866,
+                  "start_ns": 313507602612102,
+                  "end_ns": 313507605316776
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "READ_CONFLICT": 2,
+                  "COMMITTED": 6
+                },
+                "on_time": 6,
+                "throughput": 0.9911859763372398,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "109047",
+                  "commit_timestamp": "2026-12-13T02:14:46.524055+08:00",
+                  "arrival_ns": 313520184721768,
+                  "start_ns": 313520185505068,
+                  "end_ns": 313520187909539
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 6,
+                  "READ_CONFLICT": 2
+                },
+                "on_time": 6,
+                "throughput": 0.9885665189123019,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "110400",
+                  "commit_timestamp": "2026-12-13T02:15:23.140307+08:00",
+                  "arrival_ns": 313556800524771,
+                  "start_ns": 313556801523337,
+                  "end_ns": 313556804133716
+                }
+              }
+            ]
+          },
+          "BL-Semantic": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "REPAIR_LIMIT": 9,
+              "COMMITTED": 15
+            },
+            "on_time": 0.625,
+            "throughput": {
+              "n": 3,
+              "median": 0.8894366219866238,
+              "p95": 0.8969616805111242,
+              "min": 0.8831813701851777,
+              "max": 0.8969616805111242
+            },
+            "agent_ms": {
+              "n": 15,
+              "median": 3038.88064,
+              "p95": 4161.351302,
+              "min": 1607.65037,
+              "max": 4161.351302
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3720.2657455,
+              "p95": 4175.240685,
+              "min": 1607.65037,
+              "max": 4219.189005
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 2.530307,
+              "p95": 2.939511,
+              "min": 2.508083,
+              "max": 2.939511
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 102,
+            "plan_calls": 228,
+            "restarts": 0,
+            "repairs": 52,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "REPAIR_LIMIT": 3,
+                  "COMMITTED": 5
+                },
+                "on_time": 5,
+                "throughput": 0.8894366219866238,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "108455",
+                  "commit_timestamp": "2026-12-13T02:14:40.459338+08:00",
+                  "arrival_ns": 313514120559908,
+                  "start_ns": 313514121034556,
+                  "end_ns": 313514123067991
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "REPAIR_LIMIT": 3,
+                  "COMMITTED": 5
+                },
+                "on_time": 5,
+                "throughput": 0.8969616805111242,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "109109",
+                  "commit_timestamp": "2026-12-13T02:14:53.047495+08:00",
+                  "arrival_ns": 313526708643986,
+                  "start_ns": 313526709026008,
+                  "end_ns": 313526711174293
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 5,
+                  "REPAIR_LIMIT": 3
+                },
+                "on_time": 5,
+                "throughput": 0.8831813701851777,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "109758",
+                  "commit_timestamp": "2026-12-13T02:15:08.020703+08:00",
+                  "arrival_ns": 313541681517553,
+                  "start_ns": 313541682255466,
+                  "end_ns": 313541684457064
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "point": {
+    "raw": [
+      {
+        "path": "/mnt/z/BranchLab-Experiments/results/13c-node3/point-main.jsonl",
+        "sha256": "33eb4c283ad40654124f8b314fec1f1a599f2e0066827779aafe318d400c743e",
+        "bytes": 2547390
+      },
+      {
+        "path": "/mnt/z/BranchLab-Experiments/results/13c-node3/point-plan.jsonl",
+        "sha256": "e6c005d8e3bb9b4d011454acd829498a8a19bdf91d3b72c53da1e6df0a7a5aed",
+        "bytes": 1315203
+      }
+    ],
+    "groups": [
+      {
+        "conflict": false,
+        "workers": 4,
+        "model_delay_ms": 250,
+        "plan_delay_ms": 0,
+        "engines": {
+          "T-2PL": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.9408308079104912,
+              "p95": 0.9481536519904673,
+              "min": 0.9150362965989433,
+              "max": 0.9481536519904673
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 3839.4051675,
+              "p95": 6753.122913,
+              "min": 1082.699097,
+              "max": 6992.822585
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3839.4051675,
+              "p95": 6753.122913,
+              "min": 1082.699097,
+              "max": 6992.822585
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 6,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9481536519904673,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9408308079104912,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9150362965989433,
+                "writer": null
+              }
+            ]
+          },
+          "T-OCC": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 2.7424255819173493,
+              "p95": 2.7544226114661776,
+              "min": 2.7083069051949566,
+              "max": 2.7544226114661776
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 1153.1891289999999,
+              "p95": 1277.196542,
+              "min": 1088.660427,
+              "max": 1441.153999
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 1153.1891289999999,
+              "p95": 1277.196542,
+              "min": 1088.660427,
+              "max": 1441.153999
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 0,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.7424255819173493,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.7544226114661776,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.7083069051949566,
+                "writer": null
+              }
+            ]
+          },
+          "BL-Semantic": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 1.988068103314625,
+              "p95": 2.0511601371606987,
+              "min": 1.8269682937515432,
+              "max": 2.0511601371606987
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 2002.6496825,
+              "p95": 2628.838991,
+              "min": 1593.417648,
+              "max": 2656.571778
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 2002.6496825,
+              "p95": 2628.838991,
+              "min": 1593.417648,
+              "max": 2656.571778
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 96,
+            "plan_calls": 72,
+            "restarts": 0,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.0511601371606987,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.988068103314625,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.8269682937515432,
+                "writer": null
+              }
+            ]
+          }
+        }
+      },
+      {
+        "conflict": false,
+        "workers": 8,
+        "model_delay_ms": 250,
+        "plan_delay_ms": 0,
+        "engines": {
+          "T-2PL": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.8970690471301667,
+              "p95": 0.9142384271576675,
+              "min": 0.8921002001186267,
+              "max": 0.9142384271576675
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 3912.7595915,
+              "p95": 7167.931151,
+              "min": 1132.234389,
+              "max": 7217.602517
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3912.7595915,
+              "p95": 7167.931151,
+              "min": 1132.234389,
+              "max": 7217.602517
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 9,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8970690471301667,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8921002001186267,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9142384271576675,
+                "writer": null
+              }
+            ]
+          },
+          "T-OCC": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 2.6977827517412867,
+              "p95": 2.72345052013767,
+              "min": 2.5796725124125657,
+              "max": 2.72345052013767
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 1250.6541255,
+              "p95": 1388.06367,
+              "min": 1179.916264,
+              "max": 1394.65524
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 1250.6541255,
+              "p95": 1388.06367,
+              "min": 1179.916264,
+              "max": 1394.65524
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 0,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.6977827517412867,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.72345052013767,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.5796725124125657,
+                "writer": null
+              }
+            ]
+          },
+          "BL-Semantic": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 1.7976126230772587,
+              "p95": 1.8758876462925225,
+              "min": 1.751455725326954,
+              "max": 1.8758876462925225
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 2507.0286640000004,
+              "p95": 2817.629021,
+              "min": 1834.487445,
+              "max": 3062.159752
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 2507.0286640000004,
+              "p95": 2817.629021,
+              "min": 1834.487445,
+              "max": 3062.159752
+            },
+            "writer_ms": null,
+            "writer_outcomes": {},
+            "model_calls": 96,
+            "plan_calls": 72,
+            "restarts": 0,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.8758876462925225,
+                "writer": null
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.7976126230772587,
+                "writer": null
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.751455725326954,
+                "writer": null
+              }
+            ]
+          }
+        }
+      },
+      {
+        "conflict": true,
+        "workers": 4,
+        "model_delay_ms": 250,
+        "plan_delay_ms": 0,
+        "engines": {
+          "T-2PL": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.8470553559538492,
+              "p95": 0.8944552438796567,
+              "min": 0.8307933627185908,
+              "max": 0.8944552438796567
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 4351.9842634999995,
+              "p95": 8194.483107,
+              "min": 1172.492635,
+              "max": 8379.349919
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 4351.9842634999995,
+              "p95": 8194.483107,
+              "min": 1172.492635,
+              "max": 8379.349919
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 1947.20632,
+              "p95": 2042.400987,
+              "min": 1900.172786,
+              "max": 2042.400987
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 3,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8944552438796567,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "113394",
+                  "commit_timestamp": "2026-12-13T02:17:18.379885+08:00",
+                  "arrival_ns": 313670147204914,
+                  "start_ns": 313670147971959,
+                  "end_ns": 313672047377700
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8307933627185908,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "114378",
+                  "commit_timestamp": "2026-12-13T02:17:53.826514+08:00",
+                  "arrival_ns": 313705455817826,
+                  "start_ns": 313705456557919,
+                  "end_ns": 313707498218813
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8470553559538492,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "114852",
+                  "commit_timestamp": "2026-12-13T02:18:11.118253+08:00",
+                  "arrival_ns": 313722839370078,
+                  "start_ns": 313722840164834,
+                  "end_ns": 313724786576398
+                }
+              }
+            ]
+          },
+          "T-OCC": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 1.9577861714988463,
+              "p95": 1.9749957919134973,
+              "min": 1.9402151649773043,
+              "max": 1.9749957919134973
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 2175.1653425,
+              "p95": 2697.142567,
+              "min": 1241.673146,
+              "max": 2802.456308
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 2175.1653425,
+              "p95": 2697.142567,
+              "min": 1241.673146,
+              "max": 2802.456308
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 8.063698,
+              "p95": 8.412252,
+              "min": 4.378691,
+              "max": 8.412252
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 120,
+            "plan_calls": 0,
+            "restarts": 6,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.9402151649773043,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "113422",
+                  "commit_timestamp": "2026-12-13T02:17:26.273002+08:00",
+                  "arrival_ns": 313679929416156,
+                  "start_ns": 313679931356575,
+                  "end_ns": 313679937479854
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.9577861714988463,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "113895",
+                  "commit_timestamp": "2026-12-13T02:17:38.196743+08:00",
+                  "arrival_ns": 313691856652113,
+                  "start_ns": 313691857099570,
+                  "end_ns": 313691861030804
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.9749957919134973,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "114879",
+                  "commit_timestamp": "2026-12-13T02:18:19.559945+08:00",
+                  "arrival_ns": 313733217603208,
+                  "start_ns": 313733218115894,
+                  "end_ns": 313733226015460
+                }
+              }
+            ]
+          },
+          "BL-Semantic": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 1.2440030310892694,
+              "p95": 1.2843224197769216,
+              "min": 1.0095143700837281,
+              "max": 1.2843224197769216
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 4104.1884265,
+              "p95": 6064.08491,
+              "min": 1945.892354,
+              "max": 6174.6024
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 4104.1884265,
+              "p95": 6064.08491,
+              "min": 1945.892354,
+              "max": 6174.6024
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 6.003902,
+              "p95": 8.172749,
+              "min": 4.475537,
+              "max": 8.172749
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 100,
+            "plan_calls": 84,
+            "restarts": 0,
+            "repairs": 4,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.2440030310892694,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "113473",
+                  "commit_timestamp": "2026-12-13T02:17:31.056549+08:00",
+                  "arrival_ns": 313684714168659,
+                  "start_ns": 313684714973781,
+                  "end_ns": 313684722341408
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.0095143700837281,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "113953",
+                  "commit_timestamp": "2026-12-13T02:17:43.112378+08:00",
+                  "arrival_ns": 313696772067148,
+                  "start_ns": 313696772767836,
+                  "end_ns": 313696776542685
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.2843224197769216,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "114426",
+                  "commit_timestamp": "2026-12-13T02:18:02.113299+08:00",
+                  "arrival_ns": 313715771839487,
+                  "start_ns": 313715772081760,
+                  "end_ns": 313715777843389
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "conflict": true,
+        "workers": 4,
+        "model_delay_ms": 250,
+        "plan_delay_ms": 100,
+        "engines": {
+          "T-2PL": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.8983616125038677,
+              "p95": 0.9063885117431469,
+              "min": 0.8967718973863632,
+              "max": 0.9063885117431469
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 4179.502316,
+              "p95": 7655.100005,
+              "min": 1178.055256,
+              "max": 7670.886151
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 4179.502316,
+              "p95": 7655.100005,
+              "min": 1178.055256,
+              "max": 7670.886151
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 1891.784846,
+              "p95": 1898.482661,
+              "min": 1879.944931,
+              "max": 1898.482661
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 3,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8983616125038677,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "116432",
+                  "commit_timestamp": "2026-12-13T02:19:26.717905+08:00",
+                  "arrival_ns": 313798484885625,
+                  "start_ns": 313798485653438,
+                  "end_ns": 313800383368286
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9063885117431469,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "117413",
+                  "commit_timestamp": "2026-12-13T02:20:02.023627+08:00",
+                  "arrival_ns": 313833810238460,
+                  "start_ns": 313833811043843,
+                  "end_ns": 313835690183391
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8967718973863632,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "117889",
+                  "commit_timestamp": "2026-12-13T02:20:21.351293+08:00",
+                  "arrival_ns": 313853128294366,
+                  "start_ns": 313853129058640,
+                  "end_ns": 313855020079212
+                }
+              }
+            ]
+          },
+          "T-OCC": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 2.0838024922392937,
+              "p95": 2.1502992904953366,
+              "min": 2.051437985817441,
+              "max": 2.1502992904953366
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 1969.687129,
+              "p95": 2432.611611,
+              "min": 1132.259647,
+              "max": 2458.056372
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 1969.687129,
+              "p95": 2432.611611,
+              "min": 1132.259647,
+              "max": 2458.056372
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 4.816093,
+              "p95": 5.459282,
+              "min": 4.505669,
+              "max": 5.459282
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 120,
+            "plan_calls": 0,
+            "restarts": 6,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.051437985817441,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "116459",
+                  "commit_timestamp": "2026-12-13T02:19:34.315191+08:00",
+                  "arrival_ns": 313807974460326,
+                  "start_ns": 313807975130133,
+                  "end_ns": 313807979919608
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.1502992904953366,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "116936",
+                  "commit_timestamp": "2026-12-13T02:19:46.682906+08:00",
+                  "arrival_ns": 313820342460399,
+                  "start_ns": 313820343069824,
+                  "end_ns": 313820346966068
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.0838024922392937,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "117916",
+                  "commit_timestamp": "2026-12-13T02:20:29.162235+08:00",
+                  "arrival_ns": 313862821652034,
+                  "start_ns": 313862822080077,
+                  "end_ns": 313862826468127
+                }
+              }
+            ]
+          },
+          "BL-Semantic": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.9736786082550525,
+              "p95": 1.1441632247924702,
+              "min": 0.8847756505499353,
+              "max": 1.1441632247924702
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 4825.994589,
+              "p95": 6695.963645,
+              "min": 2411.118297,
+              "max": 7291.840149
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 4825.994589,
+              "p95": 6695.963645,
+              "min": 2411.118297,
+              "max": 7291.840149
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 6.136363,
+              "p95": 8.071087,
+              "min": 5.236578,
+              "max": 8.071087
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 99,
+            "plan_calls": 81,
+            "restarts": 0,
+            "repairs": 3,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.1441632247924702,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "116512",
+                  "commit_timestamp": "2026-12-13T02:19:39.091152+08:00",
+                  "arrival_ns": 313812747738023,
+                  "start_ns": 313812749166302,
+                  "end_ns": 313812755809110
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.9736786082550525,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "116987",
+                  "commit_timestamp": "2026-12-13T02:19:51.212899+08:00",
+                  "arrival_ns": 313824872463104,
+                  "start_ns": 313824873071960,
+                  "end_ns": 313824877699682
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8847756505499353,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "117462",
+                  "commit_timestamp": "2026-12-13T02:20:09.681750+08:00",
+                  "arrival_ns": 313843340538838,
+                  "start_ns": 313843341089279,
+                  "end_ns": 313843346675201
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "conflict": true,
+        "workers": 4,
+        "model_delay_ms": 250,
+        "plan_delay_ms": 250,
+        "engines": {
+          "T-2PL": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.8962831526980606,
+              "p95": 0.8989441499355707,
+              "min": 0.8887925533553138,
+              "max": 0.8989441499355707
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 4376.3612535,
+              "p95": 7675.750725,
+              "min": 1144.236691,
+              "max": 7750.975503
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 4376.3612535,
+              "p95": 7675.750725,
+              "min": 1144.236691,
+              "max": 7750.975503
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 1882.625887,
+              "p95": 1904.022212,
+              "min": 1880.403307,
+              "max": 1904.022212
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 3,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8962831526980606,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "117948",
+                  "commit_timestamp": "2026-12-13T02:20:35.679668+08:00",
+                  "arrival_ns": 313867441636462,
+                  "start_ns": 313867442063257,
+                  "end_ns": 313869345658674
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8989441499355707,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "118936",
+                  "commit_timestamp": "2026-12-13T02:21:16.745790+08:00",
+                  "arrival_ns": 313908533953960,
+                  "start_ns": 313908534098681,
+                  "end_ns": 313910414357267
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8887925533553138,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "119416",
+                  "commit_timestamp": "2026-12-13T02:21:36.953125+08:00",
+                  "arrival_ns": 313928736286988,
+                  "start_ns": 313928736967800,
+                  "end_ns": 313930618912875
+                }
+              }
+            ]
+          },
+          "T-OCC": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 2.121876443674172,
+              "p95": 2.159873969496388,
+              "min": 2.0482934183926846,
+              "max": 2.159873969496388
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 2027.9570684999999,
+              "p95": 2484.349332,
+              "min": 1155.959292,
+              "max": 2528.564165
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 2027.9570684999999,
+              "p95": 2484.349332,
+              "min": 1155.959292,
+              "max": 2528.564165
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 5.429484,
+              "p95": 5.862481,
+              "min": 5.378601,
+              "max": 5.862481
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 120,
+            "plan_calls": 0,
+            "restarts": 6,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.159873969496388,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "117975",
+                  "commit_timestamp": "2026-12-13T02:20:43.491104+08:00",
+                  "arrival_ns": 313877149936252,
+                  "start_ns": 313877150692117,
+                  "end_ns": 313877155314853
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.121876443674172,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "118453",
+                  "commit_timestamp": "2026-12-13T02:21:00.007297+08:00",
+                  "arrival_ns": 313893666465940,
+                  "start_ns": 313893667180000,
+                  "end_ns": 313893671895424
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.0482934183926846,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "119443",
+                  "commit_timestamp": "2026-12-13T02:21:44.768660+08:00",
+                  "arrival_ns": 313938427266977,
+                  "start_ns": 313938427982665,
+                  "end_ns": 313938433129458
+                }
+              }
+            ]
+          },
+          "BL-Semantic": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.8219731004917639,
+              "p95": 0.8273290632383914,
+              "min": 0.7168354525481807,
+              "max": 0.8273290632383914
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 6129.269271499999,
+              "p95": 7982.678594,
+              "min": 3161.846283,
+              "max": 9410.16231
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 6129.269271499999,
+              "p95": 7982.678594,
+              "min": 3161.846283,
+              "max": 9410.16231
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 6.516987,
+              "p95": 6.781115,
+              "min": 3.971026,
+              "max": 6.781115
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 99,
+            "plan_calls": 81,
+            "restarts": 0,
+            "repairs": 3,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.7168354525481807,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "118025",
+                  "commit_timestamp": "2026-12-13T02:20:47.954834+08:00",
+                  "arrival_ns": 313881615166532,
+                  "start_ns": 313881615764249,
+                  "end_ns": 313881619137558
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8219731004917639,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "118506",
+                  "commit_timestamp": "2026-12-13T02:21:04.451100+08:00",
+                  "arrival_ns": 313898109217843,
+                  "start_ns": 313898109888108,
+                  "end_ns": 313898115734830
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8273290632383914,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "118988",
+                  "commit_timestamp": "2026-12-13T02:21:24.689408+08:00",
+                  "arrival_ns": 313918347471084,
+                  "start_ns": 313918348195858,
+                  "end_ns": 313918354252199
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "conflict": true,
+        "workers": 8,
+        "model_delay_ms": 250,
+        "plan_delay_ms": 0,
+        "engines": {
+          "T-2PL": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 0.8667546997056316,
+              "p95": 0.8909954987514394,
+              "min": 0.8553976137093382,
+              "max": 0.8909954987514394
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 3742.2222304999996,
+              "p95": 8352.375868,
+              "min": 1146.219899,
+              "max": 8478.721005
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 3742.2222304999996,
+              "p95": 8352.375868,
+              "min": 1146.219899,
+              "max": 8478.721005
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 2037.304115,
+              "p95": 2039.897622,
+              "min": 1830.954368,
+              "max": 2039.897622
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 96,
+            "plan_calls": 0,
+            "restarts": 9,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8553976137093382,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "114910",
+                  "commit_timestamp": "2026-12-13T02:18:26.528056+08:00",
+                  "arrival_ns": 313738162293727,
+                  "start_ns": 313738162979446,
+                  "end_ns": 313740202191349
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8667546997056316,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "115893",
+                  "commit_timestamp": "2026-12-13T02:18:56.749735+08:00",
+                  "arrival_ns": 313768384536524,
+                  "start_ns": 313768385129100,
+                  "end_ns": 313770421840639
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 0.8909954987514394,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "116374",
+                  "commit_timestamp": "2026-12-13T02:19:12.478090+08:00",
+                  "arrival_ns": 313784313438559,
+                  "start_ns": 313784314275444,
+                  "end_ns": 313786144392927
+                }
+              }
+            ]
+          },
+          "T-OCC": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 2.364385889009272,
+              "p95": 2.5968735501817273,
+              "min": 2.323904484788116,
+              "max": 2.5968735501817273
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 1684.9453334999998,
+              "p95": 2950.794957,
+              "min": 1289.848103,
+              "max": 3021.731214
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 1684.9453334999998,
+              "p95": 2950.794957,
+              "min": 1289.848103,
+              "max": 3021.731214
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 5.930238,
+              "p95": 6.186663,
+              "min": 5.773445,
+              "max": 6.186663
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 120,
+            "plan_calls": 0,
+            "restarts": 6,
+            "repairs": 0,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.364385889009272,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "114938",
+                  "commit_timestamp": "2026-12-13T02:18:34.788412+08:00",
+                  "arrival_ns": 313748447267502,
+                  "start_ns": 313748448041105,
+                  "end_ns": 313748453040947
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.323904484788116,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "115414",
+                  "commit_timestamp": "2026-12-13T02:18:44.583350+08:00",
+                  "arrival_ns": 313758242824336,
+                  "start_ns": 313758243542469,
+                  "end_ns": 313758249010999
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 2.5968735501817273,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "116401",
+                  "commit_timestamp": "2026-12-13T02:19:20.488967+08:00",
+                  "arrival_ns": 313794147561403,
+                  "start_ns": 313794148081637,
+                  "end_ns": 313794153491641
+                }
+              }
+            ]
+          },
+          "BL-Semantic": {
+            "cohorts": 3,
+            "jobs": 24,
+            "outcomes": {
+              "COMMITTED": 24
+            },
+            "on_time": 1.0,
+            "throughput": {
+              "n": 3,
+              "median": 1.6098402988639215,
+              "p95": 1.6343910179308907,
+              "min": 1.5616915324248435,
+              "max": 1.6343910179308907
+            },
+            "agent_ms": {
+              "n": 24,
+              "median": 2809.761595,
+              "p95": 4894.789504,
+              "min": 2529.795822,
+              "max": 5122.650558
+            },
+            "attempted_agent_ms": {
+              "n": 24,
+              "median": 2809.761595,
+              "p95": 4894.789504,
+              "min": 2529.795822,
+              "max": 5122.650558
+            },
+            "writer_ms": {
+              "n": 3,
+              "median": 6.598576,
+              "p95": 6.896897,
+              "min": 4.17543,
+              "max": 6.896897
+            },
+            "writer_outcomes": {
+              "COMMITTED": 3
+            },
+            "model_calls": 100,
+            "plan_calls": 84,
+            "restarts": 0,
+            "repairs": 4,
+            "trials": [
+              {
+                "index": 0,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.6343910179308907,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "114989",
+                  "commit_timestamp": "2026-12-13T02:18:39.046876+08:00",
+                  "arrival_ns": 313752706993593,
+                  "start_ns": 313752707683194,
+                  "end_ns": 313752711169023
+                }
+              },
+              {
+                "index": 1,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.5616915324248435,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "115467",
+                  "commit_timestamp": "2026-12-13T02:18:48.746353+08:00",
+                  "arrival_ns": 313762404442940,
+                  "start_ns": 313762405194958,
+                  "end_ns": 313762411041516
+                }
+              },
+              {
+                "index": 2,
+                "outcomes": {
+                  "COMMITTED": 8
+                },
+                "on_time": 8,
+                "throughput": 1.6098402988639215,
+                "writer": {
+                  "status": "COMMITTED",
+                  "xid": "115948",
+                  "commit_timestamp": "2026-12-13T02:19:04.753293+08:00",
+                  "arrival_ns": 313778411191985,
+                  "start_ns": 313778412044444,
+                  "end_ns": 313778418088882
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "native_commit": "3166cfe",
+  "verification": {
+    "point-regression.log": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13c-node3/point-regression.log",
+      "sha256": "d889b07d1d3fe4310ce58f8273dbe3acfadc0c830bd8807fbe0218e017dacf5f",
+      "result": "1418 passed in 1010.02s (0:16:50)"
+    },
+    "point-compare.log": {
+      "path": "/mnt/z/BranchLab-Experiments/results/13c-node3/point-compare.log",
+      "sha256": "4648b3fc526a94867035b40746b0832063c51acdc14c9f05952de262870b80a3",
+      "result": "8 passed in 11.74s"
+    }
+  }
+}
