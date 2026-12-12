@@ -69,9 +69,10 @@ def write_at(db, task, at):
     except psycopg.Error as error:
         return dict(status="DB_ERROR", reason=str(error), sqlstate=error.sqlstate,
                     arrival_ns=at, start_ns=start, end_ns=now())
+    end = now()
     committed = db.execute("SELECT pg_xact_commit_timestamp(%s::xid)", (row[0],)).fetchone()[0]
     return dict(status="COMMITTED", xid=row[0], commit_timestamp=committed.isoformat(),
-                arrival_ns=at, start_ns=start, end_ns=now())
+                arrival_ns=at, start_ns=start, end_ns=end)
 
 
 def audit(db, task, jobs, writer):
@@ -97,9 +98,10 @@ def audit(db, task, jobs, writer):
             if writer_time and next(iter(times)) > writer_time:
                 expected[0] = 2
             actual = {i: item for i, (item, _) in writes.items()}
-            job.update(actual=actual, oracle_pass=actual == expected, commit_timestamp=next(iter(times)))
+            job.update(actual=[actual.get(i) for i in range(task.targets)],
+                       oracle_pass=actual == expected, commit_timestamp=next(iter(times)))
         else:
-            job.update(oracle_pass=not writes, actual=writes)
+            job.update(oracle_pass=not writes, actual=[writes.get(i) for i in range(task.targets)])
 
 
 def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadline_s, model, plan, conflict):
