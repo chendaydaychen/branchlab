@@ -90,13 +90,17 @@ ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2"))}
 
 
 def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_delay=0,
-        recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None):
+        recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None,
+        arrival_ns=None, verify=True):
     if engine not in (*ENGINES, *ABLATIONS) or not 0 <= recoveries <= 9:
         raise ValueError("invalid strategy or budget")
     setup_start = now()
     configure(db)
-    configure(writer)
-    before = witness(writer, task)
+    if writer is not None:
+        configure(writer)
+    if writer is None and (verify or scenario not in ("N", "Z")):
+        raise ValueError("the standalone writer schedule and verifier require a connection")
+    before = witness(writer, task) if verify else None
     sample = dict(schema_version=1, engine=engine, scenario=scenario, seed=seed, logical_id=logical_id or str(uuid4()),
                   config=dict(model_delay=model_delay, plan_delay=plan_delay, deadline_s=deadline_s,
                               recoveries=recoveries, lock_timeout_ms=3000, statement_timeout_ms=15000),
@@ -105,6 +109,8 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
     if barrier:
         barrier.wait(timeout=20)
     start = now()
+    arrival_ns = start if arrival_ns is None else arrival_ns
+    deadline_ns = arrival_ns + deadline_s * 10**9
     sample["start_ns"] = start
     remaining = recoveries
     while True:
@@ -112,7 +118,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         t = dict(attempt=attempt, calls=[], reads=[], publication=[], local_repairs=0, validation_attempts=0,
                  final_attempts=0, start_ns=now())
         sample["trace"].append(t)
-        calls = Calls(t, start+deadline_s*10**9, model_delay, plan_delay, fault or ("L2" if scenario == "Z" else None))
+        calls = Calls(t, deadline_ns, model_delay, plan_delay, fault or ("L2" if scenario == "Z" else None))
         cls = {"T-OCC": OCC, "T-2PL": TwoPL}.get(engine, BranchLab)
         e = cls(db, task, calls, t, logical_id=sample["logical_id"], semantic=engine == "BL-Semantic",
                 components=ABLATIONS.get(engine),
@@ -134,7 +140,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
             t.setdefault("initial_execution_ms", ms(t["start_ns"]))
         t.update(status=status, end_ns=now())
         if status in UNKNOWN:
-            if resolve_unknown(writer, task, sample, t):
+            if writer is not None and resolve_unknown(writer, task, sample, t):
                 t["ack_recovered"] = True
                 status = "COMMITTED"
             break
@@ -155,8 +161,10 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
     end = now()
     sample.update(outcome=status, reason=t.get("reason"), sqlstate=t.get("sqlstate"),
                   logical_total_ms=(end-start)/1e6, end_ns=end,
+                  arrival_ns=arrival_ns, arrival_to_ack_ms=(end-arrival_ns)/1e6,
+                  acknowledged_by_deadline=status == "COMMITTED" and end <= deadline_ns,
                   repair_to_commit_ms=(end-schedule.first)/1e6 if schedule.first is not None else None)
     schedule.join()
-    sample["oracle_pass"] = check(writer, task, sample, before)
+    sample["oracle_pass"] = check(writer, task, sample, before) if verify else None
     sample["verification_ms"] = ms(end)
     return metrics(sample)
