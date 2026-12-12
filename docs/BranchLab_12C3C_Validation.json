@@ -1,0 +1,75 @@
+{
+  "native_commit": "c8a3270",
+  "mapping_commit": "d04c9aa",
+  "protocol_stats": "3588caa",
+  "matrix": "3b28f0099423cc37dc65270e1dce7ec2c32c74bf",
+  "tests": {
+    "native": {
+      "path": "/mnt/z/BranchLab-Experiments/results/12c3c-native.log",
+      "sha256": "a6399e5c62b1968f6d06e59fb0c7cb7690bae4a356829a069f70394981969ca9",
+      "bytes": 1473,
+      "pytest": "1239 passed in 931.82s (0:15:31)"
+    },
+    "compare": {
+      "path": "/mnt/z/BranchLab-Experiments/results/12c3c-compare.log",
+      "sha256": "a543057e8385ecc43a0ea17f6c2e6dfc07a150c6b2d14f2655ebae6c456d7e20",
+      "bytes": 1473,
+      "pytest": "1239 passed in 994.99s (0:16:34)"
+    },
+    "extra-final-branchlab_plan_final": {
+      "path": "/mnt/z/BranchLab-Experiments/results/12c3c-extra-final-branchlab_plan_final.log",
+      "sha256": "99d6a99458fe5ce46176459b91a6a92ba8c117c2097608a0cca46f8f68ce577a",
+      "bytes": 99,
+      "pytest": "11 passed in 5.70s"
+    },
+    "extra-final-branchlab_plan_compare": {
+      "path": "/mnt/z/BranchLab-Experiments/results/12c3c-extra-final-branchlab_plan_compare.log",
+      "sha256": "db8d2ae3f2561552d2911803f9bf9978666070fa80b5ec5f778e16c1d3bc8863",
+      "bytes": 99,
+      "pytest": "11 passed in 5.40s"
+    },
+    "asan-verified": {
+      "path": "/mnt/z/BranchLab-Experiments/results/12c3c-asan-verified.log",
+      "sha256": "7e928b96d7ab85fd7f1a629972f329c42c4890d3fa3a9005f6679d943869c861",
+      "bytes": 206,
+      "pytest": "120 passed, 1 deselected in 437.86s (0:07:17)"
+    }
+  },
+  "ci": false,
+  "libraries": [
+    {
+      "path": "/home/dayday/branchlab-experiments/tmp/plan119/baseline118.so",
+      "sha256": "3b0354668943b704c7058e501cb5e658142b278b1e23ff3ad1ae4ec6a787514d",
+      "bytes": 406936
+    },
+    {
+      "path": "/home/dayday/.local/branchlab-pg16/lib/postgresql/branchlab_g0.so",
+      "sha256": "94099eda9ee0fd6da915df4c9c81414e62079b264e2fe89686af381c89eb526e",
+      "bytes": 415248
+    },
+    {
+      "path": "/home/dayday/branchlab-experiments/tmp/plan119/compare/branchlab_g0.so",
+      "sha256": "24338e7c595ecf2b2ab7b0ef6ce9273f49d5c7b31d75c374b934015627e517dc",
+      "bytes": 423728
+    },
+    {
+      "path": "/home/dayday/branchlab-experiments/tmp/asan12c3c-verified/build/branchlab_g0.so",
+      "sha256": "ee444db133a6a65ffd6fae35fd870a2e9983c92d182601b36f428673b48b152f",
+      "bytes": 1976432
+    }
+  ],
+  "scope": {
+    "seed_range": [
+      5300,
+      5399
+    ],
+    "paired": 100,
+    "full_target_hits": 25,
+    "partial": 25,
+    "all_miss": 50,
+    "compare": "BRANCHLAB_FROZEN_RUNTIME=compare BRANCHLAB_CERTIFICATION=compare on primary compare DB; new upgrade databases use installed standard library",
+    "asan": "extension only, leak detection disabled, upgrade deselected",
+    "reports": [],
+    "main_suite": "1239 in each build; 11 additional cases per build run separately. SQL edge lookup updated before paired tests. See report for version scope."
+  }
+}

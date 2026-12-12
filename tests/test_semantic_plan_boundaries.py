@@ -102,3 +102,48 @@ def test_missing_callback_protocol_is_never_conservative(db, fresh):
     opts["plan_protocol"]["svn"] = None
     with pytest.raises(ValueError, match="every supplied"):
         capture_initial_plans(g, task="stable", internal_sql_ids=ids, **opts)
+
+
+def test_order_dynamic_key_survives_independent_signal(db, concurrent, monkeypatch):
+    """A separate required SQL triggers an ordinary replay of a stable order."""
+    from uuid import uuid4
+    from branchlab.physical_graph import PhysicalGraph
+    from examples.local_reexecution import order_model
+    from examples.physical_dependency_graph import run
+    from examples.pruning_rules import TASK
+    from examples.semantic_plans import order
+
+    seal = PhysicalGraph.seal
+    schema = "unrelated_" + uuid4().hex
+    signal = schema + ".signal"
+    db.execute(f"CREATE SCHEMA {schema}")
+    db.execute(f"CREATE TABLE {signal}(id int PRIMARY KEY,n int)")
+    db.execute(f"INSERT INTO {signal} VALUES (1,1)")
+
+    def add_required_sql(g):
+        g.register(signal)
+        g.read("signal", signal)
+        return seal(g)
+
+    def observe(g):
+        opts = providers(order)
+        ids = {n["event"]: n["id"] for n in g.call_exact("snapshot")["nodes"] if n["event"]}
+        capture_initial_plans(g, task=TASK, internal_sql_ids=[ids["Q1"], ids["Q2"]], **opts)
+        tx = LogicalTransaction.adopt(g, task=TASK)
+        concurrent.execute(f"UPDATE {signal} SET n=2")
+        outcome = repair_to_commit(tx, order_model, plan_update="validated", **opts)
+        assert outcome["status"] == "COMMITTED", outcome["preparations"][0].get("error")
+        assert not outcome["preparations"][0]["rounds"][0]["plan_calls"]
+        with psycopg.connect(os.environ["BRANCHLAB_G0_ADMIN_DSN"]) as admin:
+            upstream, actual = admin.execute("""
+                SELECT (r.plan#>>'{contracts,0,bindings,0,row_key,id,node_id}')::bigint,n.id
+                FROM branchlab_g0.reuse_plans r JOIN branchlab_g0.nodes n USING(graph)
+                WHERE n.event='L1' AND n.graph=%s
+            """, (tx.get()["active_graph"],)).fetchone()
+            assert upstream == actual and actual != ids["L1"]
+
+    monkeypatch.setattr(PhysicalGraph, "seal", add_required_sql)
+    try:
+        run(db, staged=True, managed=True, on_sealed=observe, y_capacity=40)
+    finally:
+        db.execute(f"DROP SCHEMA {schema} CASCADE")

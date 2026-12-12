@@ -47,7 +47,7 @@ def summarize(root):
     source = root / "12c3c-matrix.jsonl"
     baseline = root / "12c3c-baseline118.json"
     report = dict(matrix=manifest(source), baseline=manifest(baseline), environment="BranchLab_12C3C_Profile.json",
-                  code="3588caa0955a061144f161a90f88700bfb038edc", baseline_code="7fb0d595a2a09bcaaf31c0e9ca6397a7e5dd959b",
+                  code="3b28f0099423cc37dc65270e1dce7ec2c32c74bf", baseline_code="7fb0d595a2a09bcaaf31c0e9ca6397a7e5dd959b",
                   capacity=[], cases={}, baseline_cases={}, counts=Counter())
     for rows in (5000, 10000):
         p = root / f"12c3c-capacity-{rows}.json"
