@@ -27,12 +27,13 @@ STRATEGIES = ("T-2PL", "T-OCC", "BL-Semantic")
 class SharedBranches(Branches):
     job_id: int = 0
     separate_results: bool = False
+    point_results: bool = False
 
     def destination(self, branch):
         name = f"dest{branch}"
         if self.separate_results:
             name += f"_job{self.job_id}"
-        return Relation(self.schema, name, True)
+        return Relation(self.schema, name, True, self.job_id if self.point_results else None)
 
     @property
     def relations(self):
@@ -49,10 +50,12 @@ class SharedBranches(Branches):
             engine.read(f"own{i}", dest, filter={"job_id": self.job_id})
 
 
-def setup(db, jobs, separate_results):
-    task = SharedBranches("c13_" + uuid4().hex, 4, False, validated=True, separate_results=separate_results)
+def setup(db, jobs, separate_results, point_results=False):
+    task = SharedBranches("c13_" + uuid4().hex, 4, False, validated=True, separate_results=separate_results,
+                          point_results=point_results)
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))
-    relations = dict.fromkeys(rel for job in range(1, jobs+1) for rel in replace(task, job_id=job).relations)
+    relations = dict.fromkeys(replace(rel, point_key=None) for job in range(1, jobs+1)
+                              for rel in replace(task, job_id=job).relations)
     for rel in relations:
         if rel.write:
             db.execute(sql.SQL("CREATE TABLE {}(job_id int PRIMARY KEY,item_id int NOT NULL)").format(rel.ident))
@@ -90,7 +93,7 @@ def write_at(db, task, at):
 def audit(db, task, jobs, writer):
     """Check all four physical outputs against commit order from the server."""
     outputs = {}
-    destinations = {(i, replace(task, job_id=job["job_id"]).destination(i))
+    destinations = {(i, replace(replace(task, job_id=job["job_id"]).destination(i), point_key=None))
                     for job in jobs for i in range(task.targets)}
     for i, rel in destinations:
         for job, item, committed in db.execute(sql.SQL(
@@ -120,10 +123,10 @@ def audit(db, task, jobs, writer):
 
 
 def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadline_s, model, plan, conflict,
-          diagnose=False, separate_results=False):
+          diagnose=False, separate_results=False, point_results=False):
     if admin.execute("SHOW track_commit_timestamp").fetchone()[0] != "on":
         raise RuntimeError("start the dedicated instance with track_commit_timestamp=on")
-    task = setup(db, jobs, separate_results)
+    task = setup(db, jobs, separate_results, point_results)
     try:
         configure(writer)
         # Consume setup outside the arrival window. One dedicated writer and a
@@ -172,7 +175,9 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
                                                       if r["outcome"] == "COMMITTED"),
                     host=platform.node(), kernel=platform.release(), settings=settings(db),
                     relation_names={str(oid): name for oid, name in relation_oids.items()},
-                    separate_results=separate_results)
+                    separate_results=separate_results, point_results=point_results,
+                    extension=admin.execute("SELECT extversion FROM pg_extension "
+                                            "WHERE extname='branchlab_g0'").fetchone()[0])
     finally:
         cleanup(db, task)
 
@@ -191,11 +196,15 @@ def main():
     parser.add_argument("--diagnose", action="store_true", help="Retain observation and certification evidence")
     parser.add_argument("--separate-results", action="store_true",
                         help="Allocate result tables per job to isolate result-table interference")
+    parser.add_argument("--point-results", action="store_true",
+                        help="Register one complete job_id per shared result table")
     args = parser.parse_args()
     if min(*args.workers, args.jobs, args.arrival_ms, args.deadline_s, args.trials) < 1:
         parser.error("workers, jobs, interval, deadline and trials must be positive")
     if min(args.model_delay, *args.plan_delay, 0) < 0:
         parser.error("model and plan delays must be nonnegative")
+    if args.point_results and args.separate_results:
+        parser.error("point-results applies to shared tables")
     with args.out.open("x", encoding="utf-8") as file:
         for conflict in (False, True) if args.scenario == "both" else (args.scenario == "move",):
             for workers in args.workers:
@@ -207,7 +216,8 @@ def main():
                             with connections(True) as (db, writer, admin):
                                 result = trial(db, writer, admin, db.info.dsn, strategy, workers, args.jobs,
                                                args.arrival_ms, args.deadline_s, args.model_delay, plan, conflict,
-                                               diagnose=args.diagnose, separate_results=args.separate_results)
+                                               diagnose=args.diagnose, separate_results=args.separate_results,
+                                               point_results=args.point_results)
                             result.update(trial=index, order=order)
                             file.write(dumps(result) + "\n")
                             file.flush()

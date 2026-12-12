@@ -18,6 +18,7 @@ typedef struct FinalRelation
     char *oid;
     char *name;
     char *pk;
+    char *point_where;
     bool target;
 } FinalRelation;
 
@@ -114,6 +115,7 @@ lock_relations(Jsonb *source, uint64 *count, double *acquire_ms,
             elog(ERROR,"final certification requires permanent exact typed relations with default primary key semantics");
         if (r->target)
             bl_pws_validate_target(p,oid);
+        r->point_where=bl_point_predicate(source,oid,true);
     }
     return relations;
 }
@@ -135,7 +137,7 @@ scan_locked(Jsonb *source, const FinalRelation *relations, uint64 count)
         appendStringInfo(&sql,"%s(SELECT %s::oid,(SELECT jsonb_object_agg(k,to_jsonb(t.*)->k) "
             "FROM unnest(%s::text[]) k),to_jsonb(t.*),"
             "pg_relation_filenode(t.tableoid)::text || ':' || t.xmin::text || ':' || t.ctid::text "
-            "FROM ONLY %s t LIMIT 10001)",i?" UNION ALL ":"",r->oid,quote_literal_cstr(r->pk),r->name);
+            "FROM ONLY %s t%s LIMIT 10001)",i?" UNION ALL ":"",r->oid,quote_literal_cstr(r->pk),r->name,r->point_where);
         appendStringInfo(&locks,"%s{\"table_id\":%s,\"mode\":\"%s\"}",i?",":"",r->oid,
             r->target?"SHARE ROW EXCLUSIVE":"SHARE");
     }

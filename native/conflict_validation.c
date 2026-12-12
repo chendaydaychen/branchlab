@@ -28,7 +28,7 @@
 
 typedef struct Source
 {
-    char *name,*pk;
+    char *name,*pk,*point_where;
     Oid oid;
 } Source;
 
@@ -168,6 +168,7 @@ lock_sources(Jsonb *p, bool staged, bool incremental, int *table_count)
         Jsonb *q=payload(p,psprintf("\"relation\":%s",json(&(JsonbValue){.type=jbvString,.val.string={.val=name,.len=(int)strlen(name)}})));
         sources[i].name=bl_g0_validate_current_relation(q,&sources[i].pk,&oid);
         if ((Oid)pg_strtoint64(oid)!=sources[i].oid) elog(ERROR,"registered relation was replaced");
+        sources[i].point_where=bl_point_predicate(p,oid,true);
         if (staged && bl_pws_has_table(p,sources[i].oid)) bl_pws_validate_target(p,oid);
     }
     return sources;
@@ -196,7 +197,8 @@ collect_frame(Jsonb *p, Source *sources, int n, int *row_count)
         uint64 row;
         bl_g0_run_source(psprintf("SELECT (SELECT jsonb_object_agg(k,to_jsonb(t.*)->k) FROM unnest(%s::text[]) k),"
             "to_jsonb(t.*),pg_relation_filenode(t.tableoid)::text || ':' || t.xmin::text || ':' || t.ctid::text "
-            "FROM ONLY %s t ORDER BY 1 LIMIT %d",quote_literal_cstr(sources[i].pk),sources[i].name,MAX_ROWS+1),p,true);
+            "FROM ONLY %s t%s ORDER BY 1 LIMIT %d",quote_literal_cstr(sources[i].pk),sources[i].name,
+            sources[i].point_where,MAX_ROWS+1),p,true);
         if (SPI_processed>MAX_ROWS) elog(ERROR,"validation supports at most 10000 visible rows per table; no truncation");
         *row_count+=(int)SPI_processed;
         for (row=0;row<SPI_processed;row++)
@@ -495,6 +497,14 @@ observe_incremental(Jsonb *p, Source *sources, int n, int *rows, IncrementalObse
     char **keys=palloc0(sizeof(char *)*Max(n,1));
     instr_time phase;
     int i;
+
+    for (i=0;i<n;i++)
+        if (*sources[i].point_where)
+        {
+            /* The complete scoped frame also serves the replay audit. */
+            obs->fallback="registered_point_scope";
+            return;
+        }
 
     INSTR_TIME_SET_CURRENT(phase);
     {

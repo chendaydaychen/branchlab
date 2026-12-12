@@ -160,6 +160,15 @@ bl_pws_validate_history(Jsonb *p)
 {
     if (!bl_pws_is_staged(p)) return;
     require_true(
+        "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.nodes q "
+        "JOIN branchlab_g0.relations r ON r.graph=q.graph AND r.relid=(q.body->'logical_dependencies'->0->>'table_id')::oid "
+        "LEFT JOIN branchlab_g0.private_write_set w ON w.graph=q.graph AND w.producer_sql_id=q.id "
+        "WHERE q.graph=$1->>'graph' AND q.kind='SQL' AND ("
+        "q.body->'point_key' IS DISTINCT FROM nullif(to_jsonb(r)->'point_key','null'::jsonb) OR "
+        "(q.body ? 'point_key' AND (CASE WHEN q.body->>'write_mode'='staged' THEN w.row_id "
+        "ELSE q.body->'logical_dependencies'->0->'filter' END)->pk[1] IS DISTINCT FROM q.body->'point_key')))",
+        p,"inconsistent point key scope in SQL or write history");
+    require_true(
         "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.nodes q LEFT JOIN branchlab_g0.private_write_set w ON w.graph=q.graph AND w.producer_sql_id=q.id "
         "WHERE q.graph=$1->>'graph' AND q.kind='SQL' AND ("
         "jsonb_typeof(q.body->'visible_intent_refs') IS DISTINCT FROM 'array' OR "

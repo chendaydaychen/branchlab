@@ -35,7 +35,10 @@ class BranchLab:
                     "SELECT format('%%I.%%I', %s::text, %s::text)", (r.schema, r.name)
                 ).fetchone()[0]
             self.relation_names[r] = name
-            self.graph.register(name)
+            if r.point_key is None:
+                self.graph.register(name)
+            else:
+                self.graph.call_exact("register_point", relation=name, point_key=r.point_key)
 
     def read(self, event, relation, *, filter=None, predicates=(), controls=(), bindings=()):
         self.calls.check()

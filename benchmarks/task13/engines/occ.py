@@ -11,7 +11,7 @@ class OCC(Traditional):
         # Exactly one fresh statement after all locks. Empty frames are explicit.
         queries = [sql.SQL("SELECT {} AS rel,coalesce(jsonb_agg(to_jsonb(f)-'producer'),'[]')::text,"
                            "count(*),pg_current_snapshot()::text FROM ({}) f").format(
-                               sql.Literal(r.name), base_sql(r)) for r in self.identities]
+                               sql.Literal(r.name), base_sql(r, identity)) for r, identity in self.identities.items()]
         frames = {}
         for name, payload, count, snapshot in self.db.execute(sql.SQL(" UNION ALL ").join(queries)):
             if count > 10000 or len(payload.encode()) > 64 * 1024**2:

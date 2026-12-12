@@ -289,7 +289,11 @@ bl_repair_start_mode(Jsonb *p, bool eager, const char *report,
         setup=bl_repair_merge(setup,psprintf("{\"replay_unverifiable_observations\":%s}",unverifiable));
     }
 
-    started=bl_repair_one(
+    {
+        const char *point = !strcmp(bl_repair_one("SELECT EXISTS(SELECT 1 FROM pg_attribute "
+            "WHERE attrelid='branchlab_g0.relations'::regclass AND attname='point_key' AND NOT attisdropped)",setup),"t")
+            ? ",point_key" : "";
+        started=bl_repair_one(psprintf(
         "WITH scratch AS (INSERT INTO branchlab_g0.graphs(id,backend_start,execution_mode) "
         "SELECT 'repair_'||gen_random_uuid()::text,backend_start,'staged' FROM branchlab_g0.graphs WHERE id=$1->>'graph' RETURNING id),"
         "a AS (INSERT INTO branchlab_g0.repair_attempts(id,source,scratch,report,eager) "
@@ -299,10 +303,11 @@ bl_repair_start_mode(Jsonb *p, bool eager, const char *report,
         "($1->>'eager')::boolean FROM scratch RETURNING id,scratch),"
         "steps AS (INSERT INTO branchlab_g0.repair_steps(attempt,original,initial) "
         "SELECT a.id,(n->>'node_id')::bigint,n FROM a,jsonb_array_elements($1->'report'->'node_states') n RETURNING original),"
-        "rels AS (INSERT INTO branchlab_g0.relations(graph,relid,pk,signature) "
-        "SELECT a.scratch,r.relid,r.pk,r.signature FROM a,branchlab_g0.relations r WHERE r.graph=$1->>'graph' RETURNING relid) "
+        "rels AS (INSERT INTO branchlab_g0.relations(graph,relid,pk,signature%s) "
+        "SELECT a.scratch,r.relid,r.pk,r.signature%s FROM a,branchlab_g0.relations r WHERE r.graph=$1->>'graph' RETURNING relid) "
         "SELECT jsonb_build_object('attempt_id',id,'scratch_graph',scratch,'status','STARTED',"
-        "'report',$1->'report','authoritative_for_commit',false) FROM a",setup);
+        "'report',$1->'report','authoritative_for_commit',false) FROM a",point,point),setup);
+    }
     {
         Jsonb *attempt=bl_repair_merge(p,started);
         char *frame_stats=frame_replay ? bl_repair_frame_store(attempt,frame,!full_observation) : "{}";

@@ -2,6 +2,9 @@
 #define BRANCHLAB_EXECUTION_HELPERS_H
 #include "postgres.h"
 #include "utils/jsonb.h"
+
+/* Returns a checked predicate using the business alias t. */
+extern char *bl_point_predicate(Jsonb *p, const char *oid, bool where);
 /* Internal only: graph ownership/row lock is held by the dispatcher. */
 extern char *bl_g0_validate_relation(Jsonb *p,bool registering,bool writing,char **pk,char **oid);
 extern char *bl_g0_validate_current_relation(Jsonb *p,char **pk,char **oid);

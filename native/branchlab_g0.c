@@ -285,7 +285,7 @@ validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oi
             elog(ERROR, "insert requires INSERT privilege and no defaults, generated columns, foreign keys, CHECK constraints or expression/partial indexes");
     }
     if (registering)
-        run(psprintf("INSERT INTO branchlab_g0.relations VALUES($1->>'graph',%s::oid,%s::text[],%s::jsonb) "
+        run(psprintf("INSERT INTO branchlab_g0.relations(graph,relid,pk,signature) VALUES($1->>'graph',%s::oid,%s::text[],%s::jsonb) "
                      "ON CONFLICT DO NOTHING", *oid, quote_literal_cstr(*pk), quote_literal_cstr(signature)), p);
     return name;
 }
@@ -532,6 +532,19 @@ overlay_rows(Jsonb *overlay,uint64 *n)
     return rows;
 }
 
+char *
+bl_point_predicate(Jsonb *p, const char *oid, bool where)
+{
+    char *condition = bl_repair_one(psprintf(
+        "SELECT CASE WHEN to_jsonb(r)->>'point_key' IS NULL THEN '' ELSE "
+        "format('t.%%I = %%L::integer',pk[1],to_jsonb(r)->>'point_key') END "
+        "FROM branchlab_g0.relations r WHERE graph=$1->>'graph' AND relid=%s::oid "
+        "UNION ALL SELECT '' WHERE NOT EXISTS(SELECT 1 FROM branchlab_g0.relations "
+        "WHERE graph=$1->>'graph' AND relid=%s::oid)",oid,oid),p);
+
+    return *condition ? psprintf("%s%s",where ? " WHERE " : " AND ",condition) : "";
+}
+
 static char *
 execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
 {
@@ -546,7 +559,7 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
     bool staged=bl_pws_is_staged(p);
     bool replayable=staged && bl_repair_available(p);
     char *normalized=NULL,*visible_refs=NULL,*visible_rows=NULL,*intent_id=NULL;
-    char *reused_result=NULL;
+    char *reused_result=NULL,*point_where="";
     uint64 n, i;
     StringInfoData outputs;
     if (insert && staged!=stage) elog(ERROR,"execution mode mismatch: staged graphs require stage_insert; legacy graphs require insert");
@@ -569,6 +582,19 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
     name = staged ? bl_g0_validate_current_relation(p,&pk,&oid) : bl_g0_validate_relation(p, false, insert, &pk, &oid);
     if (staged && (stage || bl_pws_has_table(p,(Oid)pg_strtoint64(oid)))) bl_pws_validate_target(p,oid);
     if (stage) normalized=bl_pws_normalize(p,name,oid);
+    if (staged)
+    {
+        point_where=bl_point_predicate(p,oid,true);
+        if (*point_where)
+        {
+            Jsonb *bound = normalized ? bl_repair_merge(p,psprintf("{\"values\":%s}",normalized)) : p;
+
+            bl_repair_require(psprintf(
+                "SELECT (($1->'%s'->pk[1])=to_jsonb(r)->'point_key') IS TRUE "
+                "FROM branchlab_g0.relations r WHERE graph=$1->>'graph' AND relid=%s::oid",
+                stage ? "values" : "filter",oid),bound,"operation requires the registered complete point key");
+        }
+    }
     if (!insert && strcmp(scalar("SELECT jsonb_typeof(coalesce($1->'filter','{}'::jsonb))='object'", p), "t"))
         elog(ERROR, "filter must be a JSON object (equality containment only)");
     if (!insert && strcmp(scalar(psprintf(
@@ -588,9 +614,9 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
     sql = psprintf(
         "SELECT to_jsonb(t.*),pg_relation_filenode(t.tableoid)::text || ':' || t.xmin::text || ':' || t.ctid::text,%s,"
         "(SELECT jsonb_object_agg(key_item.value,to_jsonb(t.*)->key_item.value) FROM unnest(%s::text[]) key_item(value)) "
-        "FROM ONLY %s t ORDER BY %s",
+        "FROM ONLY %s t%s ORDER BY %s",
         insert ? "true" : bl_g0_match_expression("to_jsonb(t.*)","$1->'filter'","$1->'predicates'"),
-        quote_literal_cstr(pk), name,
+        quote_literal_cstr(pk), name, point_where,
         scalar(psprintf("SELECT string_agg(format('%%I',k),',') FROM unnest(%s::text[]) k",
                         quote_literal_cstr(pk)), p));
     sql = psprintf("SELECT scanned.*,pg_current_snapshot()::text FROM (%s) "
@@ -604,6 +630,10 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
         "'coverage','explicit full visible-row scan, not executor physical access set',"
         "'physical_xid',pg_current_xact_id()::text)",
         quote_literal_cstr(sql), oid), p);
+    if (*point_where)
+        body = scalar(psprintf("SELECT %s::jsonb || jsonb_build_object('point_key',to_jsonb(r)->'point_key') "
+            "FROM branchlab_g0.relations r WHERE graph=$1->>'graph' AND relid=%s::oid",
+            quote_literal_cstr(body),oid),p);
     if (insert)
         body = scalar(psprintf(
             "SELECT %s::jsonb || jsonb_build_object('logical_dependencies',"
@@ -868,7 +898,7 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
     }
     else
     {
-        bool mutate = !strcmp(op,"register") || !strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert") ||
+        bool mutate = !strcmp(op,"register") || !strcmp(op,"register_point") || !strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert") ||
                       !strcmp(op,"llm") || !strcmp(op,"add_edge");
         check_graph(p, mutate);
         bl_generation_guard(op,p);
@@ -895,11 +925,29 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
             out = bl_pruning_call(op,p);
         else if (bl_sets_operation(op))
             out = bl_sets_call(op,p);
-        else if (!strcmp(op,"register"))
+        else if (!strcmp(op,"register") || !strcmp(op,"register_point"))
         {
             char *pk, *oid;
+            bool point = !strcmp(op,"register_point");
             field(p, "relation", true);
+            if (point)
+            {
+                bl_pws_keys(p,",graph,relation,point_key,");
+                if (!bl_pws_is_staged(p)) elog(ERROR,"point registration requires a staged graph");
+                bl_repair_require("SELECT jsonb_typeof($1->'point_key')='number' "
+                    "AND ($1->>'point_key') ~ '^-?[0-9]+$' AND NOT EXISTS(SELECT 1 "
+                    "FROM branchlab_g0.relations WHERE graph=$1->>'graph' AND relid=to_regclass($1->>'relation'))",
+                    p,"point registration requires an integer and a new relation registration");
+            }
             bl_g0_validate_relation(p, true, false, &pk, &oid);
+            if (point)
+            {
+                bl_pws_validate_target(p,oid);
+                bl_repair_query(psprintf("UPDATE branchlab_g0.relations r SET point_key=($1->>'point_key')::integer "
+                    "WHERE graph=$1->>'graph' AND relid=%s::oid AND cardinality(pk)=1 "
+                    "AND EXISTS(SELECT 1 FROM jsonb_array_elements(r.signature) a WHERE a->>1=pk[1] AND a->>2='23')",oid),p);
+                if (SPI_processed!=1) elog(ERROR,"point registration requires a single int4 primary key");
+            }
             out = psprintf("{\"registered\":%s}", oid);
         }
         else if (!strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert"))

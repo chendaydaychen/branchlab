@@ -72,9 +72,12 @@ def normalize(db, rel, identity, row):
 TOKEN = sql.SQL("pg_relation_filenode(tableoid)::text||':'||xmin::text||':'||ctid::text")
 
 
-def base_sql(rel):
-    return sql.SQL("SELECT to_jsonb(t) val, {} token, NULL::text producer FROM ONLY {} t LIMIT 10001").format(
-        TOKEN, rel.ident)
+def base_sql(rel, identity):
+    where = sql.SQL("")
+    if rel.point_key is not None:
+        where = sql.SQL(" WHERE t.{}={}").format(sql.Identifier(identity.pk[0]), sql.Literal(rel.point_key))
+    return sql.SQL("SELECT to_jsonb(t) val, {} token, NULL::text producer FROM ONLY {} t{} LIMIT 10001").format(
+        TOKEN, rel.ident, where)
 
 
 def observe(db, rel, identity, params, prior=(), frame=None):
@@ -89,7 +92,7 @@ def observe(db, rel, identity, params, prior=(), frame=None):
         conditions.append(sql.SQL("(jsonb_typeof(val->%s::text)='number' AND val->%s::text {} %s::jsonb)")
                           .format(sql.SQL(ops[p["op"]])))
         args.extend([p["column"], p["column"], dumps(p["value"])])
-    source = base_sql(rel) if frame is None else sql.SQL(
+    source = base_sql(rel, identity) if frame is None else sql.SQL(
         "SELECT val,token,NULL::text producer FROM jsonb_to_recordset(%s::jsonb) x(val jsonb,token text)")
     query = sql.SQL("""
         WITH ext AS ({}), visible AS (
@@ -133,6 +136,13 @@ class Traditional:
         if not 1 <= len(self.task.relations) <= 128:
             raise Stop("CAPACITY")
         self.identities = {r: describe(self.db, r) for r in self.task.relations}
+        for relation, identity in self.identities.items():
+            if relation.point_key is not None and (
+                not relation.write or type(relation.point_key) is not int
+                or not -(2**31) <= relation.point_key < 2**31 or len(identity.pk) != 1
+                or (identity.pk[0], 23) not in [(c[0], c[1]) for c in identity.columns]
+            ):
+                raise Stop("UNSUPPORTED", "point registration requires a single int4 primary key")
         if len({i.oid for i in self.identities.values()}) != len(self.task.relations):
             raise Stop("UNSUPPORTED", "declare each relation once with strongest mode")
         self.trace["relations"] = {r.name: vars(i) for r, i in self.identities.items()}
@@ -176,6 +186,10 @@ class Traditional:
         self.calls.check()
         if rel not in self.identities or event in self.values:
             raise Stop("INVALID_ACCESS")
+        if rel.point_key is not None:
+            request = params.get("values", params["filter"])
+            if request.get(self.identities[rel].pk[0]) != rel.point_key:
+                raise Stop("INVALID_ACCESS", "operation requires the registered complete point key")
         prior = [dict(val=loads(w["raw"]), producer=w["intent"]) for w in self.writes
                  if w["relation"] == rel.name] if not self.locked_execution else []
         rows, keys, result = observe(self.db, rel, self.identities[rel], params, prior)
@@ -204,6 +218,8 @@ class Traditional:
         row = self.resolve(values, bindings)
         keys, _ = self.capture(event, relation, dict(filter={}, predicates=[], values=row), controls, bindings)
         raw, key = normalize(self.db, relation, self.identities[relation], row)
+        if relation.point_key is not None and key != (relation.point_key,):
+            raise Stop("INVALID_ACCESS", "normalized key differs from the declared point key")
         if key in keys:
             raise Stop("WRITE_BLOCKED")
         self.writes.append(dict(event=event, relation=relation.name, ordinal=len(self.writes),

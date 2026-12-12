@@ -27,6 +27,7 @@ class Relation:
     schema: str
     name: str
     write: bool = False
+    point_key: int | None = None
 
     @property
     def ident(self):

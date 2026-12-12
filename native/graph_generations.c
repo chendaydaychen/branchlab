@@ -229,7 +229,9 @@ fingerprint(Jsonb *p)
         "SELECT 'node:'||n.id k,sha256(convert_to(to_jsonb(n)::text,'UTF8')) v FROM branchlab_g0.nodes n WHERE n.graph=$1->>'scratch' UNION ALL "
         "SELECT 'edge:'||e.id,sha256(convert_to(to_jsonb(e)::text,'UTF8')) FROM branchlab_g0.edges e WHERE e.graph=$1->>'scratch' UNION ALL "
         "SELECT 'intent:'||w.intent_id,sha256(convert_to(to_jsonb(w)::text,'UTF8')) FROM branchlab_g0.private_write_set w WHERE w.graph=$1->>'scratch' UNION ALL "
-        "SELECT 'relation:'||r.relid,sha256(convert_to(to_jsonb(r)::text,'UTF8')) FROM branchlab_g0.relations r WHERE r.graph=$1->>'scratch' UNION ALL "
+        "SELECT 'relation:'||r.relid,sha256(convert_to((CASE WHEN to_jsonb(r)->>'point_key' IS NULL "
+        "THEN to_jsonb(r)-'point_key' ELSE to_jsonb(r) END)::text,'UTF8')) "
+        "FROM branchlab_g0.relations r WHERE r.graph=$1->>'scratch' UNION ALL "
         "SELECT 'step:'||s.original,sha256(convert_to(to_jsonb(s)::text,'UTF8')) FROM branchlab_g0.repair_steps s WHERE s.attempt=($1->>'attempt_id')::uuid) "
         "SELECT encode(sha256(convert_to(coalesce(string_agg(encode(v,'hex'),'' ORDER BY k COLLATE \"C\"),''),'UTF8')),'hex') FROM hashes",p);
 }
