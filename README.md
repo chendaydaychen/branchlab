@@ -95,3 +95,26 @@ Extension 1.15 adds backend-local reuse for managed frozen graphs. A committed i
 Extension 1.16 bounds the SQL joins for semantic context, sparse observations, and propagation. It also batches READ edges and synchronizes first revision publication with concurrent metadata updates. [12C2F implementation report](docs/BranchLab_12C2F_Implementation_Report.md)
 
 Extension 1.17 supports `sql_replay="frame"` on managed repair rounds. It reuses a complete observation within the repair transaction and verifies eligibility for exact result reuse against the historical READ set. [12C3A implementation report](docs/BranchLab_12C3A_Implementation_Report.md)
+
+### Validated semantic plans (1.19)
+
+The default `plan_update="full"` and omitted `plan_protocol` preserve the legacy callback interface. For the versioned interface, start with a **sealed staged graph before initializing effective sets**. The following uses the order provider for the example order graph with execution IDs in `events`.
+
+```python
+from branchlab.semantic_plans import capture_initial_plans, protocol
+from branchlab.graph_generations import LogicalTransaction
+from branchlab.final_commit import repair_to_commit
+from examples.pruning_rules import TASK
+from examples.semantic_plans import order
+from examples.local_reexecution import order_model
+
+config = {k: protocol("order-stub/v1") for k in ("pruning", "svn", "reuse")}
+options = dict(plan_protocol=config, pruning=order, svn=order, reuse=order, plan_origin="stub")
+initial = capture_initial_plans(graph, task=TASK, internal_sql_ids=[events["Q1"], events["Q2"]], **options)
+tx = LogicalTransaction.adopt(graph, task=TASK)
+result = repair_to_commit(tx, order_model, plan_update="validated", observation_mode="incremental",
+                          graph_materialization="batch", **options)
+```
+
+Each provider depends only on the server's semantic view, task and fixed configuration. Change the configuration ID for every provider, prompt or policy change. Execution and edge handles only identify current compiler inputs. The protocol excludes physical versions and run-specific identities. Return `{"scope": view["protocol"]["scope"], "groups": view["needed"], "plan": plan}`, including every requested target even for empty groups. Use `protocol(config_id, independent=True)` only when the provider guarantees semantic independence of disjoint branches and joint sufficiency. A global budget or shared choice requires the default whole-transaction scope. See [the implementation report](docs/BranchLab_12C3C_Implementation_Report.md).
+
