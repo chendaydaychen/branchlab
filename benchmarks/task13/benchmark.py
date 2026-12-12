@@ -20,9 +20,9 @@ def matrix(kind):
             for delay in (0, 100):
                 for scenario in "NPGFDW":
                     yield rows, delay, 0, scenario, None, False
-    elif kind == "plans":
+    elif kind in ("plans", "hits"):
         for delay in (0, 100, 300):
-            for scenario in ("N", "P", "F", "SIGNAL"):
+            for scenario in (("SIGNAL",) if kind == "hits" else ("N", "P", "F", "SIGNAL")):
                 yield 100, 0, delay, scenario, 4 if scenario == "SIGNAL" else None, scenario == "SIGNAL"
     else:
         for rows in (5000, 10000):
@@ -32,7 +32,7 @@ def matrix(kind):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--matrix", choices=("main", "plans", "capacity"), default="main")
+    parser.add_argument("--matrix", choices=("main", "plans", "hits", "capacity"), default="main")
     parser.add_argument("--samples", type=int, default=10)
     parser.add_argument("--catalog", choices=("fresh", "growing"), default="fresh")
     args = parser.parse_args()
@@ -74,6 +74,8 @@ def main():
                         allowed = {expected, "CAPACITY", "DEADLINE", "RETRYABLE_DB_ERROR"} if args.matrix == "capacity" else {expected}
                         if not result["oracle_pass"] or result["outcome"] not in allowed:
                             raise RuntimeError(f"unexpected outcome; sample retained: {result['reason']}")
+                        if args.matrix == "hits" and engine == "BL-Semantic":
+                            assert result["local_repairs"] == 1 and result["plan_calls"] == 3
 
 
 if __name__ == "__main__":

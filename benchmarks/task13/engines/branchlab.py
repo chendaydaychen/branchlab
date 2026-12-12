@@ -22,12 +22,21 @@ class BranchLab:
     def begin(self):
         self.graph = PhysicalGraph(self.db, uuid4().hex, staged=True)
         self.trace["graph"] = self.graph.transaction_id
+        self.relation_names = {}
         for r in self.task.relations:
-            self.graph.register(r.label)
+            name = r.label
+            if getattr(self.task, "validated", False):
+                # The semantic view compares request fields exactly, including
+                # the qualified spelling used by native replay.
+                name = self.db.execute(
+                    "SELECT format('%%I.%%I', %s::text, %s::text)", (r.schema, r.name)
+                ).fetchone()[0]
+            self.relation_names[r] = name
+            self.graph.register(name)
 
     def read(self, event, relation, *, filter=None, predicates=(), controls=(), bindings=()):
         self.calls.check()
-        self.events[event] = self.graph.call_exact("read", event=event, relation=relation.label,
+        self.events[event] = self.graph.call_exact("read", event=event, relation=self.relation_names[relation],
             filter=filter or {}, predicates=predicates, controls=controls, bindings=bindings,
             **({"ordering_controls": True} if controls else {}))["node"]
         return self.events[event]
@@ -40,7 +49,7 @@ class BranchLab:
     def insert(self, event, relation, values, *, bindings=(), controls=()):
         if not relation.write:
             raise Stop("UNDECLARED_WRITE")
-        self.events[event] = self.graph.call_exact("stage_insert", event=event, relation=relation.label,
+        self.events[event] = self.graph.call_exact("stage_insert", event=event, relation=self.relation_names[relation],
             values=values, bindings=bindings, controls=controls,
             **({"ordering_controls": True} if controls else {}))["node"]
         return self.events[event]
