@@ -24,7 +24,9 @@ available(Jsonb *p)
 bool
 bl_generation_operation(const char *op)
 {
-    const char *names[] = {"adopt_transaction","get_transaction","begin_transaction_round",
+    const char *names[] = {"prepare_initial_plans","install_initial_plans",
+        "prepare_candidate_plans","install_candidate_plans",
+        "adopt_transaction","get_transaction","begin_transaction_round",
         "advance_transaction_repair","record_transaction_output","finish_transaction_repair",
         "get_candidate_context","build_candidate_core","build_candidate_semantics",
         "activate_candidate","discard_candidate","cancel_transaction","try_commit_transaction",
@@ -98,6 +100,19 @@ status(Jsonb *p)
         "WHERE g.transaction_id=t.id)) FROM branchlab_g0.logical_transactions t WHERE t.id=($1->>'transaction_id')::uuid",p);
 }
 
+static void
+check_plan_seal(Jsonb *p, bool candidate_graph)
+{
+    if (!strcmp(bl_repair_one("SELECT to_regclass('branchlab_g0.plan_requests') IS NOT NULL",p),"t"))
+        bl_repair_query(candidate_graph ?
+            "SELECT branchlab_g0.plan_check($1->>'scratch','semantics') WHERE "
+            "EXISTS(SELECT 1 FROM branchlab_g0.plan_requests WHERE graph=$1->>'scratch') OR "
+            "EXISTS(SELECT 1 FROM branchlab_g0.plan_reuse_records WHERE graph=$1->>'scratch')" :
+            "SELECT branchlab_g0.plan_check($1->>'graph','semantics') WHERE "
+            "EXISTS(SELECT 1 FROM branchlab_g0.plan_requests WHERE graph=$1->>'graph') OR "
+            "EXISTS(SELECT 1 FROM branchlab_g0.plan_reuse_records WHERE graph=$1->>'graph')",p);
+}
+
 static char *
 adopt(Jsonb *p)
 {
@@ -115,6 +130,10 @@ adopt(Jsonb *p)
         "WHERE g.id=$1->>'graph' AND g.sealed",p,"adoption requires committed complete G2");
     bl_repair_check_source(p);
     bl_pws_validate_history(p);
+    check_plan_seal(p,false);
+    if (!strcmp(bl_repair_one("SELECT to_regclass('branchlab_g0.plan_requests') IS NOT NULL",p),"t"))
+        bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.plan_requests WHERE graph=$1->>'graph' "
+            "AND (settings->'task')::text COLLATE \"C\"<>coalesce($1->'task','{}')::text)",p,"plan task changed");
     p = bl_repair_merge(p,bl_repair_one(
         "INSERT INTO branchlab_g0.logical_transactions(active_graph,backend_start,max_repairs,task,eager) "
         "SELECT id,backend_start,coalesce(($1->>'max_repairs')::int,3),coalesce($1->'task','{}'),"
@@ -292,7 +311,7 @@ build_core(Jsonb *p, Jsonb *scratch)
 
     if (strcmp(bl_repair_one("SELECT $1->>'stage'",p),"G0_READY"))
     {
-        bl_repair_require("SELECT $1->'requested'=$1->'old_core_plan'",args,"different candidate core plan already installed");
+        bl_repair_require("SELECT ($1->'requested')::text COLLATE \"C\"=($1->'old_core_plan')::text",args,"different candidate core plan already installed");
         return "{\"status\":\"G1_READY\",\"duplicate\":true}";
     }
     bl_sets_call("init_effective_sets",scratch);
@@ -334,7 +353,7 @@ build_semantics(Jsonb *p, Jsonb *scratch)
 
     if (!strcmp(bl_repair_one("SELECT $1->>'stage'",p),"G2_READY"))
     {
-        bl_repair_require("SELECT $1->'requested'=$1->'old_semantic_plan'",args,"different candidate semantic plan already installed");
+        bl_repair_require("SELECT ($1->'requested')::text COLLATE \"C\"=($1->'old_semantic_plan')::text",args,"different candidate semantic plan already installed");
         return "{\"status\":\"READY\",\"duplicate\":true}";
     }
     bl_repair_require("SELECT $1->>'stage'='G1_READY'",p,"candidate requires frozen G1");
@@ -349,6 +368,45 @@ build_semantics(Jsonb *p, Jsonb *scratch)
     return "{\"status\":\"READY\"}";
 }
 
+/* The proposal remains private. No client-provided plan reaches a compiler
+ * until the ticket, revision, stage, complete scope and merge have passed. */
+static char *
+plan_stage(Jsonb *p, Jsonb *graph, bool initial, bool prepare)
+{
+    Jsonb *args;
+    bool core;
+    char *reply;
+
+    if (prepare)
+        return bl_repair_one("SELECT branchlab_g0.plan_stage($1,'prepare')",p);
+    args=bl_repair_merge(p,bl_repair_one("SELECT branchlab_g0.plan_stage($1,'install')",p));
+    if (bl_repair_field(args,"duplicate"))
+        return "{\"duplicate\":true}";
+    core=!strcmp(bl_repair_one("SELECT $1->>'phase'",args),"core");
+    if (!initial)
+        reply=core ? build_core(args,graph) : build_semantics(args,graph);
+    else if (core)
+    {
+        bl_sets_call("init_effective_sets",graph);
+        bl_pruning_call("apply_pruning_plan",bl_repair_merge(graph,bl_repair_one(
+            "SELECT jsonb_build_object('plan',$1->'plan')",args)));
+        bl_core_call("build_core_graph",bl_repair_merge(graph,bl_repair_one(
+            "SELECT jsonb_build_object('internal_sql_ids',$1->'internal_sql_ids')",args)));
+        reply="{\"status\":\"G1_READY\"}";
+    }
+    else
+    {
+        bl_semantic_call("install_semantic_nodes",bl_repair_merge(graph,bl_repair_one(
+            "SELECT jsonb_build_object('plan',$1->'svn_plan')",args)));
+        bl_semantic_graph_call("build_semantic_graph",graph);
+        bl_reuse_plan(bl_repair_merge(graph,bl_repair_one(
+            "SELECT jsonb_build_object('plan',$1->'reuse_plan')",args)),true);
+        reply="{\"status\":\"READY\"}";
+    }
+    return bl_repair_one("SELECT $1->'reply'||jsonb_build_object('record_bytes',branchlab_g0.plan_seal($1))",
+        bl_repair_merge(args,psprintf("{\"reply\":%s}",reply)));
+}
+
 static char *
 activate(Jsonb *p)
 {
@@ -361,6 +419,7 @@ activate(Jsonb *p)
         p,"candidate activation requires complete G2 and reuse plan");
     require_committed("SELECT xmin FROM branchlab_g0.semantic_graphs WHERE graph=$1->>'scratch'",
                       p,"activation requires committed candidate G2");
+    check_plan_seal(p,true);
     digest = bl_repair_one("SELECT derived_digest FROM branchlab_g0.transaction_generations "
                            "WHERE graph=$1->>'scratch'",p);
     if (strcmp(digest,derived_fingerprint(p)))
@@ -409,6 +468,16 @@ bl_generation_call(const char *op, Jsonb *p)
         elog(ERROR,"logical transactions require extension 1.9");
     if (!strcmp(op,"adopt_transaction"))
         return adopt(p);
+    if (!strcmp(op,"prepare_initial_plans") || !strcmp(op,"install_initial_plans"))
+    {
+        bool prepare=!strcmp(op,"prepare_initial_plans");
+        bl_pws_keys(p,prepare ? ",graph,phase,task,mode,origin,protocol,internal_sql_ids," :
+                                ",graph,phase,task,nonce,responses,");
+        lock_graph(p);
+        bl_generation_guard(op,p);
+        bl_repair_guard(op,p);
+        return plan_stage(p,graph_payload(p,"graph"),true,prepare);
+    }
     if (!strcmp(op,"get_transaction") || !strcmp(op,"get_commit_receipt"))
         fields = ",transaction_id,";
     else if (!strcmp(op,"try_commit_transaction"))
@@ -419,6 +488,10 @@ bl_generation_call(const char *op, Jsonb *p)
         fields = ",transaction_id,expected_generation,";
     else if (!strcmp(op,"record_transaction_output"))
         fields = ",transaction_id,expected_generation,attempt_id,step_token,output,";
+    else if (!strcmp(op,"prepare_candidate_plans"))
+        fields = ",transaction_id,expected_generation,attempt_id,phase,mode,origin,protocol,regenerate,";
+    else if (!strcmp(op,"install_candidate_plans"))
+        fields = ",transaction_id,expected_generation,attempt_id,phase,nonce,responses,regenerate,";
     else if (!strcmp(op,"get_candidate_context"))
         fields = ",transaction_id,expected_generation,attempt_id,phase,";
     else if (!strcmp(op,"build_candidate_core"))
@@ -491,6 +564,14 @@ bl_generation_call(const char *op, Jsonb *p)
     }
     scratch = graph_payload(p,"scratch");
     check_frozen(p,scratch);
+    if (!strcmp(op,"prepare_candidate_plans") || !strcmp(op,"install_candidate_plans"))
+    {
+        bool prepare=!strcmp(op,"prepare_candidate_plans");
+        if (prepare)
+            bl_repair_require("SELECT ($1->>'phase'='core' AND $1->>'stage'='G0_READY') OR "
+                "($1->>'phase'='semantics' AND $1->>'stage'='G1_READY')",p,"invalid plan preparation stage");
+        return plan_stage(p,scratch,false,prepare);
+    }
     if (!strcmp(op,"get_candidate_context"))
         return context(p,scratch);
     if (!strcmp(op,"activate_candidate"))
@@ -500,6 +581,9 @@ bl_generation_call(const char *op, Jsonb *p)
         bl_frozen_invalidate();
         return result;
     }
+    if (!strcmp(bl_repair_one("SELECT to_regclass('branchlab_g0.plan_requests') IS NOT NULL",p),"t"))
+        bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.plan_requests WHERE graph=$1->>'scratch')",
+            p,"use the prepared plan installation API");
     bl_repair_require("SELECT $1->>'origin' IN ('model','stub','conservative')",p,"provide candidate plan origin");
     if (!strcmp(op,"build_candidate_core"))
         return build_core(p,scratch);

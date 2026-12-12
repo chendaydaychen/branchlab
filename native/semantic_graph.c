@@ -292,7 +292,8 @@ build(Jsonb *p)
     query("INSERT INTO branchlab_g0.semantic_route_coverage SELECT $1->>'graph',data_node_id,via_sql_id,edge_id,target_id,svn_id "
         "FROM jsonb_to_recordset($1->'memberships') AS m(data_node_id bigint,via_sql_id bigint,edge_id bigint,target_id bigint,svn_id int)",q);
     if (!strcmp(one("SELECT to_regclass('branchlab_g0.frozen_graph_revisions') IS NOT NULL",p),"t"))
-        query("INSERT INTO branchlab_g0.frozen_graph_revisions(graph) VALUES($1->>'graph')",p);
+        /* 1.19 may already have published the marker before plan capture. */
+        query("INSERT INTO branchlab_g0.frozen_graph_revisions(graph) VALUES($1->>'graph') ON CONFLICT DO NOTHING",p);
     return status(p);
 }
 

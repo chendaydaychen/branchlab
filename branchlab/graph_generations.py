@@ -29,12 +29,15 @@ class LogicalTransaction:
 
 def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, reuse=None,
                                 plan_origin="model", after_finish=None, after_ready=None, after_activate=None,
-                                refresh=False, observation_mode="full", sql_replay="full", graph_materialization="row"):
+                                refresh=False, observation_mode="full", sql_replay="full", graph_materialization="row",
+                                plan_update="full", plan_protocol=None):
     """Own short transactions on an idle autocommit connection.
 
     Plan callbacks receive server-produced contexts and return a plan or raw JSON.
     Hooks are called after the corresponding database commit.
     """
+    if plan_update not in ("full", "validated") or (plan_update == "validated" and not plan_protocol):
+        raise ValueError("validated plan_update requires explicit plan_protocol")
     if observation_mode not in ("full", "incremental"):
         raise ValueError("observation_mode must be 'full' or 'incremental'")
     if sql_replay not in ("full", "frame"):
@@ -61,6 +64,10 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
             actual_mode="row" if refresh else graph_materialization,
             fallback_reason="strict_refresh_legacy_full_row" if refresh and graph_materialization != "row" else None,
         )
+        force_full = refresh or source["strategy"] == "eager"
+        entry["plan_update_stats"] = dict(requested_mode=plan_update,
+            actual_mode="full" if force_full else plan_update, phases=[],
+            fallback_reason=("strict_refresh" if refresh else "eager") if force_full else None)
         rounds.append(entry)
         started = perf_counter()
         candidate = None
@@ -115,15 +122,20 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
                 return dict(status=observation["status"], rounds=rounds, transaction=transaction.get())
             if after_finish:
                 after_finish(entry["finish"])
-            inputs = call("get_candidate_context", **candidate, phase="core")
-            pruning_plan = plan(pruning, inputs, "pruning", "rules")
-            call("build_candidate_core", **candidate, plan=pruning_plan,
-                 origin=plan_origin if pruning else "conservative")
-            inputs = call("get_candidate_context", **candidate, phase="semantics")
-            svn_plan = plan(svn, inputs, "svn", "rules")
-            reuse_plan = plan(reuse, inputs, "reuse", "contracts")
-            call("build_candidate_semantics", **candidate, svn_plan=svn_plan, reuse_plan=reuse_plan,
-                 origin=plan_origin if svn or reuse else "conservative")
+            if plan_protocol is not None:
+                from .semantic_plans import run_plans
+                run_plans(call, entry, dict(pruning=pruning, svn=svn, reuse=reuse),
+                          plan_protocol, entry["plan_update_stats"]["actual_mode"], plan_origin, **candidate)
+            else:
+                inputs = call("get_candidate_context", **candidate, phase="core")
+                pruning_plan = plan(pruning, inputs, "pruning", "rules")
+                call("build_candidate_core", **candidate, plan=pruning_plan,
+                     origin=plan_origin if pruning else "conservative")
+                inputs = call("get_candidate_context", **candidate, phase="semantics")
+                svn_plan = plan(svn, inputs, "svn", "rules")
+                reuse_plan = plan(reuse, inputs, "reuse", "contracts")
+                call("build_candidate_semantics", **candidate, svn_plan=svn_plan, reuse_plan=reuse_plan,
+                     origin=plan_origin if svn or reuse else "conservative")
             if after_ready:
                 after_ready(entry["finish"])
             entry["activation"] = call("activate_candidate", **candidate)

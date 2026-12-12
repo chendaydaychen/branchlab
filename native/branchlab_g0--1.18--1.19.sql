@@ -72,11 +72,12 @@ REVOKE ALL ON FUNCTION branchlab_g0.plan_request_view(jsonb,jsonb) FROM PUBLIC;
 -- Data version identity is opaque. Dense ranks distinguish observations of
 -- different versions of one logical cell without exposing physical tokens.
 CREATE FUNCTION branchlab_g0.plan_view(g text, task_value jsonb, derived boolean) RETURNS jsonb
-LANGUAGE plpgsql STABLE SET search_path=pg_catalog,branchlab_g0 AS $$
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog,branchlab_g0,pg_temp AS $$
 DECLARE names jsonb; answer jsonb;
 BEGIN
     SELECT jsonb_object_agg(id,event) INTO names FROM nodes WHERE graph=g AND kind<>'Data';
-    IF (SELECT count(*) FROM edges WHERE graph=g AND type='READ') > 100000 THEN
+    IF (SELECT count(*) FROM edges WHERE graph=g AND type='READ') > 100000 OR
+       (SELECT count(*) FROM nodes WHERE graph=g AND kind<>'Data') > 1000 THEN
         RAISE EXCEPTION 'plan read capacity exceeded';
     END IF;
     WITH execs AS MATERIALIZED (SELECT id,kind,event,body FROM nodes WHERE graph=g AND kind<>'Data'),
@@ -248,6 +249,11 @@ BEGIN
     SELECT * INTO old FROM plan_reuse_records WHERE graph=prev AND family=f;
     IF NOT validate THEN why:='full_requested';
     ELSIF NOT FOUND OR old.decision='CONSERVATIVE_EMPTY' THEN why:='missing_record';
+    ELSIF EXISTS(SELECT 1 FROM jsonb_array_elements(v->'tables') tbl,
+        jsonb_array_elements(tbl->'signature') col WHERE col->>2 NOT IN ('20','21','23','1700','16','25','1043'))
+        OR EXISTS(SELECT 1 FROM jsonb_array_elements(v->'nodes') n,jsonb_array_elements(n->'reads') cell
+          WHERE cell->>3 IN ('NaN','Infinity','-Infinity'))
+    THEN why:='unsupported';
     ELSIF old.task::text COLLATE "C"<>(v->'task')::text THEN why:='task_changed';
     ELSIF old.protocol::text COLLATE "C"<>cfg::text THEN why:='config_changed';
     ELSIF old.view_data::text COLLATE "C"=v::text THEN
@@ -322,4 +328,139 @@ BEGIN
     RETURN p;
 END $$;
 REVOKE ALL ON FUNCTION branchlab_g0.plan_merge(text,text,jsonb,jsonb) FROM PUBLIC;
+
+
+CREATE FUNCTION branchlab_g0.plan_stage(p jsonb, action text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path=pg_catalog,branchlab_g0,pg_temp AS $$
+DECLARE
+    initial boolean := NOT (p ? 'scratch');
+    g text := coalesce(p->>'scratch',p->>'graph');
+    prev text := CASE WHEN NOT initial THEN p->>'graph' END;
+    phase_name text := p->>'phase';
+    core boolean := phase_name='core';
+    families text[] := CASE WHEN core THEN ARRAY['pruning'] ELSE ARRAY['svn','reuse'] END;
+    pr plan_requests%ROWTYPE;
+    rev uuid; parent_rev uuid; mapping jsonb; v jsonb; settings_value jsonb; f text;
+    decisions jsonb := '{}'; model_data jsonb := '{}'; plans jsonb := '{}'; item jsonb;
+    tick timestamptz := clock_timestamp(); view_ms float8; map_ms float8;
+    attempt_id uuid := (p->>'attempt_id')::uuid;
+    identity_data jsonb; saved jsonb;
+    retry boolean := coalesce((p->>'regenerate')::boolean,false);
+BEGIN
+    IF phase_name IS NULL OR phase_name NOT IN ('core','semantics') OR
+       jsonb_typeof(p->'task') NOT IN ('object','string') OR NOT (p ? 'task') OR
+       NOT EXISTS(SELECT 1 FROM graphs WHERE id=g AND sealed AND execution_mode='staged')
+    THEN RAISE EXCEPTION 'invalid plan phase, task or graph'; END IF;
+    IF prev IS NOT NULL THEN
+        SELECT revision INTO STRICT parent_rev FROM frozen_graph_revisions WHERE graph=prev FOR SHARE;
+        IF EXISTS(SELECT 1 FROM plan_reuse_records WHERE graph=prev) THEN
+            PERFORM plan_check(prev,'semantics');
+        END IF;
+    END IF;
+    IF retry AND (initial OR core) THEN RAISE EXCEPTION 'invalid fallback phase'; END IF;
+    IF action='prepare' AND core THEN
+        INSERT INTO frozen_graph_revisions(graph) SELECT g WHERE NOT EXISTS(SELECT 1 FROM frozen_graph_revisions WHERE graph=g);
+    END IF;
+    SELECT revision INTO STRICT rev FROM frozen_graph_revisions WHERE graph=g FOR SHARE;
+    SELECT * INTO pr FROM plan_requests WHERE graph=g AND phase=phase_name FOR SHARE;
+    identity_data:=jsonb_build_object('graph',g,'parent',prev,'attempt',attempt_id,'task',p->'task',
+        'generation',coalesce((p->>'generation')::int+1,0),'phase',phase_name);
+    IF action='prepare' THEN
+        IF (jsonb_typeof(p->'protocol')='object' AND (p->'protocol')-ARRAY['pruning','svn','reuse']='{}'
+            AND p->>'mode' IN ('full','validated') AND p->>'origin' IN ('model','stub')) IS NOT TRUE
+        THEN RAISE EXCEPTION 'invalid plan configuration'; END IF;
+        settings_value:=identity_data||jsonb_build_object('protocol',p->'protocol','mode',p->'mode',
+            'origin',p->'origin','internal',p->'internal_sql_ids');
+        IF retry AND pr.graph IS NULL THEN RAISE EXCEPTION 'no partial proposal'; END IF;
+        IF pr.graph IS NULL THEN
+            IF core THEN
+                IF EXISTS(SELECT 1 FROM shared_sets WHERE graph=g) OR EXISTS(SELECT 1 FROM core_graphs WHERE graph=g)
+                 OR EXISTS(SELECT 1 FROM edge_effective_sets WHERE graph=g)
+                THEN RAISE EXCEPTION 'initial capture requires pristine sealed G0'; END IF;
+            ELSE
+                PERFORM plan_check(g,'core');
+                IF NOT EXISTS(SELECT 1 FROM plan_requests WHERE graph=g AND phase='core'
+                    AND (settings-'phase'-'internal')::text COLLATE "C"=(settings_value-'phase'-'internal')::text)
+                   OR EXISTS(SELECT 1 FROM semantic_plans WHERE graph=g)
+                THEN RAISE EXCEPTION 'plan configuration or stage changed'; END IF;
+            END IF;
+            IF prev IS NOT NULL THEN mapping:=plan_mapping(prev,g,attempt_id); END IF;
+            map_ms:=1000*extract(epoch FROM clock_timestamp()-tick);
+            tick:=clock_timestamp();
+            v:=plan_view(g,p->'task',NOT core);
+            view_ms:=1000*extract(epoch FROM clock_timestamp()-tick);
+            tick:=clock_timestamp();
+            FOREACH f IN ARRAY families LOOP
+                item:=plan_decide(g,f,v,p->'protocol'->f,prev,mapping,
+                    prev IS NOT NULL AND p->>'mode'='validated');
+                decisions:=decisions||jsonb_build_object(f,item);
+            END LOOP;
+            INSERT INTO plan_requests(graph,phase,revision,parent_revision,settings,proposal)
+                VALUES(g,phase_name,rev,parent_rev,settings_value,jsonb_build_object(
+                    'view',v,'families',decisions,'map_ms',map_ms,'view_ms',view_ms,
+                    'compare_ms',1000*extract(epoch FROM clock_timestamp()-tick)))
+                RETURNING * INTO pr;
+        ELSIF pr.settings::text COLLATE "C"<>settings_value::text THEN
+            RAISE EXCEPTION 'different plan preparation already exists';
+        END IF;
+    ELSE
+        IF pr.graph IS NULL OR (p->>'nonce')::uuid IS DISTINCT FROM pr.nonce OR
+           (pr.settings-ARRAY['protocol','mode','origin','internal'])::text COLLATE "C"<>identity_data::text OR
+           (jsonb_typeof(p->'responses')='object' AND (p->'responses')-families='{}') IS NOT TRUE
+        THEN RAISE EXCEPTION 'invalid plan proposal or responses'; END IF;
+        SELECT request INTO saved FROM plan_reuse_records WHERE graph=g AND family=families[1];
+        IF saved IS NOT NULL THEN
+            IF saved::text COLLATE "C"<>jsonb_build_array(retry,p->'responses')::text THEN RAISE EXCEPTION 'different plan already installed'; END IF;
+            RETURN jsonb_build_object('duplicate',true);
+        END IF;
+    END IF;
+    IF pr.revision<>rev OR pr.parent_revision IS DISTINCT FROM parent_rev THEN
+        RAISE EXCEPTION 'stale plan proposal';
+    END IF;
+    IF retry AND NOT EXISTS(SELECT 1 FROM jsonb_each(pr.proposal->'families') x
+            WHERE x.value->>'decision'='REGENERATE_GROUPS') THEN
+        RAISE EXCEPTION 'fallback requires partial proposal';
+    END IF;
+    FOREACH f IN ARRAY families LOOP
+        item:=pr.proposal->'families'->f;
+        IF retry THEN
+            item:=plan_decide(g,f,pr.proposal->'view',pr.settings->'protocol'->f,prev,NULL,false)
+                ||jsonb_build_object('reason','identifier_collision');
+        END IF;
+        IF action='prepare' THEN
+            model_data:=model_data||jsonb_build_object(f,item-'retained');
+        ELSE
+            plans:=plans||jsonb_build_object(CASE f WHEN 'pruning' THEN 'plan' ELSE f||'_plan' END,
+                plan_merge(g,f,item,p->'responses'->f));
+        END IF;
+    END LOOP;
+    IF action='prepare' THEN
+        RETURN (pr.proposal-'view'-'families')||jsonb_build_object('nonce',pr.nonce,'families',model_data,
+            'view_bytes',octet_length((pr.proposal->'view')::text),'graph',g,'parent',prev,
+            'request_bytes',pg_column_size(pr.proposal));
+    END IF;
+    RETURN plans||jsonb_build_object('origin',pr.settings->'origin','internal_sql_ids',pr.settings->'internal');
+END $$;
+REVOKE ALL ON FUNCTION branchlab_g0.plan_stage(jsonb,text) FROM PUBLIC;
+
+CREATE FUNCTION branchlab_g0.plan_seal(p jsonb) RETURNS integer
+LANGUAGE plpgsql SET search_path=pg_catalog,branchlab_g0,pg_temp AS $$
+DECLARE g text := coalesce(p->>'scratch',p->>'graph'); storage integer;
+BEGIN
+    INSERT INTO plan_reuse_records
+    SELECT g,f,t.start_xid,r.revision,q.settings->>'parent',q.parent_revision,
+        (q.settings->>'attempt')::uuid,(q.settings->>'generation')::int,q.settings->'task',
+        coalesce(q.settings->'protocol'->f,'null'),q.proposal->'view',
+        p->(CASE WHEN f='pruning' THEN 'plan' ELSE f||'_plan' END),
+        CASE WHEN (p->>'regenerate')::boolean AND d->>'decision'<>'CONSERVATIVE_EMPTY'
+             THEN 'REGENERATE_FULL' ELSE d->>'decision' END,
+        jsonb_build_array(coalesce((p->>'regenerate')::boolean,false),p->'responses')
+    FROM plan_requests q JOIN graphs t ON t.id=q.graph JOIN frozen_graph_revisions r ON r.graph=q.graph,
+         jsonb_each(q.proposal->'families') a(f,d)
+    WHERE q.graph=g AND q.phase=p->>'phase';
+    PERFORM plan_check(g,p->>'phase');
+    SELECT sum(pg_column_size(x)) INTO storage FROM plan_reuse_records x WHERE graph=g;
+    RETURN storage;
+END $$;
+REVOKE ALL ON FUNCTION branchlab_g0.plan_seal(jsonb) FROM PUBLIC;
 
