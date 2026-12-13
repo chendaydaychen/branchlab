@@ -683,3 +683,13 @@ The view's READ arrays hold table OID, complete key, column, exact value, logica
 - `advance_transaction_batch` 与单步操作使用相同的 transaction_id、expected_generation 和 attempt_id。最多前进 32 步，若返回 STEP_DONE 可以继续调用，若返回 NEED_MODEL 需要提交相应的模型输出，READY_TO_FINISH 表示可结束本轮。客户端通过 finish 的 steps 取得所有决定。
 - `SET branchlab_g0.reuse_catalog_plan=on` 在当前后端复用固定目录查询的参数化执行计划。默认关闭。每次仍重新读取对应快照并完成表结构和权限检查。需要还原时可执行 `RESET branchlab_g0.reuse_catalog_plan`。
 - 独立分支模板绑定只接入了 14B 实验工作流，通用计划提供方需要单独定义并验证自己的参数化规则。
+
+### 14D 延迟语义物化（扩展 1.21）
+
+重新构建、安装并重连。现有 1.20 数据库由扩展所有者执行 `ALTER EXTENSION branchlab_g0 UPDATE TO '1.21'`。升级只涉及事务代际元数据表的检查约束；升级期间需取得该表的 DDL 锁。
+
+`branchlab.final_commit.commit_physical(graph)` 是显式选择的第一步。仅用于当前会话内已独立提交封存操作的原始 staged 图，且业务允许在物理证据完全一致时直接提交。不能用于必须经过额外业务审核的任务。客户端需要空闲的 autocommit 连接。操作不接收外部认证证据、模式或自定义事务标识。
+
+- 原生 `try_commit_physical` 强制 strict_version，执行历史模板、私有意图、精确复用、关系锁和新鲜帧检查。成功后在同一个事务里记录 G0_COMMITTED、业务写入及回执。底层返回 PUBLISHED_PENDING_COMMIT 时必须等待实际 COMMIT。Python 包装器负责提交和读取回执。
+- 仅当 Python 包装器返回 REFRESH_REQUIRED，才对同一个已经封存的图构建语义层、托管并调用 repair_to_commit。此时严格尝试已回滚，不再持有业务锁。无需重复 seal 或调用初始模型。参考 benchmarks/task13/engines/branchlab.py。
+- 写入碰撞、不可验证、数据库错误和结果未知均不能当作物理版本变化。特别是 COMMIT_OUTCOME_UNKNOWN 和 COMMIT_CONFIRMED_RECEIPT_UNAVAILABLE 不可自动重执行。已确认的严格提交可使用回执中的 transaction_id 在原连接构造 LogicalTransaction，并读取 get_commit_receipt 或用 commit_once 按严格模式重取回执。再以同一图发起新的物理发布会被托管检查拒绝。
