@@ -3,6 +3,7 @@
 #include "postgres.h"
 #include "access/xact.h"
 #include "executor/spi.h"
+#include "miscadmin.h"
 #include "core_graph.h"
 #include "effective_sets.h"
 #include "graph_generations.h"
@@ -27,7 +28,7 @@ bl_generation_operation(const char *op)
     const char *names[] = {"prepare_initial_plans","install_initial_plans",
         "prepare_candidate_plans","install_candidate_plans",
         "adopt_transaction","get_transaction","begin_transaction_round",
-        "advance_transaction_repair","record_transaction_output","finish_transaction_repair",
+        "advance_transaction_repair","advance_transaction_batch","record_transaction_output","finish_transaction_repair",
         "get_candidate_context","build_candidate_core","build_candidate_semantics",
         "activate_candidate","discard_candidate","cancel_transaction","try_commit_transaction",
         "get_commit_receipt","begin_transaction_refresh","begin_transaction_round_incremental"};
@@ -268,6 +269,41 @@ check_frozen(Jsonb *p, Jsonb *scratch)
         p,"candidate has write collision evidence");
 }
 
+/* The caller holds the managed transaction, candidate and attempt locks.
+ * Use a nested SPI context per step to release intermediate result tables.
+ * Keep the usual attempt expiry, identity and predecessor checks on each step. */
+static char *
+advance_batch(Jsonb *source)
+{
+    MemoryContext outer = CurrentMemoryContext;
+    int i;
+
+    for (i=0; i<32; i++)
+    {
+        char *reply;
+        JsonbValue *status;
+        bool done;
+
+        CHECK_FOR_INTERRUPTS();
+        if (SPI_connect()!=SPI_OK_CONNECT)
+            elog(ERROR,"could not start repair step");
+        reply = bl_repair_call("advance_repair",source);
+        status = bl_repair_field(bl_repair_parse(reply),"status");
+        if (!status || status->type!=jbvString)
+            elog(ERROR,"missing repair status");
+        done = i==31 || status->val.string.len!=9 ||
+               memcmp(status->val.string.val,"STEP_DONE",9)!=0;
+        if (done)
+            reply = MemoryContextStrdup(outer,reply);
+        if (SPI_finish()!=SPI_OK_FINISH)
+            elog(ERROR,"could not release repair step");
+        if (done)
+            return reply;
+    }
+    elog(ERROR,"unexpected repair batch termination");
+    return NULL;
+}
+
 static char *
 replay(const char *op, Jsonb *p, Jsonb *source)
 {
@@ -279,6 +315,8 @@ replay(const char *op, Jsonb *p, Jsonb *source)
     source = bl_repair_merge(source,bl_repair_one(record ?
         "SELECT jsonb_build_object('attempt_id',$1->'attempt_id','step_token',$1->'step_token','output',$1->'output')" :
         "SELECT jsonb_build_object('attempt_id',$1->'attempt_id')",p));
+    if (!strcmp(op,"advance_transaction_batch"))
+        return advance_batch(source);
     result = bl_repair_call(record ? "record_repair_output" : finish ? "finish_repair" : "advance_repair",source);
     if (finish)
     {
@@ -557,7 +595,8 @@ bl_generation_call(const char *op, Jsonb *p)
         bl_repair_query("DELETE FROM branchlab_g0.graphs WHERE id=$1->>'scratch'",p);
         return "{\"status\":\"DISCARDED\"}";
     }
-    if (!strcmp(op,"advance_transaction_repair") || !strcmp(op,"record_transaction_output") ||
+    if (!strcmp(op,"advance_transaction_repair") || !strcmp(op,"advance_transaction_batch") ||
+        !strcmp(op,"record_transaction_output") ||
         !strcmp(op,"finish_transaction_repair"))
     {
         if (!strcmp(op,"record_transaction_output"))

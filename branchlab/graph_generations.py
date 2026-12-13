@@ -30,7 +30,7 @@ class LogicalTransaction:
 def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, reuse=None,
                                 plan_origin="model", after_finish=None, after_ready=None, after_activate=None,
                                 refresh=False, observation_mode="full", sql_replay="full", graph_materialization="row",
-                                plan_update="full", plan_protocol=None):
+                                plan_update="full", plan_protocol=None, batch_steps=False, _one_activation=False):
     """Own short transactions on an idle autocommit connection.
 
     Plan callbacks receive server-produced contexts and return a plan or raw JSON.
@@ -104,7 +104,8 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
                 if observation["status"] == "REPAIR_STARTED":
                     candidate = {"attempt_id": observation["attempt_id"]}
                     while True:
-                        step = call("advance_transaction_repair", **candidate)
+                        step = call("advance_transaction_batch" if batch_steps else "advance_transaction_repair",
+                                    **candidate)
                         if step["status"] == "READY_TO_FINISH":
                             break
                         if step["status"] == "NEED_MODEL":
@@ -142,6 +143,8 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
             entry["total_ms"] = (perf_counter() - started) * 1000
             if after_activate:
                 after_activate(entry["activation"])
+            if _one_activation:
+                return dict(status="ACTIVATED", rounds=rounds, transaction=transaction.get())
         except Exception as error:
             entry["total_ms"] = (perf_counter() - started) * 1000
             return dict(status="FAILED", error=str(error), rounds=rounds, transaction=transaction.get())

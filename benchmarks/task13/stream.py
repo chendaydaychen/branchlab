@@ -11,6 +11,7 @@ from branchlab.exact_json import dumps
 from .concurrent_agents import STRATEGIES, now, sleep_until, trial
 
 CHANGES = {"note": "note=note||'x'", "guard": "n=n+1", "move": "id=id+1"}
+PATHS = ("T-OCC", "baseline", "direct", "fast")
 
 
 def expected(history, timestamp, targets):
@@ -30,6 +31,7 @@ class Stream:
     targets: int
     kind: str
     offsets_ms: tuple
+    execution: str = "baseline"
 
     def write(self, db, task, epoch):
         events = []
@@ -86,6 +88,8 @@ def main():
     parser.add_argument("--trials", type=int, default=1)
     parser.add_argument("--updates", type=int, default=4)
     parser.add_argument("--plan", type=int, default=0)
+    parser.add_argument("--compare-paths", action="store_true",
+                        help="Rotate OCC and three semantic execution paths instead of the 14A strategies")
     args = parser.parse_args()
     if min(args.trials, args.updates) < 1 or args.plan < 0:
         parser.error("positive trials and updates required, plan delay must be nonnegative")
@@ -99,16 +103,19 @@ def main():
                 for k, kind in enumerate(args.kinds):
                     offsets = tuple(round(duration*(.3+1.6*i/args.updates))
                                     for i in range(args.updates)) if kind != "none" else ()
-                    stream = Stream(targets, kind if offsets else "note", offsets)
-                    shift = (index+k) % len(STRATEGIES)
-                    order = STRATEGIES[shift:]+STRATEGIES[:shift]
+                    paths = PATHS if args.compare_paths else STRATEGIES
+                    shift = (index+k) % len(paths)
+                    order = paths[shift:]+paths[:shift]
                     for engine in order:
+                        execution = engine if engine in ("direct", "fast") else "baseline"
+                        stream = Stream(targets, kind if offsets else "note", offsets, execution)
+                        strategy = engine if engine in STRATEGIES else "BL-Semantic"
                         with connections(True) as (db, writer, admin):
-                            batch = trial(db, writer, admin, db.info.dsn, engine, workers, workers,
+                            batch = trial(db, writer, admin, db.info.dsn, strategy, workers, workers,
                                           max(1, round(.8*duration/workers)), 2+round(3*duration/1000),
                                           delay, args.plan, bool(offsets), point_results=True, stream=stream)
                         span = max(j["end_ns"] for j in batch["rows"]) - min(j["arrival_ns"] for j in batch["rows"])
-                        batch.update(cell=cell, kind=kind, offsets_ms=offsets, trial=index, order=order,
+                        batch.update(cell=cell, kind=kind, offsets_ms=offsets, trial=index, order=order, engine=engine,
                                      goodput=batch["on_time"]*1e9/span)
                         out.write(dumps(batch)+"\n")
                         out.flush()

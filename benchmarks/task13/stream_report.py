@@ -9,6 +9,7 @@ from random import Random
 from statistics import median
 
 from .concurrent_agents import STRATEGIES
+from .stream import PATHS
 
 
 def ratio_interval(ratios):
@@ -40,6 +41,9 @@ def summary(batches):
             api[a["operation"]] += a["ms"]
     totals = {name: sum(j[name] or 0 for j in jobs) for name in (
         "model_calls", "plan_calls", "whole_restarts", "local_repairs", "read_refusals")}
+    totals["template_hits"] = sum(len(t.get("template_hits", ())) for j in jobs for t in j["trace"])
+    totals["observations"] = len(rounds)
+    totals["final_attempts"] = sum(j["final_attempts"] or 0 for j in jobs)
     costs = {name: median(j[name] or 0 for j in jobs) for name in (
         "arrival_to_ack_ms", "logical_total_ms", "model_ms", "plan_ms", "initial_plan_ms",
         "validation_ms", "lock_wait_ms")}
@@ -60,7 +64,8 @@ def summary(batches):
                                      for f in p["families"].values()))
 
 
-def report(path):
+def report(path, compare_paths=False):
+    strategies = PATHS if compare_paths else STRATEGIES
     groups = defaultdict(lambda: defaultdict(dict))
     with path.open() as stream:
         for line in stream:
@@ -77,7 +82,7 @@ def report(path):
     for (cell, kind), trials in groups.items():
         signatures = set()
         for pair in trials.values():
-            if set(pair) != set(STRATEGIES):
+            if set(pair) != set(strategies):
                 raise ValueError("missing baseline")
             for b in pair.values():
                 epoch = min(j["arrival_ns"] for j in b["rows"])
@@ -89,13 +94,14 @@ def report(path):
                                 tuple(j["arrival_ns"]-epoch for j in b["rows"])))
         if len(signatures) != 1:
             raise ValueError("unmatched schedules")
-        stats = {e: summary([p[e] for p in trials.values()]) for e in STRATEGIES}
+        stats = {e: summary([p[e] for p in trials.values()]) for e in strategies}
         ratios = {}
-        for engine in STRATEGIES[:2]:
+        for engine in strategies[:-1]:
             if all(p[engine]["goodput"] for p in trials.values()):
-                ratios[engine] = ratio_interval([p["BL-Semantic"]["goodput"]/p[engine]["goodput"]
+                ratios[engine] = ratio_interval([p[strategies[-1]]["goodput"]/p[engine]["goodput"]
                                                  for p in trials.values()])
-        output.append(dict(cell=cell, kind=kind, stats=stats, semantic_goodput_ratio=ratios))
+        output.append(dict(cell=cell, kind=kind, plan_delay_ms=next(iter(signatures))[5],
+                           numerator=strategies[-1], stats=stats, semantic_goodput_ratio=ratios))
     if not output:
         raise ValueError("empty experiment")
     return dict(file=path.name, sha256=hashlib.sha256(path.read_bytes()).hexdigest(), groups=output)
@@ -105,5 +111,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("files", type=Path, nargs="+")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--compare-paths", action="store_true")
     args = parser.parse_args()
-    args.out.write_text(json.dumps([report(p) for p in args.files], indent=2)+"\n")
+    args.out.write_text(json.dumps([report(p, args.compare_paths) for p in args.files], indent=2)+"\n")

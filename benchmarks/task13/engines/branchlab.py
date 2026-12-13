@@ -20,6 +20,7 @@ class BranchLab:
         self.graph = self.tx = None
         self.events = {}
         self.diagnose = diagnose
+        self.execution = getattr(task, "execution", "baseline")
         self.components = frozenset(("C1", "C2", "C3") if semantic else ()) if components is None else components
 
     def begin(self):
@@ -114,6 +115,9 @@ class BranchLab:
             return dict(result, groups=requested)
 
         opts = {name: self.calls.plan(name, branch_plans) for name in names}
+        if self.execution == "fast" and nonnegative and not (self.task.connected or self.task.shared_budget):
+            from ..branch_templates import reuse_template
+            opts = {name: reuse_template(name, provider, self.trace) for name, provider in opts.items()}
         opts.update(plan_protocol={name: protocol("branch-nonnegative-v1" if nonnegative else "branch-select-v1",
                                    independent=not (self.task.connected or self.task.shared_budget))
                                    for name in names}, plan_origin="stub")
@@ -136,8 +140,10 @@ class BranchLab:
                 if self.remaining == 0:
                     raise Stop("REPAIR_LIMIT")
 
+            fast = self.execution == "fast"
             outcome = repair_to_commit(self.tx, self.calls.model, mode="semantic_commit",
-                observation_mode="incremental", sql_replay="full", graph_materialization="batch",
+                certify_first=self.execution != "baseline", batch_steps=fast,
+                observation_mode="incremental", sql_replay="frame" if fast else "full", graph_materialization="batch",
                 plan_update="validated" if getattr(self.task, "validated", False) else "full",
                 after_finish=after_finish, after_activate=self.activated,
                 before_final=lambda _: self.calls.check(), **opts)

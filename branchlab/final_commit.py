@@ -56,13 +56,21 @@ def commit_once(transaction, mode="strict_version", *, expected_generation=None,
     return dict(receipt, physical_commit_ms=commit_ms, client_total_ms=(perf_counter()-started)*1000)
 
 
-def repair_to_commit(transaction, model, *, mode="strict_version", prepare=True, before_final=None, **options):
-    """Run bounded preparation and certification with locks released between attempts."""
+def repair_to_commit(transaction, model, *, mode="strict_version", prepare=True, before_final=None,
+                     certify_first=False, **options):
+    """Optionally try locked semantic certification before spending a repair round.
+
+    Only a rolled-back REFRESH_REQUIRED permits repair. After each activation
+    try the new generation directly. If ordinary observation sees no damage
+    despite a refusal, retain the strict refresh path for physical drift.
+    """
+    if certify_first and (not prepare or mode != "semantic_commit"):
+        raise ValueError("certify_first requires managed semantic_commit")
     state = transaction.get()
     observations = []
     final_attempts = []
     limit = state["max_repairs"] + 2
-    if prepare and state["status"] != "COMMITTED":
+    if prepare and not certify_first and state["status"] != "COMMITTED":
         first = repair_until_observed_valid(transaction, model, **options)
         observations.append(first)
         if first["status"] != "NO_REPAIR_NEEDED":
@@ -76,6 +84,13 @@ def repair_to_commit(transaction, model, *, mode="strict_version", prepare=True,
             return dict(status=result["status"], result=result, preparations=observations, final_attempts=final_attempts)
         if i+1 == limit:
             break
+        if certify_first:
+            repair = repair_until_observed_valid(transaction, model, _one_activation=True, **options)
+            observations.append(repair)
+            if repair["status"] == "ACTIVATED":
+                continue
+            if repair["status"] != "NO_REPAIR_NEEDED":
+                return dict(status=repair["status"], preparations=observations, final_attempts=final_attempts)
         refresh = repair_until_observed_valid(transaction, model, refresh=True, **options)
         observations.append(refresh)
         if refresh["status"] != "NO_REFRESH_NEEDED":

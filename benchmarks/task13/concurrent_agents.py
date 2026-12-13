@@ -29,6 +29,7 @@ class SharedBranches(Branches):
     separate_results: bool = False
     point_results: bool = False
     nonnegative: bool = False
+    execution: str = "baseline"
 
     def destination(self, branch):
         name = f"dest{branch}"
@@ -58,7 +59,8 @@ class SharedBranches(Branches):
 
 def setup(db, jobs, separate_results, point_results=False, stream=None):
     task = SharedBranches("c13_" + uuid4().hex, stream.targets if stream else 4, False,
-                          nonnegative=bool(stream), validated=True, separate_results=separate_results,
+                          nonnegative=bool(stream), execution=stream.execution if stream else "baseline",
+                          validated=True, separate_results=separate_results,
                           point_results=point_results)
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))
     relations = dict.fromkeys(replace(rel, point_key=None) for job in range(1, jobs+1)
