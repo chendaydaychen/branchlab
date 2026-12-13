@@ -693,3 +693,13 @@ The view's READ arrays hold table OID, complete key, column, exact value, logica
 - 原生 `try_commit_physical` 强制 strict_version，执行历史模板、私有意图、精确复用、关系锁和新鲜帧检查。成功后在同一个事务里记录 G0_COMMITTED、业务写入及回执。底层返回 PUBLISHED_PENDING_COMMIT 时必须等待实际 COMMIT。Python 包装器负责提交和读取回执。
 - 仅当 Python 包装器返回 REFRESH_REQUIRED，才对同一个已经封存的图构建语义层、托管并调用 repair_to_commit。此时严格尝试已回滚，不再持有业务锁。无需重复 seal 或调用初始模型。参考 benchmarks/task13/engines/branchlab.py。
 - 写入碰撞、不可验证、数据库错误和结果未知均不能当作物理版本变化。特别是 COMMIT_OUTCOME_UNKNOWN 和 COMMIT_CONFIRMED_RECEIPT_UNAVAILABLE 不可自动重执行。已确认的严格提交可使用回执中的 transaction_id 在原连接构造 LogicalTransaction，并读取 get_commit_receipt 或用 commit_once 按严格模式重取回执。再以同一图发起新的物理发布会被托管检查拒绝。
+
+
+### 14E 首次执行与物理依赖图记录
+
+重新编译原生库并重连即可使用。扩展 SQL 版本仍为 1.21。两个后端设置默认为关闭。
+
+- `SET branchlab_g0.reuse_history_plans = on` 复用三条固定的暂存历史校验查询计划。
+- `SET branchlab_g0.reuse_graph_plans = on` 复用会话归属检查和暂存目标目录检查的查询计划。后者仍显式读取最新目录快照。两项设置每次都执行原有检查，并由 PostgreSQL 管理计划失效。
+- 在空闲的 autocommit 连接上，`read_model_input` 接收原有 `read` 请求和 `model_event`，一次返回实际读取结果和已有模型输出。可在该调用提交后执行模型。
+- `record_model_branch` 接收模型请求、目标暂存 INSERT、自读请求、输出字段 `key` 和目标列 `column`。输出绑定指向刚记录的模型节点，三个步骤在同一个事务内追加原有节点与依赖。任一步骤失败都会回滚这批追加，先前已提交的输入节点可用于重试。完整请求与事件 ID 仍按原规则校验。示例见 `benchmarks/task13/engines/branchlab.py` 中的 `independent_branch`。

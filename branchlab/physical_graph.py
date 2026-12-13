@@ -73,6 +73,19 @@ class PhysicalGraph:
         return self.call_exact("llm", event=event, context=context, inputs=inputs,
                          controls=controls, output=output)["node"]
 
+    def record_branch(self, observed, event, model, context, *, write, own, key, column):
+        """Record a branch whose model consumes the same observed input twice."""
+        inputs = [observed["node"]] * 2
+        previous = observed["previous"]
+        if previous is None:
+            output = model({"context": context, "inputs": [
+                {"node": node, "value": observed["value"]} for node in inputs], "controls": []})
+        else:
+            output = previous["output"]
+        return self.call_exact("record_model_branch",
+                               model=dict(event=event, context=context, output=output, inputs=inputs, controls=[]),
+                               write=write, own=own, key=key, column=column)
+
     def snapshot(self):
         return self.call("snapshot")
 

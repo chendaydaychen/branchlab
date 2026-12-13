@@ -48,6 +48,10 @@ class SharedBranches(Branches):
         branches = self.workflow or tuple((i, Relation(self.schema, f"items{i}")) for i in range(self.targets))
         for i, source in branches:
             dest = self.destination(i)
+            if getattr(engine, "batch_branch", False):
+                predicates = [dict(column="n", op="ge", value=0)] if self.nonnegative else []
+                engine.independent_branch(i, source, dest, self.job_id, predicates)
+                continue
             if self.nonnegative:
                 before = now()
                 choice = engine.read(f"q{i}", source, predicates=[dict(column="n", op="ge", value=0)])
@@ -60,12 +64,20 @@ class SharedBranches(Branches):
             engine.read(f"own{i}", dest, filter={"job_id": self.job_id})
 
 
+def configure_graph_plans(db, execution):
+    if execution in ("cached", "cold", "warm", "lazy", "reuse", "batched"):
+        db.execute("SET branchlab_g0.reuse_catalog_plan = on")
+    if execution in ("reuse", "batched"):
+        db.execute("SET branchlab_g0.reuse_history_plans = on")
+        db.execute("SET branchlab_g0.reuse_graph_plans = on")
+
+
 def setup(db, jobs, separate_results, point_results=False, stream=None):
     task = SharedBranches("c13_" + uuid4().hex, stream.targets if stream else 4, False,
                           nonnegative=bool(stream), execution=stream.execution if stream else "baseline",
                           validated=True, separate_results=separate_results,
                           point_results=point_results)
-    if task.execution in ("cold", "warm", "lazy"):
+    if task.execution in ("cold", "warm", "lazy", "reuse", "batched"):
         task = replace(task, templates=WorkflowTemplates(),
                        workflow=tuple((i, Relation(task.schema, f"items{i}")) for i in range(task.targets)))
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))
@@ -148,7 +160,7 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
         if precondition:
             # A distinct session and job. Only the template slot survives into the measured pool.
             with psycopg.connect(dsn, autocommit=True) as seed:
-                seed.execute("SET branchlab_g0.reuse_catalog_plan = on")
+                configure_graph_plans(seed, task.execution)
                 seed_task = task if task.execution == "warm" else replace(task, templates=None)
                 row = run(seed, None, seed_task, strategy, model_delay=model, plan_delay=plan,
                           deadline_s=deadline_s, verify=False)
@@ -170,8 +182,7 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
             clients = SimpleQueue()
             for _ in range(concurrency):
                 client = stack.enter_context(psycopg.connect(dsn, autocommit=True))
-                if task.execution in ("cached", "cold", "warm", "lazy"):
-                    client.execute("SET branchlab_g0.reuse_catalog_plan = on")
+                configure_graph_plans(client, task.execution)
                 clients.put(client)
             epoch = now() + 200_000_000
 

@@ -129,6 +129,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
             e.begin()
             task.execute(e, lambda ev: schedule.notify(ev, attempt))
             t["initial_execution_ms"] = ms(t["start_ns"])
+            t["initial_callback_ms"] = sum(c["ms"] for c in t["calls"])
             status = e.finish()
         except (Stop, psycopg.Error) as exc:
             status = outcome_error(exc)

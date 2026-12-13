@@ -15,6 +15,7 @@ PATHS = ("T-OCC", "baseline", "direct", "fast")
 CATALOG_PATHS = ("T-OCC", "baseline", "fast", "cached")
 TEMPLATE_PATHS = ("T-OCC", "cached", "cold", "warm")
 LAZY_PATHS = ("T-OCC", "cold", "warm", "lazy")
+GRAPH_PATHS = ("T-OCC", "lazy", "reuse", "batched")
 
 
 def expected(history, timestamp, targets):
@@ -103,6 +104,8 @@ def main():
                          help="Compare transaction-local, shared cold and shared warm plans against OCC")
     compare.add_argument("--compare-lazy", action="store_true",
                          help="Compare strict-first deferred plans with cold and warm semantic templates")
+    compare.add_argument("--compare-graph", action="store_true",
+                         help="Compare OCC, strict-first, graph plan reuse and batched branch recording")
     args = parser.parse_args()
     if min(args.trials, args.updates) < 1 or args.plan < 0:
         parser.error("positive trials and updates required, plan delay must be nonnegative")
@@ -125,6 +128,8 @@ def main():
                         paths = TEMPLATE_PATHS
                     if args.compare_lazy:
                         paths = LAZY_PATHS
+                    if args.compare_graph:
+                        paths = GRAPH_PATHS
                     shift = (index+k) % len(paths)
                     order = paths[shift:]+paths[:shift]
                     for engine in order:
@@ -135,7 +140,7 @@ def main():
                             batch = trial(db, writer, admin, db.info.dsn, strategy, workers, workers,
                                           max(1, round(.8*duration/workers)), 2+round(3*duration/1000),
                                           delay, args.plan, bool(offsets), point_results=True, stream=stream,
-                                          precondition=args.compare_templates or args.compare_lazy)
+                                          precondition=args.compare_templates or args.compare_lazy or args.compare_graph)
                         span = max(j["end_ns"] for j in batch["rows"]) - min(j["arrival_ns"] for j in batch["rows"])
                         batch.update(cell=cell, kind=kind, offsets_ms=offsets, trial=index, order=order, engine=engine,
                                      goodput=batch["on_time"]*1e9/span)

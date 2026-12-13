@@ -33,8 +33,9 @@ class BranchLab:
         self.events = {}
         self.diagnose = diagnose
         self.execution = getattr(task, "execution", "baseline")
-        self.lazy = self.execution == "lazy" and semantic
-        if self.execution in ("cached", "cold", "warm", "lazy"):
+        self.batch_branch = self.execution == "batched" and semantic
+        self.lazy = self.execution in ("lazy", "reuse", "batched") and semantic
+        if self.execution in ("cached", "cold", "warm", "lazy", "reuse", "batched"):
             self.execution = "fast"
         self.components = frozenset(("C1", "C2", "C3") if semantic else ()) if components is None else components
 
@@ -55,6 +56,28 @@ class BranchLab:
                 self.graph.register(name)
             else:
                 self.graph.call_exact("register_point", relation=name, point_key=r.point_key)
+
+    def independent_branch(self, index, source, dest, job_id, predicates):
+        if not dest.write:
+            raise Stop("UNDECLARED_WRITE")
+        q, m, w, own = (f"{prefix}{index}" for prefix in ("q", "m", "w", "own"))
+        self.calls.check()
+        before = now()
+        observed = self.graph.call_exact("read_model_input", model_event=m,
+            read=dict(event=q, relation=self.relation_names[source], filter={},
+                      predicates=predicates, controls=[], bindings=[]))
+        self.trace.setdefault("input_windows", []).append([before, now()])
+        self.events[q] = observed["node"]
+
+        def model(context):
+            return self.calls.model(m, context)
+
+        result = self.graph.record_branch(observed, m, model, "select first",
+            write=dict(event=w, relation=self.relation_names[dest], values={"job_id": job_id}),
+            own=dict(event=own, relation=self.relation_names[dest], filter={"job_id": job_id},
+                     predicates=[], controls=[], bindings=[]),
+            key="id", column="item_id")
+        self.events.update({m: result["model"]["node"], w: result["write"]["node"], own: result["own"]["node"]})
 
     def read(self, event, relation, *, filter=None, predicates=(), controls=(), bindings=()):
         self.calls.check()

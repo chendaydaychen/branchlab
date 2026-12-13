@@ -32,11 +32,19 @@
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
 
+bool bl_reuse_history_plans = false;
+bool bl_reuse_graph_plans = false;
 static bool reuse_catalog_plan = false;
 
 void
 _PG_init(void)
 {
+    DefineCustomBoolVariable("branchlab_g0.reuse_graph_plans",
+        "Reuse session ownership and staged target validation plans.",
+        NULL, &bl_reuse_graph_plans, false, PGC_USERSET, 0, NULL, NULL, NULL);
+    DefineCustomBoolVariable("branchlab_g0.reuse_history_plans",
+        "Reuse fixed staged history validation plans, never their results.",
+        NULL, &bl_reuse_history_plans, false, PGC_USERSET, 0, NULL, NULL, NULL);
     DefineCustomBoolVariable("branchlab_g0.reuse_catalog_plan",
         "Reuse the parameterized relation validation plan, never its results.",
         NULL, &reuse_catalog_plan, false, PGC_USERSET, 0, NULL, NULL, NULL);
@@ -123,16 +131,40 @@ field(Jsonb *p, const char *key, bool required)
     return pnstrdup(v->val.string.val, v->val.string.len);
 }
 
+/* One backend-local slot per fixed SQL statement and parameter type.
+ * Never retain values, results, permissions or snapshots between calls. */
+void
+bl_run_graph_plan(SPIPlanPtr *slot,const char *sql,Oid type,Datum value,bool latest)
+{
+    int rc;
+    if (!*slot)
+    {
+        SPIPlanPtr plan=SPI_prepare_cursor(sql,1,&type,CURSOR_OPT_GENERIC_PLAN);
+        if (!plan || SPI_keepplan(plan)!=0)
+            elog(ERROR,"could not prepare graph validation");
+        *slot=plan;
+    }
+    rc=latest ? SPI_execute_snapshot(*slot,&value,NULL,GetLatestSnapshot(),InvalidSnapshot,true,false,0)
+              : SPI_execute_plan(*slot,&value,NULL,false,0);
+    if (rc<0)
+        elog(ERROR,"graph validation query failed");
+}
+
 static void
 check_graph(Jsonb *p, bool mutable)
 {
+    static SPIPlanPtr plans[2];
     char *sealed;
-    field(p, "graph", true);
-    run(psprintf("SELECT sealed FROM branchlab_g0.graphs WHERE id=$1->>'graph' "
+    const char *sql = psprintf("SELECT sealed FROM branchlab_g0.graphs WHERE id=$1->>'graph' "
         "AND owner=session_user AND backend=pg_backend_pid() "
         "AND backend_start=(SELECT backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()) "
         "AND (%s OR pg_current_xact_id()::text::numeric-start_xid::text::numeric < 1000000000) "
-        "FOR UPDATE", mutable ? "false" : "true"), p);
+        "FOR UPDATE", mutable ? "false" : "true");
+    field(p, "graph", true);
+    if (bl_reuse_graph_plans)
+        bl_run_graph_plan(&plans[mutable],sql,JSONBOID,JsonbPGetDatum(p),false);
+    else
+        run(sql,p);
     if (SPI_processed != 1)
         elog(ERROR, "graph missing or belongs to another session");
     sealed = cell(0, 1);
@@ -624,7 +656,7 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
     if (staged) bl_pws_validate_history(p);
     field(p, "relation", true);
     name = staged ? bl_g0_validate_current_relation(p,&pk,&oid) : bl_g0_validate_relation(p, false, insert, &pk, &oid);
-    if (staged && (stage || bl_pws_has_table(p,(Oid)pg_strtoint64(oid)))) bl_pws_validate_target(p,oid);
+    if (staged && (stage || bl_pws_has_table(p,(Oid)pg_strtoint64(oid)))) bl_pws_validate_target(oid);
     if (stage) normalized=bl_pws_normalize(p,name,oid);
     if (staged)
     {
@@ -881,6 +913,60 @@ execute_llm(Jsonb *p)
     return psprintf("{\"node\":%s,\"duplicate\":false}", node);
 }
 
+/* Instantiate the staged branch using the same requests, evidence and
+ * validation as the individual operations. The model runs between calls. */
+static char *
+read_model_input(Jsonb *p)
+{
+    Jsonb *read;
+    char *result;
+
+    bl_pws_keys(p,",graph,read,model_event,");
+    field(p,"model_event",true);
+    if (!bl_pws_is_staged(p))
+        elog(ERROR,"model input requires a staged graph");
+    read=bl_repair_parse(scalar("SELECT $1->'read' || jsonb_build_object('graph',$1->'graph') "
+                              "WHERE jsonb_typeof($1->'read')='object' AND NOT ($1->'read' ? 'graph')",p));
+    result=execute_sql(read,false,false,NULL);
+    p=bl_repair_merge(p,result);
+    return scalar("SELECT jsonb_build_object('node',q.id,'value',q.body->'result_ref',"
+                  "'previous',(SELECT jsonb_build_object('output',m.body->'output_ref') FROM branchlab_g0.nodes m "
+                  "WHERE m.graph=q.graph AND m.event=$1->>'model_event')) "
+                  "FROM branchlab_g0.nodes q WHERE q.graph=$1->>'graph' AND q.id=($1->>'node')::bigint",p);
+}
+
+static char *
+record_model_branch(Jsonb *p)
+{
+    Jsonb *model,*write,*own;
+    char *selection,*staged,*observed;
+
+    bl_pws_keys(p,",graph,model,write,own,key,column,");
+    field(p,"key",true);
+    field(p,"column",true);
+    if (!bl_pws_is_staged(p))
+        elog(ERROR,"model branch requires a staged graph");
+    bl_repair_require("SELECT bool_and(coalesce(jsonb_typeof(s)='object' AND NOT(s ? 'graph'),false)) "
+                      "FROM (VALUES ($1->'model'),($1->'write'),($1->'own')) v(s)",p,
+                      "branch requests must be objects scoped to the outer graph");
+    model=bl_repair_parse(scalar("SELECT $1->'model' || jsonb_build_object('graph',$1->'graph')",p));
+    bl_pws_keys(model,",graph,event,context,output,inputs,controls,ordering_controls,");
+    write=bl_repair_parse(scalar("SELECT $1->'write' || jsonb_build_object('graph',$1->'graph')",p));
+    bl_pws_keys(write,",graph,event,relation,values,");
+    own=bl_repair_parse(scalar("SELECT $1->'own' || jsonb_build_object('graph',$1->'graph')",p));
+    bl_pws_keys(own,",graph,event,relation,filter,predicates,bindings,controls,");
+
+    bl_repair_require("SELECT coalesce(($1->'write'->>'relation')=($1->'own'->>'relation'),false)",
+                      p,"branch must read the staged target");
+    selection=execute_llm(model);
+    p=bl_repair_merge(p,selection);
+    write=bl_repair_merge(write,scalar("SELECT jsonb_build_object('bindings',jsonb_build_array("
+                                      "jsonb_build_object('node',$1->'node','key',$1->'key','column',$1->'column')),'controls','[]'::jsonb)",p));
+    staged=execute_sql(write,true,true,NULL);
+    observed=execute_sql(own,false,false,NULL);
+    return psprintf("{\"model\":%s,\"write\":%s,\"own\":%s}",selection,staged,observed);
+}
+
 char *
 bl_repair_resolve_template(Jsonb *p, bool writing)
 {
@@ -943,7 +1029,8 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
     else
     {
         bool mutate = !strcmp(op,"register") || !strcmp(op,"register_point") || !strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert") ||
-                      !strcmp(op,"llm") || !strcmp(op,"add_edge");
+                      !strcmp(op,"llm") || !strcmp(op,"read_model_input") ||
+                      !strcmp(op,"record_model_branch") || !strcmp(op,"add_edge");
         check_graph(p, mutate);
         bl_generation_guard(op,p);
         bl_repair_guard(op,p);
@@ -986,7 +1073,7 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
             bl_g0_validate_relation(p, true, false, &pk, &oid);
             if (point)
             {
-                bl_pws_validate_target(p,oid);
+                bl_pws_validate_target(oid);
                 bl_repair_query(psprintf("UPDATE branchlab_g0.relations r SET point_key=($1->>'point_key')::integer "
                     "WHERE graph=$1->>'graph' AND relid=%s::oid AND cardinality(pk)=1 "
                     "AND EXISTS(SELECT 1 FROM jsonb_array_elements(r.signature) a WHERE a->>1=pk[1] AND a->>2='23')",oid),p);
@@ -996,6 +1083,10 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         }
         else if (!strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert"))
             out = execute_sql(p, strcmp(op,"read")!=0,!strcmp(op,"stage_insert"),NULL);
+        else if (!strcmp(op,"read_model_input"))
+            out = read_model_input(p);
+        else if (!strcmp(op,"record_model_branch"))
+            out = record_model_branch(p);
         else if (!strcmp(op,"llm"))
             out = execute_llm(p);
         else if (!strcmp(op,"seal"))

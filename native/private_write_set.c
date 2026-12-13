@@ -4,6 +4,7 @@
 #include "executor/spi.h"
 #include "utils/builtins.h"
 #include "utils/jsonb.h"
+#include "utils/snapmgr.h"
 #include "execution_helpers.h"
 #include "private_write_set.h"
 
@@ -75,23 +76,35 @@ bl_pws_has_table(Jsonb *p,Oid oid)
 }
 
 void
-bl_pws_validate_target(Jsonb *p,const char *oid)
+bl_pws_validate_target(const char *oid)
 {
     /* Latest catalog only; business snapshots remain the source statement / RR. */
-    bl_g0_run_current_catalog(psprintf(
-        "SELECT has_table_privilege(session_user,%s::oid,'SELECT') AND has_table_privilege(session_user,%s::oid,'INSERT') "
-        "AND NOT EXISTS(SELECT 1 FROM pg_attrdef WHERE adrelid=%s::oid) "
+    static SPIPlanPtr target;
+    static const char sql[] =
+        "SELECT has_table_privilege(session_user,$1::oid,'SELECT') AND has_table_privilege(session_user,$1::oid,'INSERT') "
+        "AND NOT EXISTS(SELECT 1 FROM pg_attrdef WHERE adrelid=$1::oid) "
         "AND NOT EXISTS(SELECT 1 FROM pg_attribute a LEFT JOIN pg_collation co ON co.oid=a.attcollation "
-        "WHERE a.attrelid=%s::oid AND a.attnum>0 AND NOT a.attisdropped AND (a.attgenerated<>'' OR a.attidentity<>'' "
+        "WHERE a.attrelid=$1::oid AND a.attnum>0 AND NOT a.attisdropped AND (a.attgenerated<>'' OR a.attidentity<>'' "
         "OR a.atttypid NOT IN (20,21,23,1700,16,25,1043) OR (a.attcollation<>0 AND NOT co.collisdeterministic))) "
-        "AND NOT EXISTS(SELECT 1 FROM pg_constraint WHERE (conrelid=%s::oid AND contype IN ('f','c','u','x')) OR (confrelid=%s::oid AND contype='f')) "
-        "AND NOT EXISTS(SELECT 1 FROM pg_index WHERE indrelid=%s::oid AND (indexprs IS NOT NULL OR indpred IS NOT NULL OR "
+        "AND NOT EXISTS(SELECT 1 FROM pg_constraint WHERE (conrelid=$1::oid AND contype IN ('f','c','u','x')) OR (confrelid=$1::oid AND contype='f')) "
+        "AND NOT EXISTS(SELECT 1 FROM pg_index WHERE indrelid=$1::oid AND (indexprs IS NOT NULL OR indpred IS NOT NULL OR "
         "indisexclusion OR indisunique AND NOT indisprimary)) "
         "AND EXISTS(SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid JOIN pg_am am ON am.oid=c.relam "
-        "WHERE i.indrelid=%s::oid AND i.indisprimary AND i.indisvalid AND i.indisready AND i.indimmediate AND am.amname='btree' "
+        "WHERE i.indrelid=$1::oid AND i.indisprimary AND i.indisvalid AND i.indisready AND i.indimmediate AND am.amname='btree' "
         "AND NOT EXISTS(SELECT 1 FROM unnest(i.indclass) o(oid) JOIN pg_opclass op ON op.oid=o.oid "
         "WHERE op.opcnamespace<>'pg_catalog'::regnamespace OR NOT op.opcdefault OR op.opcname NOT IN "
-        "('int2_ops','int4_ops','int8_ops','numeric_ops','bool_ops','text_ops','varchar_ops')))",oid,oid,oid,oid,oid,oid,oid,oid),p);
+        "('int2_ops','int4_ops','int8_ops','numeric_ops','bool_ops','text_ops','varchar_ops')))";
+    if (bl_reuse_graph_plans)
+        bl_run_graph_plan(&target,sql,OIDOID,ObjectIdGetDatum(atooid(oid)),true);
+    else
+    {
+        Oid type=OIDOID;
+        Datum value=ObjectIdGetDatum(atooid(oid));
+        SPIPlanPtr plan=SPI_prepare(sql,1,&type);
+        if (!plan || SPI_execute_snapshot(plan,&value,NULL,GetLatestSnapshot(),InvalidSnapshot,true,false,0)<0)
+            elog(ERROR,"current staged target validation failed");
+        SPI_freeplan(plan);
+    }
     if (SPI_processed!=1 || strcmp(cell(1),"t"))
         elog(ERROR,"unsupported staged target: require SELECT/INSERT, exact supported columns, default B-tree PK only, no defaults/generated/FK/CHECK/other unique/exclusion/partial/expression indexes");
 }
@@ -155,11 +168,30 @@ bl_pws_add(Jsonb *p,const char *node,const char *oid,const char *row,const char 
         quote_literal_cstr(uuid),quote_literal_cstr(psprintf("staged:%s",uuid))),q);
 }
 
+/* Each slot belongs to one fixed statement below. PostgreSQL owns plan
+ * invalidation. Re-execute with the current graph and normal SPI snapshots. */
+static void
+check_history(SPIPlanPtr *slot,const char *sql,Jsonb *p,const char *message)
+{
+    Datum value=JsonbPGetDatum(p);
+
+    if (!bl_reuse_history_plans)
+    {
+        require_true(sql,p,message);
+        return;
+    }
+    bl_run_graph_plan(slot,sql,JSONBOID,value,false);
+    if (SPI_processed!=1 || strcmp(cell(1),"t"))
+        elog(ERROR,"%s",message);
+}
+
 void
 bl_pws_validate_history(Jsonb *p)
 {
+    static SPIPlanPtr scope, intents, provenance;
+
     if (!bl_pws_is_staged(p)) return;
-    require_true(
+    check_history(&scope,
         "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.nodes q "
         "JOIN branchlab_g0.relations r ON r.graph=q.graph AND r.relid=(q.body->'logical_dependencies'->0->>'table_id')::oid "
         "LEFT JOIN branchlab_g0.private_write_set w ON w.graph=q.graph AND w.producer_sql_id=q.id "
@@ -168,7 +200,7 @@ bl_pws_validate_history(Jsonb *p)
         "(q.body ? 'point_key' AND (CASE WHEN q.body->>'write_mode'='staged' THEN w.row_id "
         "ELSE q.body->'logical_dependencies'->0->'filter' END)->pk[1] IS DISTINCT FROM q.body->'point_key')))",
         p,"inconsistent point key scope in SQL or write history");
-    require_true(
+    check_history(&intents,
         "SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.nodes q LEFT JOIN branchlab_g0.private_write_set w ON w.graph=q.graph AND w.producer_sql_id=q.id "
         "WHERE q.graph=$1->>'graph' AND q.kind='SQL' AND ("
         "jsonb_typeof(q.body->'visible_intent_refs') IS DISTINCT FROM 'array' OR "
@@ -187,7 +219,7 @@ bl_pws_validate_history(Jsonb *p)
         "EXISTS(SELECT 1 FROM jsonb_each(w.row_value) v WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r.signature) a WHERE a->>1=v.key)) OR "
         "(SELECT count(*) FROM branchlab_g0.edges e WHERE e.graph=w.graph AND e.src=w.producer_sql_id AND e.type='WRITE')<>jsonb_array_length(r.signature)))",
         p,"inconsistent staged SQL/intent/visible refs/write-set history");
-    require_true(
+    check_history(&provenance,
         "WITH private_nodes AS MATERIALIZED (SELECT graph,id,kind,body FROM branchlab_g0.nodes "
         "WHERE graph=$1->>'graph' AND (body->>'version_source'='private_intent' OR "
         "(kind='Data' AND (body->>'producer' IS NOT NULL OR body->>'version_ref' LIKE 'staged:%')))) "

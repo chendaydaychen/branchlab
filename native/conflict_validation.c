@@ -169,7 +169,7 @@ lock_sources(Jsonb *p, bool staged, bool incremental, int *table_count)
         sources[i].name=bl_g0_validate_current_relation(q,&sources[i].pk,&oid);
         if ((Oid)pg_strtoint64(oid)!=sources[i].oid) elog(ERROR,"registered relation was replaced");
         sources[i].point_where=bl_point_predicate(p,oid,true);
-        if (staged && bl_pws_has_table(p,sources[i].oid)) bl_pws_validate_target(p,oid);
+        if (staged && bl_pws_has_table(p,sources[i].oid)) bl_pws_validate_target(oid);
     }
     return sources;
 }

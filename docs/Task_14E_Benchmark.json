@@ -1,0 +1,1152 @@
+[
+  {
+    "file": "main.jsonl",
+    "sha256": "00d85c025de144fdc28f4e50dfc92e81adb776dc05565d1e7470b633ac61b077",
+    "groups": [
+      {
+        "cell": "4/4/250",
+        "kind": "none",
+        "plan_delay_ms": 100,
+        "offsets_ms": [],
+        "numerator": "batched",
+        "stats": {
+          "T-OCC": {
+            "batches": 10,
+            "jobs": 40,
+            "on_time": 40,
+            "goodput": 2.3610727183760756,
+            "outcomes": {
+              "COMMITTED": 40
+            },
+            "totals": {
+              "model_calls": 160,
+              "plan_calls": 0,
+              "whole_restarts": 0,
+              "local_repairs": 0,
+              "read_refusals": 0,
+              "template_hits": 0,
+              "observations": 0,
+              "final_attempts": 40
+            },
+            "median": {
+              "arrival_to_ack_ms": 1092.6286384999999,
+              "logical_total_ms": 1089.252632,
+              "model_ms": 1002.2214740000001,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 0.0,
+              "validation_ms": 14.0530165,
+              "lock_wait_ms": 2.2656080000000003,
+              "residual_ms": 86.85633649999994,
+              "initial_residual_ms": 53.567059500000084,
+              "preflight_ms": 0.0,
+              "lock_and_catalog_ms": 0.0
+            },
+            "calls_per_on_time": 4.0,
+            "writer_requests": 0,
+            "writer_commits": 0,
+            "writer_errors": {},
+            "writer_ack_ms": null,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 0,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {},
+              "seed_plan_calls": 0,
+              "seed_ms": 1087.6886905,
+              "initial_family_bindings": 0,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 695.538844375,
+              "wait_max_ms": 0,
+              "wait_total_ms": 0,
+              "first_job_ack_ms": 1093.612641
+            }
+          },
+          "lazy": {
+            "batches": 10,
+            "jobs": 40,
+            "on_time": 40,
+            "goodput": 2.11105291134539,
+            "outcomes": {
+              "COMMITTED": 40
+            },
+            "totals": {
+              "model_calls": 160,
+              "plan_calls": 0,
+              "whole_restarts": 0,
+              "local_repairs": 0,
+              "read_refusals": 0,
+              "template_hits": 0,
+              "observations": 0,
+              "final_attempts": 40
+            },
+            "median": {
+              "arrival_to_ack_ms": 1281.826538,
+              "logical_total_ms": 1278.7564115,
+              "model_ms": 1002.128968,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 0.0,
+              "validation_ms": 4.050386,
+              "lock_wait_ms": 0.0774195,
+              "residual_ms": 276.6194805,
+              "initial_residual_ms": 229.13303499999995,
+              "preflight_ms": 12.464573999999999,
+              "lock_and_catalog_ms": 17.4945775
+            },
+            "calls_per_on_time": 4.0,
+            "writer_requests": 0,
+            "writer_commits": 0,
+            "writer_errors": {},
+            "writer_ack_ms": null,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 0,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {},
+              "seed_plan_calls": 0,
+              "seed_ms": 1272.655446,
+              "initial_family_bindings": 0,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 791.745877125,
+              "wait_max_ms": 0,
+              "wait_total_ms": 0,
+              "first_job_ack_ms": 1287.832791
+            },
+            "physical": {
+              "status": {
+                "COMMITTED": 40
+              },
+              "seal_ms": 5.110485499999999,
+              "attempt_ms": 42.2309115
+            }
+          },
+          "reuse": {
+            "batches": 10,
+            "jobs": 40,
+            "on_time": 40,
+            "goodput": 2.1803063095335258,
+            "outcomes": {
+              "COMMITTED": 40
+            },
+            "totals": {
+              "model_calls": 160,
+              "plan_calls": 0,
+              "whole_restarts": 0,
+              "local_repairs": 0,
+              "read_refusals": 0,
+              "template_hits": 0,
+              "observations": 0,
+              "final_attempts": 40
+            },
+            "median": {
+              "arrival_to_ack_ms": 1235.630746,
+              "logical_total_ms": 1232.259078,
+              "model_ms": 1002.1886295,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 0.0,
+              "validation_ms": 4.1485555000000005,
+              "lock_wait_ms": 0.076289,
+              "residual_ms": 229.57376699999998,
+              "initial_residual_ms": 187.71536049999992,
+              "preflight_ms": 10.720724,
+              "lock_and_catalog_ms": 15.987791999999999
+            },
+            "calls_per_on_time": 4.0,
+            "writer_requests": 0,
+            "writer_commits": 0,
+            "writer_errors": {},
+            "writer_ack_ms": null,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 0,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {},
+              "seed_plan_calls": 0,
+              "seed_ms": 1226.395796,
+              "initial_family_bindings": 0,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 765.10090325,
+              "wait_max_ms": 0,
+              "wait_total_ms": 0,
+              "first_job_ack_ms": 1238.652063
+            },
+            "physical": {
+              "status": {
+                "COMMITTED": 40
+              },
+              "seal_ms": 2.7033715000000003,
+              "attempt_ms": 39.112826999999996
+            }
+          },
+          "batched": {
+            "batches": 10,
+            "jobs": 40,
+            "on_time": 40,
+            "goodput": 2.195707909036154,
+            "outcomes": {
+              "COMMITTED": 40
+            },
+            "totals": {
+              "model_calls": 160,
+              "plan_calls": 0,
+              "whole_restarts": 0,
+              "local_repairs": 0,
+              "read_refusals": 0,
+              "template_hits": 0,
+              "observations": 0,
+              "final_attempts": 40
+            },
+            "median": {
+              "arrival_to_ack_ms": 1223.347476,
+              "logical_total_ms": 1220.1951945,
+              "model_ms": 1002.1764835,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 0.0,
+              "validation_ms": 4.162754,
+              "lock_wait_ms": 0.079242,
+              "residual_ms": 218.0101555000001,
+              "initial_residual_ms": 175.90628549999997,
+              "preflight_ms": 10.345633,
+              "lock_and_catalog_ms": 15.9112915
+            },
+            "calls_per_on_time": 4.0,
+            "writer_requests": 0,
+            "writer_commits": 0,
+            "writer_errors": {},
+            "writer_ack_ms": null,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 0,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {},
+              "seed_plan_calls": 0,
+              "seed_ms": 1215.8361885,
+              "initial_family_bindings": 0,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 759.40270975,
+              "wait_max_ms": 0,
+              "wait_total_ms": 0,
+              "first_job_ack_ms": 1225.273023
+            },
+            "physical": {
+              "status": {
+                "COMMITTED": 40
+              },
+              "seal_ms": 3.1182980000000002,
+              "attempt_ms": 38.7313685
+            }
+          }
+        },
+        "semantic_goodput_ratio": {
+          "T-OCC": {
+            "median": 0.9314154774526939,
+            "pairs": 10,
+            "bootstrap95": [
+              0.9287219983315772,
+              0.9329121211242103
+            ]
+          },
+          "lazy": {
+            "median": 1.0409543757594601,
+            "pairs": 10,
+            "bootstrap95": [
+              1.0341343701997179,
+              1.0441712803201828
+            ]
+          },
+          "reuse": {
+            "median": 1.007488695190376,
+            "pairs": 10,
+            "bootstrap95": [
+              1.0056569977610164,
+              1.0103496117480264
+            ]
+          }
+        }
+      },
+      {
+        "cell": "4/4/250",
+        "kind": "move",
+        "plan_delay_ms": 100,
+        "offsets_ms": [
+          300,
+          700,
+          1100,
+          1500
+        ],
+        "numerator": "batched",
+        "stats": {
+          "T-OCC": {
+            "batches": 10,
+            "jobs": 40,
+            "on_time": 40,
+            "goodput": 1.1034811072369637,
+            "outcomes": {
+              "COMMITTED": 40
+            },
+            "totals": {
+              "model_calls": 424,
+              "plan_calls": 0,
+              "whole_restarts": 66,
+              "local_repairs": 0,
+              "read_refusals": 66,
+              "template_hits": 0,
+              "observations": 0,
+              "final_attempts": 106
+            },
+            "median": {
+              "arrival_to_ack_ms": 3224.87042,
+              "logical_total_ms": 3221.529026,
+              "model_ms": 3006.552972,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 0.0,
+              "validation_ms": 22.8112085,
+              "lock_wait_ms": 6.5684105,
+              "residual_ms": 215.1440140000002,
+              "initial_residual_ms": 53.598615499999994,
+              "preflight_ms": 0.0,
+              "lock_and_catalog_ms": 0.0
+            },
+            "calls_per_on_time": 10.6,
+            "writer_requests": 40,
+            "writer_commits": 40,
+            "writer_errors": {},
+            "writer_ack_ms": 1.2577905,
+            "writer_p95_ms": 2.969088,
+            "confirmed_overlap": 40,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {},
+              "seed_plan_calls": 0,
+              "seed_ms": 1087.399759,
+              "initial_family_bindings": 0,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 1178.121433375,
+              "wait_max_ms": 0,
+              "wait_total_ms": 0,
+              "first_job_ack_ms": 3227.3366375
+            }
+          },
+          "lazy": {
+            "batches": 10,
+            "jobs": 40,
+            "on_time": 40,
+            "goodput": 1.3447796358541158,
+            "outcomes": {
+              "COMMITTED": 40
+            },
+            "totals": {
+              "model_calls": 200,
+              "plan_calls": 30,
+              "whole_restarts": 0,
+              "local_repairs": 40,
+              "read_refusals": 0,
+              "template_hits": 210,
+              "observations": 40,
+              "final_attempts": 120
+            },
+            "median": {
+              "arrival_to_ack_ms": 2538.773616,
+              "logical_total_ms": 2535.170683,
+              "model_ms": 1253.0044845,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 328.8858745,
+              "validation_ms": 16.729892,
+              "lock_wait_ms": 0.2124395,
+              "residual_ms": 1182.5610609999999,
+              "initial_residual_ms": 228.4798720000001,
+              "preflight_ms": 92.329858,
+              "lock_and_catalog_ms": 52.4959545
+            },
+            "calls_per_on_time": 5.0,
+            "writer_requests": 40,
+            "writer_commits": 40,
+            "writer_errors": {},
+            "writer_ack_ms": 1.2250735000000001,
+            "writer_p95_ms": 2.70996,
+            "confirmed_overlap": 40,
+            "api_ms_per_job": {
+              "begin_transaction_round_incremental": 95.11933327885345,
+              "advance_transaction_batch": 211.92037520522717,
+              "record_transaction_output": 13.50416215864243,
+              "finish_transaction_repair": 24.943724754848517,
+              "prepare_candidate_plans": 75.89648431894602,
+              "install_candidate_plans": 89.73828626913019,
+              "activate_candidate": 12.565369726507924
+            },
+            "decisions": {
+              "SQL_FRAME_REFRESH": 200,
+              "REEXECUTE": 40,
+              "SQL_STAGE_REFRESH": 160,
+              "SQL_REUSE_EXACT": 120,
+              "REUSE_EXACT": 120
+            },
+            "plan_reasons": {
+              "scope_changed": 120
+            },
+            "templates": {
+              "sources": {
+                "cold": 10,
+                "shared": 30
+              },
+              "seed_plan_calls": 0,
+              "seed_ms": 1272.254842,
+              "initial_family_bindings": 120,
+              "first_job_repairs": 10,
+              "ms_per_job_charging_seed": 1061.267637125,
+              "wait_max_ms": 287.12578798877075,
+              "wait_total_ms": 3551.549752417486,
+              "first_job_ack_ms": 2716.2194415
+            },
+            "physical": {
+              "status": {
+                "REFRESH_REQUIRED": 40
+              },
+              "seal_ms": 5.1391685,
+              "attempt_ms": 38.1461715
+            }
+          },
+          "reuse": {
+            "batches": 10,
+            "jobs": 40,
+            "on_time": 40,
+            "goodput": 1.400154806273366,
+            "outcomes": {
+              "COMMITTED": 40
+            },
+            "totals": {
+              "model_calls": 200,
+              "plan_calls": 30,
+              "whole_restarts": 0,
+              "local_repairs": 40,
+              "read_refusals": 0,
+              "template_hits": 210,
+              "observations": 40,
+              "final_attempts": 120
+            },
+            "median": {
+              "arrival_to_ack_ms": 2423.5492864999997,
+              "logical_total_ms": 2420.321292,
+              "model_ms": 1252.788139,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 316.2173065,
+              "validation_ms": 16.775609,
+              "lock_wait_ms": 0.21098050000000002,
+              "residual_ms": 1046.6205375,
+              "initial_residual_ms": 188.12637250000006,
+              "preflight_ms": 84.3901965,
+              "lock_and_catalog_ms": 46.067459
+            },
+            "calls_per_on_time": 5.0,
+            "writer_requests": 40,
+            "writer_commits": 40,
+            "writer_errors": {},
+            "writer_ack_ms": 1.296255,
+            "writer_p95_ms": 3.176906,
+            "confirmed_overlap": 40,
+            "api_ms_per_job": {
+              "begin_transaction_round_incremental": 91.24687446892494,
+              "advance_transaction_batch": 184.00567559874617,
+              "record_transaction_output": 13.823876999958884,
+              "finish_transaction_repair": 20.60325502679916,
+              "prepare_candidate_plans": 72.41651587246452,
+              "install_candidate_plans": 84.3164924895973,
+              "activate_candidate": 10.230718726234045
+            },
+            "decisions": {
+              "SQL_FRAME_REFRESH": 200,
+              "REEXECUTE": 40,
+              "SQL_STAGE_REFRESH": 160,
+              "SQL_REUSE_EXACT": 120,
+              "REUSE_EXACT": 120
+            },
+            "plan_reasons": {
+              "scope_changed": 120
+            },
+            "templates": {
+              "sources": {
+                "cold": 10,
+                "shared": 30
+              },
+              "seed_plan_calls": 0,
+              "seed_ms": 1226.526123,
+              "initial_family_bindings": 120,
+              "first_job_repairs": 10,
+              "ms_per_job_charging_seed": 1021.575543,
+              "wait_max_ms": 281.6603950341232,
+              "wait_total_ms": 3360.4729412472807,
+              "first_job_ack_ms": 2596.5397895
+            },
+            "physical": {
+              "status": {
+                "REFRESH_REQUIRED": 40
+              },
+              "seal_ms": 2.723854,
+              "attempt_ms": 34.7897515
+            }
+          },
+          "batched": {
+            "batches": 10,
+            "jobs": 40,
+            "on_time": 40,
+            "goodput": 1.4064197295085255,
+            "outcomes": {
+              "COMMITTED": 40
+            },
+            "totals": {
+              "model_calls": 200,
+              "plan_calls": 30,
+              "whole_restarts": 0,
+              "local_repairs": 40,
+              "read_refusals": 0,
+              "template_hits": 210,
+              "observations": 40,
+              "final_attempts": 120
+            },
+            "median": {
+              "arrival_to_ack_ms": 2427.0515100000002,
+              "logical_total_ms": 2423.884556,
+              "model_ms": 1252.8197055,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 322.7150815,
+              "validation_ms": 16.818603500000002,
+              "lock_wait_ms": 0.21357900000000002,
+              "residual_ms": 1053.8289155000002,
+              "initial_residual_ms": 177.152445,
+              "preflight_ms": 84.8661285,
+              "lock_and_catalog_ms": 46.128697
+            },
+            "calls_per_on_time": 5.0,
+            "writer_requests": 40,
+            "writer_commits": 40,
+            "writer_errors": {},
+            "writer_ack_ms": 1.211409,
+            "writer_p95_ms": 3.189465,
+            "confirmed_overlap": 40,
+            "api_ms_per_job": {
+              "begin_transaction_round_incremental": 91.351124245557,
+              "advance_transaction_batch": 184.77255097677698,
+              "record_transaction_output": 13.68804454250494,
+              "finish_transaction_repair": 20.67192662070738,
+              "prepare_candidate_plans": 73.41282677080017,
+              "install_candidate_plans": 84.23780102602905,
+              "activate_candidate": 10.52565587015124
+            },
+            "decisions": {
+              "SQL_FRAME_REFRESH": 200,
+              "REEXECUTE": 40,
+              "SQL_STAGE_REFRESH": 160,
+              "SQL_REUSE_EXACT": 120,
+              "REUSE_EXACT": 120
+            },
+            "plan_reasons": {
+              "scope_changed": 120
+            },
+            "templates": {
+              "sources": {
+                "cold": 10,
+                "shared": 30
+              },
+              "seed_plan_calls": 0,
+              "seed_ms": 1215.7336335,
+              "initial_family_bindings": 120,
+              "first_job_repairs": 10,
+              "ms_per_job_charging_seed": 1015.268138125,
+              "wait_max_ms": 284.89636699669063,
+              "wait_total_ms": 3435.0080241565593,
+              "first_job_ack_ms": 2597.199564
+            },
+            "physical": {
+              "status": {
+                "REFRESH_REQUIRED": 40
+              },
+              "seal_ms": 3.1554735000000003,
+              "attempt_ms": 34.581904
+            }
+          }
+        },
+        "semantic_goodput_ratio": {
+          "T-OCC": {
+            "median": 1.26711307375498,
+            "pairs": 10,
+            "bootstrap95": [
+              1.2120269468583167,
+              1.275533408879885
+            ]
+          },
+          "lazy": {
+            "median": 1.047047690860024,
+            "pairs": 10,
+            "bootstrap95": [
+              1.0394864701667106,
+              1.0584740209919612
+            ]
+          },
+          "reuse": {
+            "median": 1.0037984941581763,
+            "pairs": 10,
+            "bootstrap95": [
+              0.9972678355931065,
+              1.0113837599634001
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "file": "valid.jsonl",
+    "sha256": "1bbda72d114778c4cab7a84d7d549417eeb8880781a7dc6121ab250b4f0b7d85",
+    "groups": [
+      {
+        "cell": "4/4/250",
+        "kind": "note",
+        "plan_delay_ms": 100,
+        "offsets_ms": [
+          300,
+          700,
+          1100,
+          1500
+        ],
+        "numerator": "batched",
+        "stats": {
+          "T-OCC": {
+            "batches": 3,
+            "jobs": 12,
+            "on_time": 12,
+            "goodput": 1.1664348867717875,
+            "outcomes": {
+              "COMMITTED": 12
+            },
+            "totals": {
+              "model_calls": 124,
+              "plan_calls": 0,
+              "whole_restarts": 19,
+              "local_repairs": 0,
+              "read_refusals": 19,
+              "template_hits": 0,
+              "observations": 0,
+              "final_attempts": 31
+            },
+            "median": {
+              "arrival_to_ack_ms": 3224.509482,
+              "logical_total_ms": 3221.169355,
+              "model_ms": 3006.3781175000004,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 0.0,
+              "validation_ms": 22.644400500000003,
+              "lock_wait_ms": 6.614998999999999,
+              "residual_ms": 214.29385849999971,
+              "initial_residual_ms": 53.84721749999994,
+              "preflight_ms": 0.0,
+              "lock_and_catalog_ms": 0.0
+            },
+            "calls_per_on_time": 10.333333333333334,
+            "writer_requests": 12,
+            "writer_commits": 12,
+            "writer_errors": {},
+            "writer_ack_ms": 1.6725379999999999,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 12,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {},
+              "seed_plan_calls": 0,
+              "seed_ms": 1087.890617,
+              "initial_family_bindings": 0,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 1131.67531125,
+              "wait_max_ms": 0,
+              "wait_total_ms": 0,
+              "first_job_ack_ms": 3230.641464
+            }
+          },
+          "lazy": {
+            "batches": 3,
+            "jobs": 12,
+            "on_time": 12,
+            "goodput": 1.8838738390695169,
+            "outcomes": {
+              "COMMITTED": 12
+            },
+            "totals": {
+              "model_calls": 48,
+              "plan_calls": 9,
+              "whole_restarts": 0,
+              "local_repairs": 0,
+              "read_refusals": 0,
+              "template_hits": 27,
+              "observations": 0,
+              "final_attempts": 24
+            },
+            "median": {
+              "arrival_to_ack_ms": 1693.0403325,
+              "logical_total_ms": 1689.9233205,
+              "model_ms": 1002.1971329999999,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 343.492877,
+              "validation_ms": 11.925541500000001,
+              "lock_wait_ms": 0.136183,
+              "residual_ms": 565.9276115,
+              "initial_residual_ms": 229.95517900000004,
+              "preflight_ms": 47.549469,
+              "lock_and_catalog_ms": 34.697038500000005
+            },
+            "calls_per_on_time": 4.0,
+            "writer_requests": 12,
+            "writer_commits": 12,
+            "writer_errors": {},
+            "writer_ack_ms": 2.072878,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 12,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {
+                "cold": 3,
+                "shared": 9
+              },
+              "seed_plan_calls": 0,
+              "seed_ms": 1274.044581,
+              "initial_family_bindings": 36,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 849.574278,
+              "wait_max_ms": 284.91825301898643,
+              "wait_total_ms": 1110.6650599977002,
+              "first_job_ack_ms": 1869.824935
+            },
+            "physical": {
+              "status": {
+                "REFRESH_REQUIRED": 12
+              },
+              "seal_ms": 5.13978,
+              "attempt_ms": 37.840990000000005
+            }
+          },
+          "reuse": {
+            "batches": 3,
+            "jobs": 12,
+            "on_time": 12,
+            "goodput": 1.955286808248991,
+            "outcomes": {
+              "COMMITTED": 12
+            },
+            "totals": {
+              "model_calls": 48,
+              "plan_calls": 9,
+              "whole_restarts": 0,
+              "local_repairs": 0,
+              "read_refusals": 0,
+              "template_hits": 27,
+              "observations": 0,
+              "final_attempts": 24
+            },
+            "median": {
+              "arrival_to_ack_ms": 1625.8097055,
+              "logical_total_ms": 1622.74885,
+              "model_ms": 1002.1478775,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 317.874479,
+              "validation_ms": 11.976018,
+              "lock_wait_ms": 0.14399,
+              "residual_ms": 491.960328,
+              "initial_residual_ms": 188.84370699999994,
+              "preflight_ms": 42.502362500000004,
+              "lock_and_catalog_ms": 30.678069
+            },
+            "calls_per_on_time": 4.0,
+            "writer_requests": 12,
+            "writer_commits": 12,
+            "writer_errors": {},
+            "writer_ack_ms": 1.3721459999999999,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 12,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {
+                "cold": 3,
+                "shared": 9
+              },
+              "seed_plan_calls": 0,
+              "seed_ms": 1227.921363,
+              "initial_family_bindings": 36,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 818.41426225,
+              "wait_max_ms": 272.8346030344255,
+              "wait_total_ms": 1012.1139230905101,
+              "first_job_ack_ms": 1781.388872
+            },
+            "physical": {
+              "status": {
+                "REFRESH_REQUIRED": 12
+              },
+              "seal_ms": 2.722223,
+              "attempt_ms": 34.8797235
+            }
+          },
+          "batched": {
+            "batches": 3,
+            "jobs": 12,
+            "on_time": 12,
+            "goodput": 1.9675950484996414,
+            "outcomes": {
+              "COMMITTED": 12
+            },
+            "totals": {
+              "model_calls": 48,
+              "plan_calls": 9,
+              "whole_restarts": 0,
+              "local_repairs": 0,
+              "read_refusals": 0,
+              "template_hits": 27,
+              "observations": 0,
+              "final_attempts": 24
+            },
+            "median": {
+              "arrival_to_ack_ms": 1623.0085385000002,
+              "logical_total_ms": 1619.6113785,
+              "model_ms": 1002.108201,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 332.93731249999996,
+              "validation_ms": 12.019421,
+              "lock_wait_ms": 0.1393885,
+              "residual_ms": 474.41236399999997,
+              "initial_residual_ms": 175.55765250000002,
+              "preflight_ms": 41.3542175,
+              "lock_and_catalog_ms": 30.6675795
+            },
+            "calls_per_on_time": 4.0,
+            "writer_requests": 12,
+            "writer_commits": 12,
+            "writer_errors": {},
+            "writer_ack_ms": 1.395244,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 12,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {
+                "cold": 3,
+                "shared": 9
+              },
+              "seed_plan_calls": 0,
+              "seed_ms": 1218.774514,
+              "initial_family_bindings": 36,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 812.086257,
+              "wait_max_ms": 284.18831300223246,
+              "wait_total_ms": 1063.6597091215663,
+              "first_job_ack_ms": 1772.181442
+            },
+            "physical": {
+              "status": {
+                "REFRESH_REQUIRED": 12
+              },
+              "seal_ms": 3.1454839999999997,
+              "attempt_ms": 34.426399
+            }
+          }
+        },
+        "semantic_goodput_ratio": {
+          "T-OCC": {
+            "median": 1.6868451645381903,
+            "pairs": 3
+          },
+          "lazy": {
+            "median": 1.0418035593252355,
+            "pairs": 3
+          },
+          "reuse": {
+            "median": 1.0062948515781542,
+            "pairs": 3
+          }
+        }
+      },
+      {
+        "cell": "4/4/250",
+        "kind": "guard",
+        "plan_delay_ms": 100,
+        "offsets_ms": [
+          300,
+          700,
+          1100,
+          1500
+        ],
+        "numerator": "batched",
+        "stats": {
+          "T-OCC": {
+            "batches": 3,
+            "jobs": 12,
+            "on_time": 12,
+            "goodput": 1.102990854144605,
+            "outcomes": {
+              "COMMITTED": 12
+            },
+            "totals": {
+              "model_calls": 128,
+              "plan_calls": 0,
+              "whole_restarts": 20,
+              "local_repairs": 0,
+              "read_refusals": 20,
+              "template_hits": 0,
+              "observations": 0,
+              "final_attempts": 32
+            },
+            "median": {
+              "arrival_to_ack_ms": 3225.718765,
+              "logical_total_ms": 3222.3843134999997,
+              "model_ms": 3006.573816,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 0.0,
+              "validation_ms": 23.2392565,
+              "lock_wait_ms": 6.5917715,
+              "residual_ms": 215.39165750000006,
+              "initial_residual_ms": 53.77556199999998,
+              "preflight_ms": 0.0,
+              "lock_and_catalog_ms": 0.0
+            },
+            "calls_per_on_time": 10.666666666666666,
+            "writer_requests": 12,
+            "writer_commits": 12,
+            "writer_errors": {},
+            "writer_ack_ms": 1.249026,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 12,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {},
+              "seed_plan_calls": 0,
+              "seed_ms": 1087.436173,
+              "initial_family_bindings": 0,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 1178.4848745,
+              "wait_max_ms": 0,
+              "wait_total_ms": 0,
+              "first_job_ack_ms": 3235.297294
+            }
+          },
+          "lazy": {
+            "batches": 3,
+            "jobs": 12,
+            "on_time": 12,
+            "goodput": 1.8987829897582826,
+            "outcomes": {
+              "COMMITTED": 12
+            },
+            "totals": {
+              "model_calls": 48,
+              "plan_calls": 9,
+              "whole_restarts": 0,
+              "local_repairs": 0,
+              "read_refusals": 0,
+              "template_hits": 27,
+              "observations": 0,
+              "final_attempts": 24
+            },
+            "median": {
+              "arrival_to_ack_ms": 1691.57333,
+              "logical_total_ms": 1688.4916185,
+              "model_ms": 1002.223569,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 333.5302015,
+              "validation_ms": 11.906344,
+              "lock_wait_ms": 0.1414205,
+              "residual_ms": 550.3620070000001,
+              "initial_residual_ms": 237.89074100000005,
+              "preflight_ms": 45.0637265,
+              "lock_and_catalog_ms": 34.60403049999999
+            },
+            "calls_per_on_time": 4.0,
+            "writer_requests": 12,
+            "writer_commits": 12,
+            "writer_errors": {},
+            "writer_ack_ms": 1.116774,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 12,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {
+                "cold": 3,
+                "shared": 9
+              },
+              "seed_plan_calls": 0,
+              "seed_ms": 1276.687156,
+              "initial_family_bindings": 36,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 844.922462,
+              "wait_max_ms": 285.436048055999,
+              "wait_total_ms": 1089.9086021236144,
+              "first_job_ack_ms": 1852.866203
+            },
+            "physical": {
+              "status": {
+                "REFRESH_REQUIRED": 12
+              },
+              "seal_ms": 5.129594,
+              "attempt_ms": 37.95228
+            }
+          },
+          "reuse": {
+            "batches": 3,
+            "jobs": 12,
+            "on_time": 12,
+            "goodput": 1.9479432341622334,
+            "outcomes": {
+              "COMMITTED": 12
+            },
+            "totals": {
+              "model_calls": 48,
+              "plan_calls": 9,
+              "whole_restarts": 0,
+              "local_repairs": 0,
+              "read_refusals": 0,
+              "template_hits": 27,
+              "observations": 0,
+              "final_attempts": 24
+            },
+            "median": {
+              "arrival_to_ack_ms": 1651.541852,
+              "logical_total_ms": 1648.175418,
+              "model_ms": 1002.2289825,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 332.1952915,
+              "validation_ms": 12.016828,
+              "lock_wait_ms": 0.1384695,
+              "residual_ms": 497.1775725000001,
+              "initial_residual_ms": 192.37704850000006,
+              "preflight_ms": 43.968525,
+              "lock_and_catalog_ms": 30.6634615
+            },
+            "calls_per_on_time": 4.0,
+            "writer_requests": 12,
+            "writer_commits": 12,
+            "writer_errors": {},
+            "writer_ack_ms": 1.5084119999999999,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 12,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {
+                "cold": 3,
+                "shared": 9
+              },
+              "seed_plan_calls": 0,
+              "seed_ms": 1227.158727,
+              "initial_family_bindings": 36,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 820.7057022500001,
+              "wait_max_ms": 277.4471409502439,
+              "wait_total_ms": 1031.7178200930357,
+              "first_job_ack_ms": 1801.346025
+            },
+            "physical": {
+              "status": {
+                "REFRESH_REQUIRED": 12
+              },
+              "seal_ms": 3.0173305,
+              "attempt_ms": 35.055998
+            }
+          },
+          "batched": {
+            "batches": 3,
+            "jobs": 12,
+            "on_time": 12,
+            "goodput": 1.967442552098956,
+            "outcomes": {
+              "COMMITTED": 12
+            },
+            "totals": {
+              "model_calls": 48,
+              "plan_calls": 9,
+              "whole_restarts": 0,
+              "local_repairs": 0,
+              "read_refusals": 0,
+              "template_hits": 27,
+              "observations": 0,
+              "final_attempts": 24
+            },
+            "median": {
+              "arrival_to_ack_ms": 1609.831854,
+              "logical_total_ms": 1606.8600955,
+              "model_ms": 1002.0338865,
+              "plan_ms": 0.0,
+              "initial_plan_ms": 313.475158,
+              "validation_ms": 12.032477499999999,
+              "lock_wait_ms": 0.1411445,
+              "residual_ms": 480.60176749999994,
+              "initial_residual_ms": 176.2494210000001,
+              "preflight_ms": 41.618697499999996,
+              "lock_and_catalog_ms": 30.7378435
+            },
+            "calls_per_on_time": 4.0,
+            "writer_requests": 12,
+            "writer_commits": 12,
+            "writer_errors": {},
+            "writer_ack_ms": 1.1818895,
+            "writer_p95_ms": null,
+            "confirmed_overlap": 12,
+            "api_ms_per_job": {},
+            "decisions": {},
+            "plan_reasons": {},
+            "templates": {
+              "sources": {
+                "cold": 3,
+                "shared": 9
+              },
+              "seed_plan_calls": 0,
+              "seed_ms": 1219.601451,
+              "initial_family_bindings": 36,
+              "first_job_repairs": 0,
+              "ms_per_job_charging_seed": 813.17441575,
+              "wait_max_ms": 275.80908802337945,
+              "wait_total_ms": 1027.3421899764799,
+              "first_job_ack_ms": 1785.691491
+            },
+            "physical": {
+              "status": {
+                "REFRESH_REQUIRED": 12
+              },
+              "seal_ms": 3.1783099999999997,
+              "attempt_ms": 34.4119675
+            }
+          }
+        },
+        "semantic_goodput_ratio": {
+          "T-OCC": {
+            "median": 1.7836140900410564,
+            "pairs": 3
+          },
+          "lazy": {
+            "median": 1.036159773239497,
+            "pairs": 3
+          },
+          "reuse": {
+            "median": 1.0149699609985796,
+            "pairs": 3
+          }
+        }
+      }
+    ]
+  }
+]

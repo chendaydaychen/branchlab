@@ -114,7 +114,7 @@ lock_relations(Jsonb *source, uint64 *count, double *acquire_ms,
         if (SPI_processed!=1 || strcmp(bl_repair_cell(0,1),"t"))
             elog(ERROR,"final certification requires permanent exact typed relations with default primary key semantics");
         if (r->target)
-            bl_pws_validate_target(p,oid);
+            bl_pws_validate_target(oid);
         r->point_where=bl_point_predicate(source,oid,true);
     }
     return relations;

@@ -10,7 +10,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 import pytest
 
-from benchmarks.task13.concurrent_agents import setup
+from benchmarks.task13.concurrent_agents import configure_graph_plans, setup
 from benchmarks.task13.engines.branchlab import BranchLab
 from benchmarks.task13.stream import Stream
 from benchmarks.task13.workloads import cleanup
@@ -130,8 +130,10 @@ def test_lock_wait_then_fresh_frame(db, concurrent, history, action, expected):
 
 
 @pytest.mark.parametrize("change", ["none", "unrelated", "note", "guard", "move", "collision"])
-def test_delayed_materialization(db, concurrent, change):
-    task = replace(setup(db, 1, False, True, Stream(4, "move", (), "lazy")), job_id=1)
+@pytest.mark.parametrize("execution", ["lazy", "batched"])
+def test_delayed_materialization(db, concurrent, change, execution):
+    configure_graph_plans(db, execution)
+    task = replace(setup(db, 1, False, True, Stream(4, "move", (), execution)), job_id=1)
     actor = engine(db, task, BranchLab)
     try:
         actor.begin()
@@ -160,6 +162,71 @@ def test_delayed_materialization(db, concurrent, change):
                 assert rows == [(2 if change == "move" and i == 0 else 1,)]
     finally:
         cleanup(db, task)
+
+
+def test_batched_branch_rollback_and_redelivery(db, concurrent, history):
+    source, target, _ = history
+    configure_graph_plans(db, "batched")
+    g = PhysicalGraph(db, uuid4().hex, staged=True)
+    g.register(source)
+    g.call_exact("register_point", relation=target, point_key=1)
+    read = dict(event="q", relation=source, filter={"id": 1})
+    args = dict(write=dict(event="w", relation=target, values={"id": 1}),
+                own=dict(event="own", relation=target, filter={"id": 1}),
+                key="n", column="n")
+    calls = []
+
+    def model(context):
+        calls.append(context)
+        return {"n": context["inputs"][0]["value"][0]["n"]}
+
+    observed = g.call_exact("read_model_input", read=read, model_event="m")
+    assert observed["previous"] is None
+    with pytest.raises(psycopg.Error, match="registered complete point key"):
+        g.record_branch(observed, "m", model, "choose", **dict(
+            args, own=dict(args["own"], filter={"id": 2})))
+    assert g.call_exact("get_event", event="m") is None
+    assert g.call_exact("get_event", event="w") is None
+    assert g.private_write_set()["intent_count"] == 0
+
+    result = g.record_branch(observed, "m", model, "choose", **args)
+    assert len(calls) == 2
+    assert calls[-1]["inputs"][0] == calls[-1]["inputs"][1]
+    readback = g.call_exact("get_execution_record", node=result["own"]["node"])["record"]
+    assert readback["result_ref"] == [{"id": 1, "n": 1}]
+    assert len(readback["visible_intent_refs"]) == 1
+
+    observed = g.call_exact("read_model_input", read=read, model_event="m")
+    assert observed["previous"] == {"output": {"n": 1}}
+    duplicate = g.record_branch(observed, "m", model, "choose", **args)
+    assert len(calls) == 2
+    assert all(r["duplicate"] and r["node"] == result[k]["node"] for k, r in duplicate.items())
+    with pytest.raises(psycopg.Error, match="different request"):
+        g.record_branch(observed, "m", model, "changed", **args)
+
+    assert concurrent.execute(f"TABLE {target}").fetchall() == []
+    g.seal()
+    with pytest.raises(psycopg.Error, match="sealed"):
+        g.call_exact("read_model_input", read=read, model_event="m")
+    assert commit_physical(g)["status"] == "COMMITTED"
+    assert concurrent.execute(f"TABLE {target}").fetchall() == [(1, 1)]
+
+
+def test_reused_target_plan_rechecks_ddl(db, concurrent, history):
+    source, target, _ = history
+    configure_graph_plans(db, "batched")
+    g = PhysicalGraph(db, uuid4().hex, staged=True)
+    g.register(source)
+    g.call_exact("register_point", relation=target, point_key=1)
+    observed = g.call_exact("read_model_input", model_event="m", read=dict(event="q", relation=source))
+    concurrent.execute(f"ALTER TABLE {target} ADD CHECK (n > 0)")
+    with pytest.raises(psycopg.Error, match="unsupported staged target"):
+        g.record_branch(observed, "m", lambda _: {"n": 1}, "choose",
+                        write=dict(event="w", relation=target, values={"id": 1}),
+                        own=dict(event="own", relation=target, filter={"id": 1}),
+                        key="n", column="n")
+    assert g.call_exact("get_event", event="m") is None
+    assert concurrent.execute(f"TABLE {target}").fetchall() == []
 
 
 def test_upgrade_from_120(db):
