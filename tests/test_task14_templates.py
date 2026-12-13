@@ -8,10 +8,9 @@ from psycopg import sql
 
 from benchmarks.task13.branch_templates import WorkflowTemplates, reuse_template
 from benchmarks.task13.concurrent_agents import setup
-from benchmarks.task13.engines.branchlab import BranchLab
+from benchmarks.task13.engines.branchlab import BranchLab, branch_plans
 from benchmarks.task13.stream import Stream
 from benchmarks.task13.workloads import cleanup
-from examples.semantic_plans import independent
 from test_conflict_validation import concurrent
 from test_effective_data_sets import db
 from test_task13_point_results import engine
@@ -69,6 +68,9 @@ def test_rebind_matches_fresh_generation(family):
                     nodes=[dict(event="q0", result=[dict(id=base+3, n=4, note="private")],
                                 logical=[dict(table_id=table)])])
 
+    def independent(v):
+        return branch_plans(v, nonnegative=True)
+
     calls = []
     def provider(v):
         calls.append(v)
@@ -83,6 +85,14 @@ def test_rebind_matches_fresh_generation(family):
     assert len(calls) == 1
     assert second(view(90, 101)) == independent(view(90, 101))
     assert len(calls) == 2
+    if family == "svn":
+        # The exact-score provider emits two rules per node. Never cache it
+        # as a single-rule nonnegative template.
+        fallback = {}
+        generate = reuse_template(family, lambda v: branch_plans(v, nonnegative=False), {}, fallback)
+        for base in (10, 50):
+            assert len(generate(view(base))["plan"]["rules"]) == 2
+            assert not fallback
 
 
 @pytest.mark.parametrize("update", ["move", "collision", "guard"])

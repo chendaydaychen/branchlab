@@ -12,6 +12,18 @@ from examples.semantic_nodes import example_model as guards
 from ..workloads import TASK, Stop, now, ms
 
 
+def branch_plans(view, *, nonnegative):
+    from examples.semantic_plans import independent
+    requested = view["needed"]
+    result = independent(dict(view, needed=[target for target in requested if target.startswith("m")]))
+    if nonnegative and view["family"] == "svn":
+        rules = result["plan"]["rules"]
+        rules[:] = [r for r in rules if r["predicate"]["op"] == "ge"]
+        for rule in rules:
+            rule["predicate"]["args"][1]["const"]["value"] = "0"
+    return dict(result, groups=requested)
+
+
 class BranchLab:
     def __init__(self, db, task, calls, trace, *, semantic, remaining, activated, components=None,
                  diagnose=False, **_):
@@ -114,21 +126,12 @@ class BranchLab:
 
     def _capture_branches(self, plans=None):
         from branchlab.semantic_plans import capture_initial_plans, protocol
-        from examples.semantic_plans import independent
+        from functools import partial
         names = ("pruning", "svn", "reuse")
         nonnegative = getattr(self.task, "nonnegative", False)
 
-        def branch_plans(view):
-            requested = view["needed"]
-            result = independent(dict(view, needed=[target for target in requested if target.startswith("m")]))
-            if nonnegative and view["family"] == "svn":
-                rules = result["plan"]["rules"]
-                rules[:] = [r for r in rules if r["predicate"]["op"] == "ge"]
-                for rule in rules:
-                    rule["predicate"]["args"][1]["const"]["value"] = "0"
-            return dict(result, groups=requested)
-
-        opts = {name: self.calls.plan(name, branch_plans) for name in names}
+        generate = partial(branch_plans, nonnegative=nonnegative)
+        opts = {name: self.calls.plan(name, generate) for name in names}
         if self.execution == "fast" and nonnegative and not (self.task.connected or self.task.shared_budget):
             from ..branch_templates import reuse_template
             opts = {name: reuse_template(name, provider, self.trace, plans[name] if plans else None)
