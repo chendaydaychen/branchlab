@@ -2,7 +2,7 @@
 from uuid import uuid4
 
 from branchlab.exact_json import loads
-from branchlab.final_commit import commit_once, repair_to_commit
+from branchlab.final_commit import commit_once, commit_physical, repair_to_commit
 from branchlab.graph_generations import LogicalTransaction
 from branchlab.physical_graph import PhysicalGraph
 from examples.graph_generations import candidate_contract
@@ -33,7 +33,8 @@ class BranchLab:
         self.events = {}
         self.diagnose = diagnose
         self.execution = getattr(task, "execution", "baseline")
-        if self.execution in ("cached", "cold", "warm"):
+        self.lazy = self.execution == "lazy" and semantic
+        if self.execution in ("cached", "cold", "warm", "lazy"):
             self.execution = "fast"
         self.components = frozenset(("C1", "C2", "C3") if semantic else ()) if components is None else components
 
@@ -75,9 +76,10 @@ class BranchLab:
             **({"ordering_controls": True} if controls else {}))["node"]
         return self.events[event]
 
-    def freeze(self):
+    def freeze(self, *, sealed=False):
         g = self.graph
-        g.seal()
+        if not sealed:
+            g.seal()
         if self.semantic and hasattr(self.task, "targets"):
             return self.freeze_branches()
         opts = {}
@@ -147,8 +149,25 @@ class BranchLab:
         return opts
 
     def finish(self):
+        probes = []
+        if self.lazy:
+            start = now()
+            self.graph.seal()
+            self.trace["seal_ms"] = ms(start)
+            self.calls.check()
+            start = now()
+            physical = commit_physical(self.graph)
+            probes.append(physical)
+            self.trace["physical_ms"] = ms(start)
+            self.trace["physical_status"] = physical["status"]
+            if physical["status"] != "REFRESH_REQUIRED":
+                if "transaction_id" in physical:
+                    self.trace["transaction_id"] = physical["transaction_id"]
+                    self.tx = LogicalTransaction(self.db, physical["transaction_id"])
+                self.trace.update(initial_plan_ms=0, rounds=[], validation_attempts=0)
+                return self._record_final(physical["status"], probes, start)
         start = now()
-        opts = self.freeze()
+        opts = self.freeze(sealed=self.lazy)
         self.trace["initial_plan_ms"] = ms(start)
         self.calls.check()
         start = now()
@@ -183,6 +202,9 @@ class BranchLab:
         else:
             finals = [commit_once(self.tx, mode="semantic_commit" if self.components else "strict_version")]
             status = finals[0]["status"]
+        return self._record_final(status, probes + finals, start)
+
+    def _record_final(self, status, finals, start):
         self.trace.update(finish_ms=ms(start), final_attempts=len(finals),
                           certificates=[dict(status=f["status"], timings=f.get("timings"),
                                              physical_commit_ms=f.get("physical_commit_ms")) for f in finals])

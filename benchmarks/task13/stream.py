@@ -14,6 +14,7 @@ CHANGES = {"note": "note=note||'x'", "guard": "n=n+1", "move": "id=id+1"}
 PATHS = ("T-OCC", "baseline", "direct", "fast")
 CATALOG_PATHS = ("T-OCC", "baseline", "fast", "cached")
 TEMPLATE_PATHS = ("T-OCC", "cached", "cold", "warm")
+LAZY_PATHS = ("T-OCC", "cold", "warm", "lazy")
 
 
 def expected(history, timestamp, targets):
@@ -100,6 +101,8 @@ def main():
                          help="Compare optimized paths with and without generic catalog plan reuse")
     compare.add_argument("--compare-templates", action="store_true",
                          help="Compare transaction-local, shared cold and shared warm plans against OCC")
+    compare.add_argument("--compare-lazy", action="store_true",
+                         help="Compare strict-first deferred plans with cold and warm semantic templates")
     args = parser.parse_args()
     if min(args.trials, args.updates) < 1 or args.plan < 0:
         parser.error("positive trials and updates required, plan delay must be nonnegative")
@@ -120,17 +123,19 @@ def main():
                     paths = CATALOG_PATHS if args.compare_catalog else PATHS if args.compare_paths else STRATEGIES
                     if args.compare_templates:
                         paths = TEMPLATE_PATHS
+                    if args.compare_lazy:
+                        paths = LAZY_PATHS
                     shift = (index+k) % len(paths)
                     order = paths[shift:]+paths[:shift]
                     for engine in order:
-                        execution = engine if engine in ("direct", "fast", "cached", "cold", "warm") else "baseline"
+                        execution = engine if engine not in STRATEGIES else "baseline"
                         stream = Stream(targets, kind if offsets else "note", offsets, execution)
                         strategy = engine if engine in STRATEGIES else "BL-Semantic"
                         with connections(True) as (db, writer, admin):
                             batch = trial(db, writer, admin, db.info.dsn, strategy, workers, workers,
                                           max(1, round(.8*duration/workers)), 2+round(3*duration/1000),
                                           delay, args.plan, bool(offsets), point_results=True, stream=stream,
-                                          precondition=args.compare_templates)
+                                          precondition=args.compare_templates or args.compare_lazy)
                         span = max(j["end_ns"] for j in batch["rows"]) - min(j["arrival_ns"] for j in batch["rows"])
                         batch.update(cell=cell, kind=kind, offsets_ms=offsets, trial=index, order=order, engine=engine,
                                      goodput=batch["on_time"]*1e9/span)

@@ -31,7 +31,8 @@ bl_generation_operation(const char *op)
         "advance_transaction_repair","advance_transaction_batch","record_transaction_output","finish_transaction_repair",
         "get_candidate_context","build_candidate_core","build_candidate_semantics",
         "activate_candidate","discard_candidate","cancel_transaction","try_commit_transaction",
-        "get_commit_receipt","begin_transaction_refresh","begin_transaction_round_incremental"};
+        "get_commit_receipt","begin_transaction_refresh","begin_transaction_round_incremental",
+        "try_commit_physical"};
     int i;
 
     for (i=0;i<lengthof(names);i++)
@@ -508,6 +509,26 @@ bl_generation_call(const char *op, Jsonb *p)
         elog(ERROR,"logical transactions require extension 1.9");
     if (!strcmp(op,"adopt_transaction"))
         return adopt(p);
+    if (!strcmp(op,"try_commit_physical"))
+    {
+        bl_pws_keys(p,",graph,");
+        lock_graph(p);
+        bl_generation_guard(op,p);
+        require_committed("SELECT xmin FROM branchlab_g0.graphs WHERE id=$1->>'graph' "
+                          "AND sealed AND execution_mode='staged'",p,
+                          "physical commit requires a committed sealed staged graph");
+        bl_repair_require("SELECT NOT EXISTS(SELECT 1 FROM branchlab_g0.repair_attempts "
+            "WHERE source=$1->>'graph' OR scratch=$1->>'graph') AND "
+            "NOT EXISTS(SELECT 1 FROM branchlab_g0.core_graphs WHERE graph=$1->>'graph') AND "
+            "NOT EXISTS(SELECT 1 FROM branchlab_g0.plan_requests WHERE graph=$1->>'graph') AND "
+            "(SELECT count(*) BETWEEN 1 AND 1000 FROM branchlab_g0.nodes "
+            "WHERE graph=$1->>'graph' AND kind IN ('SQL','LLM'))",p,
+            "physical commit requires a fresh unmanaged G0 history");
+        source = p;
+        p = bl_repair_merge(p,bl_repair_one("SELECT jsonb_build_object('transaction_id',gen_random_uuid(),"
+                            "'generation',0,'mode','strict_version')",source));
+        return bl_final_commit(p,source,true);
+    }
     if (!strcmp(op,"prepare_initial_plans") || !strcmp(op,"install_initial_plans"))
     {
         bool prepare=!strcmp(op,"prepare_initial_plans");
@@ -568,7 +589,7 @@ bl_generation_call(const char *op, Jsonb *p)
         bl_repair_require("SELECT $1->>'mode' IN ('strict_version','exact_refresh','semantic_commit')",p,"unsupported final certification mode");
         source = graph_payload(p,"graph");
         lock_graph(source);
-        return bl_final_commit(p,source);
+        return bl_final_commit(p,source,false);
     }
     if (bl_commit_has_receipt(p))
         elog(ERROR,"committed logical transaction is terminal");

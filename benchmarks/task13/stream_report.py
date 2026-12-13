@@ -9,7 +9,7 @@ from random import Random
 from statistics import median
 
 from .concurrent_agents import STRATEGIES
-from .stream import CATALOG_PATHS, PATHS, TEMPLATE_PATHS
+from .stream import CATALOG_PATHS, LAZY_PATHS, PATHS, TEMPLATE_PATHS
 
 
 def ratio_interval(ratios):
@@ -99,10 +99,26 @@ def template_costs(batches):
                 first_job_ack_ms=median(b["rows"][0]["arrival_to_ack_ms"] for b in batches))
 
 
-def report(path, compare_paths=False, compare_catalog=False, compare_templates=False):
+def physical_costs(batches):
+    traces = [t for b in batches for j in b["rows"] for t in j["trace"]]
+    for t in traces:
+        status = t.get("physical_status")
+        if not status or t["certificates"][0]["status"] != status:
+            raise ValueError("missing strict certification trace")
+        if status != "REFRESH_REQUIRED" and (len(t["certificates"]) != 1 or "initial_plan" in t
+                                              or any(c["kind"] == "plan" for c in t["calls"])):
+            raise ValueError("unexpected fallback after terminal decision")
+    return dict(status=Counter(t["physical_status"] for t in traces),
+                seal_ms=median(t["seal_ms"] for t in traces),
+                attempt_ms=median(t["physical_ms"] for t in traces))
+
+
+def report(path, compare_paths=False, compare_catalog=False, compare_templates=False, compare_lazy=False):
     strategies = CATALOG_PATHS if compare_catalog else PATHS if compare_paths else STRATEGIES
     if compare_templates:
         strategies = TEMPLATE_PATHS
+    if compare_lazy:
+        strategies = LAZY_PATHS
     groups = defaultdict(lambda: defaultdict(dict))
     with path.open() as stream:
         for line in stream:
@@ -132,9 +148,11 @@ def report(path, compare_paths=False, compare_catalog=False, compare_templates=F
         if len(signatures) != 1:
             raise ValueError("unmatched schedules")
         stats = {e: summary([p[e] for p in trials.values()]) for e in strategies}
-        if compare_templates:
+        if compare_templates or compare_lazy:
             for e in strategies:
                 stats[e]["templates"] = template_costs([p[e] for p in trials.values()])
+        if compare_lazy:
+            stats["lazy"]["physical"] = physical_costs([p["lazy"] for p in trials.values()])
         ratios = {}
         for engine in strategies[:-1]:
             if all(p[engine]["goodput"] for p in trials.values()):
@@ -160,6 +178,8 @@ if __name__ == "__main__":
     compare.add_argument("--compare-paths", action="store_true")
     compare.add_argument("--compare-catalog", action="store_true")
     compare.add_argument("--compare-templates", action="store_true")
+    compare.add_argument("--compare-lazy", action="store_true")
     args = parser.parse_args()
-    args.out.write_text(json.dumps([report(p, args.compare_paths, args.compare_catalog, args.compare_templates)
+    args.out.write_text(json.dumps([report(p, args.compare_paths, args.compare_catalog, args.compare_templates,
+                                           args.compare_lazy)
                                     for p in args.files], indent=2)+"\n")

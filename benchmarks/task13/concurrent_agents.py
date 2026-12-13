@@ -65,7 +65,7 @@ def setup(db, jobs, separate_results, point_results=False, stream=None):
                           nonnegative=bool(stream), execution=stream.execution if stream else "baseline",
                           validated=True, separate_results=separate_results,
                           point_results=point_results)
-    if task.execution in ("cold", "warm"):
+    if task.execution in ("cold", "warm", "lazy"):
         task = replace(task, templates=WorkflowTemplates(),
                        workflow=tuple((i, Relation(task.schema, f"items{i}")) for i in range(task.targets)))
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))
@@ -170,7 +170,7 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
             clients = SimpleQueue()
             for _ in range(concurrency):
                 client = stack.enter_context(psycopg.connect(dsn, autocommit=True))
-                if task.execution in ("cached", "cold", "warm"):
+                if task.execution in ("cached", "cold", "warm", "lazy"):
                     client.execute("SET branchlab_g0.reuse_catalog_plan = on")
                 clients.put(client)
             epoch = now() + 200_000_000

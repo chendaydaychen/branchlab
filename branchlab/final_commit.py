@@ -3,11 +3,20 @@ from time import perf_counter
 
 import psycopg
 
-from branchlab.graph_generations import repair_until_observed_valid
+from branchlab.graph_generations import LogicalTransaction, repair_until_observed_valid
+
+
+def commit_physical(graph, *, lock_timeout_ms=3000, statement_timeout_ms=15000):
+    """Try strict G0 publication. Only REFRESH_REQUIRED permits semantic fallback."""
+    return _commit(graph, "strict_version", 0, lock_timeout_ms, statement_timeout_ms, physical=True)
 
 
 def commit_once(transaction, mode="strict_version", *, expected_generation=None,
                 lock_timeout_ms=3000, statement_timeout_ms=15000):
+    return _commit(transaction, mode, expected_generation, lock_timeout_ms, statement_timeout_ms)
+
+
+def _commit(transaction, mode, expected_generation, lock_timeout_ms, statement_timeout_ms, physical=False):
     db = transaction.db
     if not db.autocommit or db.info.transaction_status.name != "IDLE":
         raise ValueError("commit_once requires an idle autocommit connection")
@@ -24,10 +33,15 @@ def commit_once(transaction, mode="strict_version", *, expected_generation=None,
                 raise ValueError("commit timeouts must be positive milliseconds")
             db.execute("SELECT set_config(%s,%s,true)", (key, f"{value}ms"))
         db.execute("SET LOCAL synchronous_commit=on")
-        pending = transaction.call("try_commit_transaction", expected_generation=generation, mode=mode)
+        if physical:
+            pending = transaction.call_exact("try_commit_physical")
+        else:
+            pending = transaction.call("try_commit_transaction", expected_generation=generation, mode=mode)
         if pending["status"] != "PUBLISHED_PENDING_COMMIT":
             db.execute("ROLLBACK")
             return dict(pending, physical_commit_ms=0, client_total_ms=(perf_counter()-started)*1000)
+        if physical:
+            transaction = LogicalTransaction(db, pending["transaction_id"])
         committing = True
         before_commit = perf_counter()
         db.execute("COMMIT")
@@ -42,6 +56,7 @@ def commit_once(transaction, mode="strict_version", *, expected_generation=None,
         status = ("COMMIT_OUTCOME_UNKNOWN" if uncertain else "RETRYABLE_DB_ERROR"
                   if error.sqlstate in ("55P03", "40P01", "40001", "57014") else "DB_ERROR")
         return dict(status=status, sqlstate=error.sqlstate, error=str(error),
+                    **({"transaction_id": pending["transaction_id"]} if physical and committing else {}),
                     attempt_id=pending.get("attempt_id") if pending else None,
                     client_total_ms=(perf_counter()-started)*1000)
     except BaseException:
@@ -52,6 +67,7 @@ def commit_once(transaction, mode="strict_version", *, expected_generation=None,
         receipt = transaction.call("get_commit_receipt")
     except psycopg.Error as error:
         return dict(status="COMMIT_CONFIRMED_RECEIPT_UNAVAILABLE", error=str(error),
+                    **({"transaction_id": pending["transaction_id"]} if physical else {}),
                     attempt_id=pending["attempt_id"], physical_commit_ms=commit_ms)
     return dict(receipt, physical_commit_ms=commit_ms, client_total_ms=(perf_counter()-started)*1000)
 

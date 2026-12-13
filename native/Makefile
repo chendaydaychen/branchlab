@@ -40,6 +40,8 @@ DATA += branchlab_g0--1.18--1.19.sql
 DATA_built += branchlab_g0--1.19.sql
 DATA += branchlab_g0--1.19--1.20.sql
 DATA_built += branchlab_g0--1.20.sql
+DATA += branchlab_g0--1.20--1.21.sql
+DATA_built += branchlab_g0--1.21.sql
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
@@ -120,4 +122,7 @@ branchlab_g0--1.19.sql: branchlab_g0--1.18.sql branchlab_g0--1.18--1.19.sql
 	cat $^ > $@
 
 branchlab_g0--1.20.sql: branchlab_g0--1.19.sql branchlab_g0--1.19--1.20.sql
+	cat $^ > $@
+
+branchlab_g0--1.21.sql: branchlab_g0--1.20.sql branchlab_g0--1.20--1.21.sql
 	cat $^ > $@

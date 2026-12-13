@@ -390,7 +390,7 @@ check_intent_values(Jsonb *source, const FinalRelation *relations, uint64 relati
 }
 
 char *
-bl_final_commit(Jsonb *p, Jsonb *source)
+bl_final_commit(Jsonb *p, Jsonb *source, bool physical)
 {
     instr_time phase, preflight, first_request, all_acquired;
     double committable_ms, exact_reuse_ms, preflight_ms, authority_ms=0;
@@ -418,7 +418,13 @@ bl_final_commit(Jsonb *p, Jsonb *source)
         return "{\"status\":\"CANDIDATE_PENDING\",\"authoritative_for_commit\":false}";
     INSTR_TIME_SET_CURRENT(phase);
     preflight=phase;
-    bl_generation_check_committable(p,source);
+    if (physical)
+    {
+        bl_repair_check_templates(source);
+        bl_pws_validate_history(source);
+    }
+    else
+        bl_generation_check_committable(p,source);
     committable_ms=elapsed(&phase);
     exact_valid=bl_validate_exact_reuse_lineage(source);
     exact_reuse_ms=elapsed(&phase);
@@ -464,15 +470,29 @@ bl_final_commit(Jsonb *p, Jsonb *source)
         runtime_metrics ? runtime_metrics:"null",bl_final_frozen_metrics(witness)));
     if (strcmp(bl_repair_one("SELECT ($1->>'status' IN ('CERTIFIED','CERTIFIED_SEMANTIC'))",certificate),"t"))
     {
+        Jsonb *refusal;
+
         timings=bl_repair_merge(timings,psprintf(
             "{\"first_lock_request_to_decision_ms\":%.6f,\"all_locks_acquired_to_decision_ms\":%.6f}",
             elapsed(&first_request),elapsed(&all_acquired)));
-        Jsonb *refusal = bl_repair_merge(p,psprintf(
+        refusal = bl_repair_merge(p,psprintf(
             "{\"certificate\":%s,\"timings\":%s}",JsonbToCString(NULL,&certificate->root,0),
             JsonbToCString(NULL,&timings->root,0)));
 
         return bl_repair_one("SELECT jsonb_build_object('status',$1->'certificate'->'status',"
             "'final_read_certificate',$1->'certificate','timings',$1->'timings','authoritative_for_commit',false)",refusal);
+    }
+    /* A refusal must leave the original graph available for normal adoption.
+     * Register the terminal generation only after strict locked certification. */
+    if (physical)
+    {
+        bl_repair_query("INSERT INTO branchlab_g0.logical_transactions"
+            "(id,active_graph,backend_start,max_repairs,task) "
+            "SELECT ($1->>'transaction_id')::uuid,id,backend_start,1,'{}'::jsonb "
+            "FROM branchlab_g0.graphs WHERE id=$1->>'graph'",p);
+        bl_repair_query("INSERT INTO branchlab_g0.transaction_generations"
+            "(transaction_id,graph,generation,state,stage) VALUES "
+            "(($1->>'transaction_id')::uuid,$1->>'graph',0,'ACTIVE','G0_COMMITTED')",p);
     }
     publication = publish(p,relations,relation_count);
     dml_ms = elapsed(&phase);
