@@ -8,6 +8,8 @@
 #include "executor/spi.h"
 #include "lib/stringinfo.h"
 #include "miscadmin.h"
+#include "nodes/parsenodes.h"
+#include "utils/guc.h"
 #include "utils/builtins.h"
 #include "utils/jsonb.h"
 #include "utils/lsyscache.h"
@@ -29,6 +31,16 @@
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(branchlab_g0_call);
+
+static bool reuse_catalog_plan = false;
+
+void
+_PG_init(void)
+{
+    DefineCustomBoolVariable("branchlab_g0.reuse_catalog_plan",
+        "Reuse the parameterized relation validation plan, never its results.",
+        NULL, &reuse_catalog_plan, false, PGC_USERSET, 0, NULL, NULL, NULL);
+}
 
 #include "graph_materialization.h"
 
@@ -207,18 +219,15 @@ bl_g0_run_current_catalog(const char *sql,Jsonb *p)
     relation_catalog(sql,p,true);
 }
 
-/* Reject features whose hidden reads/writes this first adapter cannot trace. */
-static char *
-validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oid,bool current_catalog)
+/* Only this constant, parameterized catalog query is cacheable. PostgreSQL
+ * manages invalidation of the retained plan. Keep the original snapshot
+ * selection, including fresh catalog checks inside RR replay. */
+static void
+validate_catalog(Jsonb *p, bool latest)
 {
-    char *name;
-    char *valid;
-    char *signature;
-    char *stored;
-    name = scalar("SELECT format('%I.%I',n.nspname,c.relname) FROM pg_class c "
-                  "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.oid=($1->>'relation')::regclass", p);
-    run_source(psprintf("LOCK TABLE ONLY %s IN ACCESS SHARE MODE", name), p);
-    relation_catalog("SELECT c.oid, format('%I.%I',n.nspname,c.relname),"
+    static SPIPlanPtr plan = NULL;
+    static const char sql[] =
+        "SELECT c.oid, format('%I.%I',n.nspname,c.relname),"
         " c.relkind='r' AND NOT c.relispartition AND NOT c.relhassubclass "
         " AND NOT c.relrowsecurity AND NOT c.relhasrules "
         " AND n.nspname NOT IN ('pg_catalog','information_schema','branchlab_g0') "
@@ -241,7 +250,42 @@ validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oi
         " attnotnull,attgenerated,attidentity) ORDER BY attnum) FROM pg_attribute "
         " WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped) "
         " FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
-        " WHERE c.oid=($1->>'relation')::regclass", p,current_catalog);
+        " WHERE c.oid=($1->>'relation')::regclass";
+    Datum value = JsonbPGetDatum(p);
+    int rc;
+
+    if (!reuse_catalog_plan)
+    {
+        relation_catalog(sql,p,latest);
+        return;
+    }
+    if (!plan)
+    {
+        Oid type = JSONBOID;
+        SPIPlanPtr prepared = SPI_prepare_cursor(sql,1,&type,CURSOR_OPT_GENERIC_PLAN);
+
+        if (!prepared || SPI_keepplan(prepared)!=0)
+            elog(ERROR,"could not prepare relation validation");
+        plan = prepared;
+    }
+    rc = latest ? SPI_execute_snapshot(plan,&value,NULL,GetLatestSnapshot(),InvalidSnapshot,true,false,0)
+                : SPI_execute_plan(plan,&value,NULL,false,0);
+    if (rc<0)
+        elog(ERROR,"relation validation failed");
+}
+
+/* Reject features whose hidden reads/writes this first adapter cannot trace. */
+static char *
+validate_relation(Jsonb *p, bool registering, bool writing, char **pk, char **oid,bool current_catalog)
+{
+    char *name;
+    char *valid;
+    char *signature;
+    char *stored;
+    name = scalar("SELECT format('%I.%I',n.nspname,c.relname) FROM pg_class c "
+                  "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.oid=($1->>'relation')::regclass", p);
+    run_source(psprintf("LOCK TABLE ONLY %s IN ACCESS SHARE MODE", name), p);
+    validate_catalog(p,current_catalog);
     if (SPI_processed != 1)
         elog(ERROR, "relation missing");
     *oid = cell(0, 1);

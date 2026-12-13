@@ -674,3 +674,12 @@ collected by `python3 -m benchmarks.incremental_graph_materialization`.
 Upgrade with `ALTER EXTENSION branchlab_g0 UPDATE TO '1.19'`. The new private tables and server functions live in `branchlab_g0--1.18--1.19.sql`. The managed dispatcher owns graph and generation admission. Prepare and install use separate autocommit statements for each of core and semantics. Installation validates a server-issued nonce and both revisions before calling the existing native compilers. The request and accepted records live with the graph and are deleted by cascade. No 1.18 graph receives an inferred provider identity.
 
 The view's READ arrays hold table OID, complete key, column, exact value, logical producer and an observation rank. Effective path positions index the same SQL's current sorted READ array. Callback handles are excluded from equality. A partial provider receives only the requested closed components plus the global task and schemas. The full semantic view and callback context each have a 1 MiB limit. Use the default legacy mode for workloads outside that domain. See [the Python example](../README.md#validated-semantic-plans-119).
+
+### 14B 可选认证与修复路径
+
+安装新的原生库并重连客户端即可使用，SQL 版本仍为 1.20。仅升级 Python 包无法调用新增的原生批量操作。
+
+- `repair_to_commit(tx, model, mode="semantic_commit", certify_first=True, batch_steps=True, sql_replay="frame", observation_mode="incremental", graph_materialization="batch", ...)` 适用于已经完成语义图构建和托管的事务。首次锁后认证通过时不调用修复及激活回调。`before_final` 仍在每次最终尝试之前执行。只有认证要求刷新时才进入修复。
+- `advance_transaction_batch` 与单步操作使用相同的 transaction_id、expected_generation 和 attempt_id。最多前进 32 步，若返回 STEP_DONE 可以继续调用，若返回 NEED_MODEL 需要提交相应的模型输出，READY_TO_FINISH 表示可结束本轮。客户端通过 finish 的 steps 取得所有决定。
+- `SET branchlab_g0.reuse_catalog_plan=on` 在当前后端复用固定目录查询的参数化执行计划。默认关闭。每次仍重新读取对应快照并完成表结构和权限检查。需要还原时可执行 `RESET branchlab_g0.reuse_catalog_plan`。
+- 独立分支模板绑定只接入了 14B 实验工作流，通用计划提供方需要单独定义并验证自己的参数化规则。

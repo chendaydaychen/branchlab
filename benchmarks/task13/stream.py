@@ -12,6 +12,7 @@ from .concurrent_agents import STRATEGIES, now, sleep_until, trial
 
 CHANGES = {"note": "note=note||'x'", "guard": "n=n+1", "move": "id=id+1"}
 PATHS = ("T-OCC", "baseline", "direct", "fast")
+CATALOG_PATHS = ("T-OCC", "baseline", "fast", "cached")
 
 
 def expected(history, timestamp, targets):
@@ -88,8 +89,11 @@ def main():
     parser.add_argument("--trials", type=int, default=1)
     parser.add_argument("--updates", type=int, default=4)
     parser.add_argument("--plan", type=int, default=0)
-    parser.add_argument("--compare-paths", action="store_true",
+    compare = parser.add_mutually_exclusive_group()
+    compare.add_argument("--compare-paths", action="store_true",
                         help="Rotate OCC and three semantic execution paths instead of the 14A strategies")
+    compare.add_argument("--compare-catalog", action="store_true",
+                         help="Compare optimized paths with and without generic catalog plan reuse")
     args = parser.parse_args()
     if min(args.trials, args.updates) < 1 or args.plan < 0:
         parser.error("positive trials and updates required, plan delay must be nonnegative")
@@ -103,11 +107,11 @@ def main():
                 for k, kind in enumerate(args.kinds):
                     offsets = tuple(round(duration*(.3+1.6*i/args.updates))
                                     for i in range(args.updates)) if kind != "none" else ()
-                    paths = PATHS if args.compare_paths else STRATEGIES
+                    paths = CATALOG_PATHS if args.compare_catalog else PATHS if args.compare_paths else STRATEGIES
                     shift = (index+k) % len(paths)
                     order = paths[shift:]+paths[:shift]
                     for engine in order:
-                        execution = engine if engine in ("direct", "fast") else "baseline"
+                        execution = engine if engine in ("direct", "fast", "cached") else "baseline"
                         stream = Stream(targets, kind if offsets else "note", offsets, execution)
                         strategy = engine if engine in STRATEGIES else "BL-Semantic"
                         with connections(True) as (db, writer, admin):

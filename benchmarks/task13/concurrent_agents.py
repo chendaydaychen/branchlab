@@ -148,6 +148,8 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
             clients = SimpleQueue()
             for _ in range(concurrency):
                 client = stack.enter_context(psycopg.connect(dsn, autocommit=True))
+                if task.execution == "cached":
+                    client.execute("SET branchlab_g0.reuse_catalog_plan = on")
                 clients.put(client)
             epoch = now() + 200_000_000
 

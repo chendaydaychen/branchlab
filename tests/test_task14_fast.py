@@ -1,13 +1,14 @@
 """14B: retain locked authority and repair budgets on the direct path."""
 from dataclasses import replace
 
+import psycopg
 import pytest
 from psycopg import sql
 
 from benchmarks.task13.concurrent_agents import setup
 from benchmarks.task13.engines.branchlab import BranchLab
 from benchmarks.task13.stream import Stream
-from benchmarks.task13.workloads import cleanup, now
+from benchmarks.task13.workloads import cleanup
 from branchlab.final_commit import repair_to_commit
 from test_conflict_validation import concurrent
 from test_effective_data_sets import db
@@ -92,3 +93,55 @@ def test_require_managed_semantics():
         repair_to_commit(None, None, certify_first=True)
     with pytest.raises(ValueError, match="managed"):
         repair_to_commit(None, None, mode="semantic_commit", prepare=False, certify_first=True)
+
+
+@pytest.mark.parametrize("status", ["COMMIT_OUTCOME_UNKNOWN", "COMMIT_CONFIRMED_RECEIPT_UNAVAILABLE",
+                                    "UNVERIFIABLE", "STALE_GENERATION", "WRITE_BLOCKED"])
+def test_refusals_do_not_trigger_replay(monkeypatch, status):
+    from types import SimpleNamespace
+    from branchlab import final_commit
+
+    tx = SimpleNamespace(get=lambda: dict(status="ACTIVE", max_repairs=3))
+    monkeypatch.setattr(final_commit, "commit_once", lambda *_: dict(status=status))
+    outcome = repair_to_commit(tx, None, mode="semantic_commit", certify_first=True)
+    assert outcome["status"] == status
+    assert outcome["final_attempts"] == [dict(status=status)]
+    assert not outcome["preparations"]
+
+
+def test_strict_fallback_for_unexplained_refusal(monkeypatch):
+    from types import SimpleNamespace
+    from branchlab import final_commit
+
+    tx = SimpleNamespace(get=lambda: dict(status="ACTIVE", max_repairs=3))
+    replies = iter(["REFRESH_REQUIRED", "COMMITTED"])
+    monkeypatch.setattr(final_commit, "commit_once", lambda *_: dict(status=next(replies)))
+    def prepare(*args, refresh=False, **kwargs):
+        return dict(status="NO_REFRESH_NEEDED" if refresh else "NO_REPAIR_NEEDED")
+    monkeypatch.setattr(final_commit, "repair_until_observed_valid", prepare)
+    outcome = repair_to_commit(tx, None, mode="semantic_commit", certify_first=True)
+    assert outcome["status"] == "COMMITTED"
+    assert [p["status"] for p in outcome["preparations"]] == ["NO_REPAIR_NEEDED", "NO_REFRESH_NEEDED"]
+
+
+def test_cached_catalog_rechecks_schema(db, concurrent):
+    task = replace(setup(db, 1, False, True, Stream(4, "none", (), "fast")), job_id=1)
+    db.execute("SET branchlab_g0.reuse_catalog_plan=on")
+    actor = engine(db, task, BranchLab)
+    try:
+        actor.begin()
+        assert db.execute("SELECT setting FROM pg_settings WHERE name="
+                          "'branchlab_g0.reuse_catalog_plan'").fetchone() == ("on",)
+        task.execute(actor, lambda _: None)
+        concurrent.execute(sql.SQL("ALTER TABLE {} ADD COLUMN extra int").format(
+            sql.Identifier(task.schema, "items0")))
+        try:
+            status = actor.finish()
+        except psycopg.Error as exc:
+            assert "schema changed" in str(exc)
+        else:
+            assert status == "DB_ERROR" and "schema changed" in actor.trace["reason"]
+        for i in range(task.targets):
+            assert not concurrent.execute(sql.SQL("TABLE {}").format(task.destination(i).ident)).fetchall()
+    finally:
+        cleanup(db, task)

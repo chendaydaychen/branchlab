@@ -9,7 +9,7 @@ from random import Random
 from statistics import median
 
 from .concurrent_agents import STRATEGIES
-from .stream import PATHS
+from .stream import CATALOG_PATHS, PATHS
 
 
 def ratio_interval(ratios):
@@ -48,6 +48,9 @@ def summary(batches):
         "arrival_to_ack_ms", "logical_total_ms", "model_ms", "plan_ms", "initial_plan_ms",
         "validation_ms", "lock_wait_ms")}
     costs["residual_ms"] = median(j["logical_total_ms"]-j["model_ms"]-j["plan_ms"] for j in jobs)
+    for field in ("preflight_ms", "lock_and_catalog_ms"):
+        costs[field] = median(sum((f.get("timings") or {}).get(field, 0)
+                                  for t in j["trace"] for f in t.get("certificates", [])) for j in jobs)
     return dict(batches=len(batches), jobs=len(jobs), on_time=on_time,
                 goodput=median(b["goodput"] for b in batches),
                 outcomes=Counter(j["outcome"] for j in jobs), totals=totals, median=costs,
@@ -64,8 +67,8 @@ def summary(batches):
                                      for f in p["families"].values()))
 
 
-def report(path, compare_paths=False):
-    strategies = PATHS if compare_paths else STRATEGIES
+def report(path, compare_paths=False, compare_catalog=False):
+    strategies = CATALOG_PATHS if compare_catalog else PATHS if compare_paths else STRATEGIES
     groups = defaultdict(lambda: defaultdict(dict))
     with path.open() as stream:
         for line in stream:
@@ -100,7 +103,7 @@ def report(path, compare_paths=False):
             if all(p[engine]["goodput"] for p in trials.values()):
                 ratios[engine] = ratio_interval([p[strategies[-1]]["goodput"]/p[engine]["goodput"]
                                                  for p in trials.values()])
-        output.append(dict(cell=cell, kind=kind, plan_delay_ms=next(iter(signatures))[5],
+        output.append(dict(cell=cell, kind=kind, plan_delay_ms=pair[strategies[-1]]["plan_delay_ms"],
                            numerator=strategies[-1], stats=stats, semantic_goodput_ratio=ratios))
     if not output:
         raise ValueError("empty experiment")
@@ -111,6 +114,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("files", type=Path, nargs="+")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--compare-paths", action="store_true")
+    compare = parser.add_mutually_exclusive_group()
+    compare.add_argument("--compare-paths", action="store_true")
+    compare.add_argument("--compare-catalog", action="store_true")
     args = parser.parse_args()
-    args.out.write_text(json.dumps([report(p, args.compare_paths) for p in args.files], indent=2)+"\n")
+    args.out.write_text(json.dumps([report(p, args.compare_paths, args.compare_catalog)
+                                    for p in args.files], indent=2)+"\n")
