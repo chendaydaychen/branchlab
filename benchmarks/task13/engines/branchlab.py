@@ -101,13 +101,20 @@ class BranchLab:
         from branchlab.semantic_plans import capture_initial_plans, protocol
         from examples.semantic_plans import independent
         names = ("pruning", "svn", "reuse")
+        nonnegative = getattr(self.task, "nonnegative", False)
+
         def branch_plans(view):
             requested = view["needed"]
             result = independent(dict(view, needed=[target for target in requested if target.startswith("m")]))
+            if nonnegative and view["family"] == "svn":
+                rules = result["plan"]["rules"]
+                rules[:] = [r for r in rules if r["predicate"]["op"] == "ge"]
+                for rule in rules:
+                    rule["predicate"]["args"][1]["const"]["value"] = "0"
             return dict(result, groups=requested)
 
         opts = {name: self.calls.plan(name, branch_plans) for name in names}
-        opts.update(plan_protocol={name: protocol("branch-select-v1",
+        opts.update(plan_protocol={name: protocol("branch-nonnegative-v1" if nonnegative else "branch-select-v1",
                                    independent=not (self.task.connected or self.task.shared_budget))
                                    for name in names}, plan_origin="stub")
         task = dict(select="first visible option", ordered=self.task.connected, shared_budget=self.task.shared_budget)

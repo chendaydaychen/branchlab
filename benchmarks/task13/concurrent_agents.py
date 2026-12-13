@@ -28,6 +28,7 @@ class SharedBranches(Branches):
     job_id: int = 0
     separate_results: bool = False
     point_results: bool = False
+    nonnegative: bool = False
 
     def destination(self, branch):
         name = f"dest{branch}"
@@ -43,15 +44,21 @@ class SharedBranches(Branches):
         for i in range(self.targets):
             source = Relation(self.schema, f"items{i}")
             dest = self.destination(i)
-            choice = engine.read(f"q{i}", source)
+            if self.nonnegative:
+                before = now()
+                choice = engine.read(f"q{i}", source, predicates=[dict(column="n", op="ge", value=0)])
+                engine.trace.setdefault("input_windows", []).append([before, now()])
+            else:
+                choice = engine.read(f"q{i}", source)
             selection = engine.invoke(f"m{i}", "select first", inputs=[choice, choice])
             engine.insert(f"w{i}", dest, {"job_id": self.job_id},
                           bindings=[dict(node=selection, key="id", column="item_id")])
             engine.read(f"own{i}", dest, filter={"job_id": self.job_id})
 
 
-def setup(db, jobs, separate_results, point_results=False):
-    task = SharedBranches("c13_" + uuid4().hex, 4, False, validated=True, separate_results=separate_results,
+def setup(db, jobs, separate_results, point_results=False, stream=None):
+    task = SharedBranches("c13_" + uuid4().hex, stream.targets if stream else 4, False,
+                          nonnegative=bool(stream), validated=True, separate_results=separate_results,
                           point_results=point_results)
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))
     relations = dict.fromkeys(replace(rel, point_key=None) for job in range(1, jobs+1)
@@ -123,10 +130,10 @@ def audit(db, task, jobs, writer):
 
 
 def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadline_s, model, plan, conflict,
-          diagnose=False, separate_results=False, point_results=False):
+          diagnose=False, separate_results=False, point_results=False, stream=None):
     if admin.execute("SHOW track_commit_timestamp").fetchone()[0] != "on":
         raise RuntimeError("start the dedicated instance with track_commit_timestamp=on")
-    task = setup(db, jobs, separate_results, point_results)
+    task = setup(db, jobs, separate_results, point_results, stream)
     try:
         configure(writer)
         # Consume setup outside the arrival window. One dedicated writer and a
@@ -152,7 +159,10 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
                 finally:
                     clients.put(client)
 
-            mutation = writer_pool.submit(write_at, writer, task, epoch + 400_000_000) if conflict else None
+            if stream:
+                mutation = writer_pool.submit(stream.write, writer, task, epoch)
+            else:
+                mutation = writer_pool.submit(write_at, writer, task, epoch + 400_000_000) if conflict else None
             futures = []
             for index in range(jobs):
                 arrival = epoch + index * arrival_ms * 1_000_000
@@ -160,7 +170,10 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
                 futures.append(pool.submit(execute, index+1, arrival))
             completed = [future.result() for future in futures]
             update = mutation.result() if mutation else None
-        audit(db, task, completed, update)
+        if stream:
+            stream.audit(db, task, completed, update)
+        else:
+            audit(db, task, completed, update)
         relation_oids = dict(admin.execute(
             "SELECT c.oid::bigint,c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
             "WHERE n.nspname=%s AND c.relkind='r'", (task.schema,)).fetchall()) if diagnose else {}

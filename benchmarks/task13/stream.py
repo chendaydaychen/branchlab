@@ -1,0 +1,121 @@
+"""Paired finite open-loop bursts with a serial, independently scheduled input writer."""
+import argparse
+from dataclasses import dataclass
+from pathlib import Path
+
+import psycopg
+from psycopg import sql
+
+from benchmarks.incremental_graph_materialization import connections
+from branchlab.exact_json import dumps
+from .concurrent_agents import STRATEGIES, now, sleep_until, trial
+
+CHANGES = {"note": "note=note||'x'", "guard": "n=n+1", "move": "id=id+1"}
+
+
+def expected(history, timestamp, targets):
+    ids = [1] * targets
+    for entry in history:
+        if entry["status"] != "COMMITTED":
+            continue
+        if entry["commit_timestamp"] == timestamp:
+            raise RuntimeError("ambiguous commit order")
+        if entry["commit_timestamp"] < timestamp:
+            ids[0] = entry["id"]
+    return ids
+
+
+@dataclass(frozen=True)
+class Stream:
+    targets: int
+    kind: str
+    offsets_ms: tuple
+
+    def write(self, db, task, epoch):
+        events = []
+        query = sql.SQL("UPDATE {} SET {} RETURNING id,n,note,xmin::text").format(
+            sql.Identifier(task.schema, "items0"), sql.SQL(CHANGES[self.kind]))
+        for offset in self.offsets_ms:
+            arrival = epoch + offset * 1000000
+            sleep_until(arrival)
+            event = dict(arrival_ns=arrival, start_ns=now())
+            try:
+                rows = db.execute(query).fetchall()
+            except psycopg.Error as exc:
+                event.update(status="DB_ERROR", end_ns=now(), sqlstate=exc.sqlstate, reason=str(exc))
+            else:
+                end = now()
+                ((key, score, note, xid),) = rows
+                stamp = db.execute("SELECT pg_xact_commit_timestamp(%s::xid)", (xid,)).fetchone()[0]
+                event.update(status="COMMITTED", end_ns=end, id=key, n=score, note=note,
+                             xid=xid, commit_timestamp=stamp.isoformat())
+            events.append(event)
+        return events
+
+    def audit(self, db, task, jobs, events):
+        history = [e for e in events if e["status"] == "COMMITTED"]
+        for i, e in enumerate(history, 1):
+            if (e["id"], e["n"], e["note"]) != (1+i*(self.kind == "move"), 1+i*(self.kind == "guard"),
+                                                "available"+"x"*i*(self.kind == "note")):
+                raise RuntimeError("writer history mismatch")
+            if i > 1 and e["commit_timestamp"] <= history[i-2]["commit_timestamp"]:
+                raise RuntimeError("writer order unavailable")
+        results = {j["job_id"]: {} for j in jobs}
+        for branch in range(task.targets):
+            for job, item, xid, stamp in db.execute(sql.SQL(
+                    "SELECT job_id,item_id,xmin::text,pg_xact_commit_timestamp(xmin) FROM {}").format(
+                        task.destination(branch).ident)):
+                results[job][branch] = (item, xid, stamp.isoformat())
+        for job in jobs:
+            rows = results[job["job_id"]]
+            if job["outcome"].startswith("COMMIT_"):
+                raise RuntimeError("ambiguous outcome")
+            job["oracle_pass"] = not rows
+            if job["outcome"] == "COMMITTED":
+                ((xid, stamp),) = {(v[1], v[2]) for v in rows.values()}
+                actual = [rows[b][0] for b in range(task.targets)]
+                job.update(actual=actual, xid=xid, commit_timestamp=stamp,
+                           oracle_pass=actual == expected(history, stamp, task.targets))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--cells", nargs="+", default=["4/4/250", "8/4/750", "4/8/1500"])
+    parser.add_argument("--kinds", nargs="+", choices=["none", *CHANGES], default=["none", *CHANGES])
+    parser.add_argument("--trials", type=int, default=1)
+    parser.add_argument("--updates", type=int, default=4)
+    parser.add_argument("--plan", type=int, default=0)
+    args = parser.parse_args()
+    if min(args.trials, args.updates) < 1 or args.plan < 0:
+        parser.error("positive trials and updates required, plan delay must be nonnegative")
+    with args.out.open("x") as out:
+        for index in range(args.trials):
+            for cell in args.cells:
+                workers, targets, delay = map(int, cell.split("/"))
+                if min(workers, targets, delay) < 1:
+                    parser.error("expected positive workers/branches/model_ms")
+                duration = targets * delay
+                for k, kind in enumerate(args.kinds):
+                    offsets = tuple(round(duration*(.3+1.6*i/args.updates))
+                                    for i in range(args.updates)) if kind != "none" else ()
+                    stream = Stream(targets, kind if offsets else "note", offsets)
+                    shift = (index+k) % len(STRATEGIES)
+                    order = STRATEGIES[shift:]+STRATEGIES[:shift]
+                    for engine in order:
+                        with connections(True) as (db, writer, admin):
+                            batch = trial(db, writer, admin, db.info.dsn, engine, workers, workers,
+                                          max(1, round(.8*duration/workers)), 2+round(3*duration/1000),
+                                          delay, args.plan, bool(offsets), point_results=True, stream=stream)
+                        span = max(j["end_ns"] for j in batch["rows"]) - min(j["arrival_ns"] for j in batch["rows"])
+                        batch.update(cell=cell, kind=kind, offsets_ms=offsets, trial=index, order=order,
+                                     goodput=batch["on_time"]*1e9/span)
+                        out.write(dumps(batch)+"\n")
+                        out.flush()
+                        print(index, cell, kind, engine, batch["outcomes"], batch["on_time"])
+                        if not all(j["oracle_pass"] for j in batch["rows"]):
+                            raise RuntimeError("invalid durable output")
+
+
+if __name__ == "__main__":
+    main()
