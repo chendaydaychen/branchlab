@@ -130,7 +130,7 @@ def test_lock_wait_then_fresh_frame(db, concurrent, history, action, expected):
 
 
 @pytest.mark.parametrize("change", ["none", "unrelated", "note", "guard", "move", "collision"])
-@pytest.mark.parametrize("execution", ["lazy", "batched"])
+@pytest.mark.parametrize("execution", ["lazy", "batched", "compact"])
 def test_delayed_materialization(db, concurrent, change, execution):
     configure_graph_plans(db, execution)
     task = replace(setup(db, 1, False, True, Stream(4, "move", (), execution)), job_id=1)
@@ -164,9 +164,10 @@ def test_delayed_materialization(db, concurrent, change, execution):
         cleanup(db, task)
 
 
-def test_batched_branch_rollback_and_redelivery(db, concurrent, history):
+@pytest.mark.parametrize("execution", ["batched", "compact"])
+def test_batched_branch_rollback_and_redelivery(db, concurrent, history, execution):
     source, target, _ = history
-    configure_graph_plans(db, "batched")
+    configure_graph_plans(db, execution)
     g = PhysicalGraph(db, uuid4().hex, staged=True)
     g.register(source)
     g.call_exact("register_point", relation=target, point_key=1)
@@ -227,6 +228,24 @@ def test_reused_target_plan_rechecks_ddl(db, concurrent, history):
                         key="n", column="n")
     assert g.call_exact("get_event", event="m") is None
     assert concurrent.execute(f"TABLE {target}").fetchall() == []
+
+
+def test_open_staged_graph_is_atomic(db, concurrent, history):
+    source, target, _ = history
+    configure_graph_plans(db, "compact")
+    g = PhysicalGraph(db, uuid4().hex, create=False)
+    registrations = [dict(relation=source), dict(relation=target, point_key=1)]
+    with pytest.raises(psycopg.Error, match="requires an integer"):
+        g.call_exact("open_staged_graph", relations=[registrations[0], dict(relation=target, point_key=None)])
+    with pytest.raises(psycopg.Error, match="graph missing"):
+        g.snapshot()
+    assert g.call_exact("open_staged_graph", relations=registrations)["relations"] == [source, target]
+    with pytest.raises(psycopg.Error, match="belongs to another session"):
+        PhysicalGraph(concurrent, g.transaction_id, create=False).snapshot()
+    with pytest.raises(psycopg.Error, match="registered complete point key"):
+        g.read("outside", target, filter={"id": 2})
+    g.read("inside", target, filter={"id": 1})
+    g.release()
 
 
 def test_upgrade_from_120(db):

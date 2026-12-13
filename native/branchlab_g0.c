@@ -12,6 +12,7 @@
 #include "utils/guc.h"
 #include "utils/builtins.h"
 #include "utils/jsonb.h"
+#include "utils/json.h"
 #include "utils/lsyscache.h"
 #include "utils/snapmgr.h"
 #include "catalog/pg_type_d.h"
@@ -35,10 +36,14 @@ PG_FUNCTION_INFO_V1(branchlab_g0_call);
 bool bl_reuse_history_plans = false;
 bool bl_reuse_graph_plans = false;
 static bool reuse_catalog_plan = false;
+static bool compact_initial_recording = false;
 
 void
 _PG_init(void)
 {
+    DefineCustomBoolVariable("branchlab_g0.compact_initial_recording",
+        "Combine staged branch history checks and SQL node updates.",
+        NULL, &compact_initial_recording, false, PGC_USERSET, 0, NULL, NULL, NULL);
     DefineCustomBoolVariable("branchlab_g0.reuse_graph_plans",
         "Reuse session ownership and staged target validation plans.",
         NULL, &bl_reuse_graph_plans, false, PGC_USERSET, 0, NULL, NULL, NULL);
@@ -622,7 +627,7 @@ bl_point_predicate(Jsonb *p, const char *oid, bool where)
 }
 
 static char *
-execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
+execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt,bool history_checked)
 {
     Jsonb *original = p;
     BlMaterializationStats metrics={0};
@@ -653,7 +658,7 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
             "FROM branchlab_g0.private_write_set WHERE graph=$1->>'graph' AND producer_sql_id=%s",prior),p);
         return psprintf("{\"node\":%s,\"duplicate\":true}", prior);
     }
-    if (staged) bl_pws_validate_history(p);
+    if (staged && !history_checked) bl_pws_validate_history(p);
     field(p, "relation", true);
     name = staged ? bl_g0_validate_current_relation(p,&pk,&oid) : bl_g0_validate_relation(p, false, insert, &pk, &oid);
     if (staged && (stage || bl_pws_has_table(p,(Oid)pg_strtoint64(oid)))) bl_pws_validate_target(oid);
@@ -836,22 +841,43 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt)
         capture_row(p, node, oid, rows, true,NULL);
         result = psprintf("[%s]", rows[0].value);
     }
-    run(psprintf(
-        "UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('statement',%s,"
-        "'result_ref',%s::jsonb,'read_dependencies',%s::jsonb,'snapshot',%s,'write_snapshot',%s,"
-        "'write_set_ref',(SELECT coalesce(jsonb_agg(dst ORDER BY dst),'[]'::jsonb) "
-        "FROM branchlab_g0.edges WHERE graph=$1->>'graph' AND src=%s AND type='WRITE')) "
-        "WHERE graph=$1->>'graph' AND id=%s", quote_literal_cstr(sql), quote_literal_cstr(result),
-        quote_literal_cstr(dataset(p, node)), quote_literal_cstr(snapshot),
-        write_snapshot ? quote_literal_cstr(write_snapshot) : "NULL::text",node, node), p);
-    if (staged)
-        run(psprintf("UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('execution_mode','staged','visible_intent_refs',%s::jsonb,"
-            "'pre_read_keys',(SELECT coalesce(jsonb_agg(x->'key' ORDER BY x->'key'),'[]'::jsonb) FROM jsonb_array_elements(%s::jsonb) x)) %s "
-            "WHERE graph=$1->>'graph' AND id=%s",quote_literal_cstr(visible_refs),quote_literal_cstr(visible_rows),
-            stage ? psprintf("|| jsonb_build_object('write_mode','staged','intent_id',%s,'staging_snapshot',%s)",quote_literal_cstr(intent_id),quote_literal_cstr(snapshot)) : "",node),p);
-    if (replayable)
-        run(psprintf("UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('original_request',$1) "
-            "WHERE graph=$1->>'graph' AND id=%s",node),original);
+    {
+        bool combine_updates=compact_initial_recording && staged && !attempt;
+        const char *details="";
+
+        if (combine_updates)
+        {
+            details=psprintf(
+                " || jsonb_build_object('execution_mode','staged','visible_intent_refs',%s::jsonb,"
+                "'pre_read_keys',(SELECT coalesce(jsonb_agg(x->'key' ORDER BY x->'key'),'[]'::jsonb)"
+                " FROM jsonb_array_elements(%s::jsonb) x))",quote_literal_cstr(visible_refs),quote_literal_cstr(visible_rows));
+
+            if (stage)
+                details=psprintf("%s || jsonb_build_object('write_mode','staged','intent_id',%s,'staging_snapshot',%s)",
+                                details,quote_literal_cstr(intent_id),quote_literal_cstr(snapshot));
+            if (replayable)
+                details=psprintf("%s || jsonb_build_object('original_request',$1)",details);
+        }
+        run(psprintf(
+            "UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('statement',%s,"
+            "'result_ref',%s::jsonb,'read_dependencies',%s::jsonb,'snapshot',%s,'write_snapshot',%s,"
+            "'write_set_ref',(SELECT coalesce(jsonb_agg(dst ORDER BY dst),'[]'::jsonb) "
+            "FROM branchlab_g0.edges WHERE graph=$1->>'graph' AND src=%s AND type='WRITE')) "
+            "%s WHERE graph=$1->>'graph' AND id=%s", quote_literal_cstr(sql), quote_literal_cstr(result),
+            quote_literal_cstr(dataset(p, node)), quote_literal_cstr(snapshot),
+            write_snapshot ? quote_literal_cstr(write_snapshot) : "NULL::text",node,details,node),combine_updates ? original : p);
+        if (!combine_updates)
+        {
+            if (staged)
+                run(psprintf("UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('execution_mode','staged','visible_intent_refs',%s::jsonb,"
+                    "'pre_read_keys',(SELECT coalesce(jsonb_agg(x->'key' ORDER BY x->'key'),'[]'::jsonb) FROM jsonb_array_elements(%s::jsonb) x)) %s "
+                    "WHERE graph=$1->>'graph' AND id=%s",quote_literal_cstr(visible_refs),quote_literal_cstr(visible_rows),
+                    stage ? psprintf("|| jsonb_build_object('write_mode','staged','intent_id',%s,'staging_snapshot',%s)",quote_literal_cstr(intent_id),quote_literal_cstr(snapshot)) : "",node),p);
+            if (replayable)
+                run(psprintf("UPDATE branchlab_g0.nodes SET body=body || jsonb_build_object('original_request',$1) "
+                    "WHERE graph=$1->>'graph' AND id=%s",node),original);
+        }
+    }
     metrics.fresh=metrics.cells-metrics.transferred;
     metrics.hits=metrics.cells-metrics.inserts[BL_MAT_NODE];
     if (attempt)
@@ -927,7 +953,7 @@ read_model_input(Jsonb *p)
         elog(ERROR,"model input requires a staged graph");
     read=bl_repair_parse(scalar("SELECT $1->'read' || jsonb_build_object('graph',$1->'graph') "
                               "WHERE jsonb_typeof($1->'read')='object' AND NOT ($1->'read' ? 'graph')",p));
-    result=execute_sql(read,false,false,NULL);
+    result=execute_sql(read,false,false,NULL,false);
     p=bl_repair_merge(p,result);
     return scalar("SELECT jsonb_build_object('node',q.id,'value',q.body->'result_ref',"
                   "'previous',(SELECT jsonb_build_object('output',m.body->'output_ref') FROM branchlab_g0.nodes m "
@@ -962,8 +988,12 @@ record_model_branch(Jsonb *p)
     p=bl_repair_merge(p,selection);
     write=bl_repair_merge(write,scalar("SELECT jsonb_build_object('bindings',jsonb_build_array("
                                       "jsonb_build_object('node',$1->'node','key',$1->'key','column',$1->'column')),'controls','[]'::jsonb)",p));
-    staged=execute_sql(write,true,true,NULL);
-    observed=execute_sql(own,false,false,NULL);
+    /* No client operation can enter between these steps. The first
+     * scan checks the prefix, and only the validated INSERT extends it. */
+    if (compact_initial_recording)
+        bl_pws_validate_history(write);
+    staged=execute_sql(write,true,true,NULL,compact_initial_recording);
+    observed=execute_sql(own,false,false,NULL,compact_initial_recording);
     return psprintf("{\"model\":%s,\"write\":%s,\"own\":%s}",selection,staged,observed);
 }
 
@@ -981,9 +1011,9 @@ bl_repair_execute(const char *op, Jsonb *p)
     if (!strcmp(op,"llm"))
         return execute_llm(p);
     if (!strcmp(op,"read"))
-        return execute_sql(p,false,false,NULL);
+        return execute_sql(p,false,false,NULL,false);
     if (!strcmp(op,"stage_insert"))
-        return execute_sql(p,true,true,NULL);
+        return execute_sql(p,true,true,NULL,false);
     elog(ERROR,"unsupported repair execution operation");
     return NULL;
 }
@@ -995,7 +1025,84 @@ bl_repair_execute_frame(const char *op, Jsonb *p, Jsonb *attempt)
 
     if (!stage && strcmp(op,"read"))
         elog(ERROR,"unsupported frame replay operation");
-    return execute_sql(p,stage,stage,attempt);
+    return execute_sql(p,stage,stage,attempt,false);
+}
+
+static void
+create_staged_graph(Jsonb *p)
+{
+    field(p,"graph",true);
+    if (strcmp(scalar("SELECT to_regclass('branchlab_g0.private_write_set') IS NOT NULL",p),"t")) elog(ERROR,"staged graphs require extension 1.7");
+    run("INSERT INTO branchlab_g0.graphs(id,backend_start,execution_mode) VALUES($1->>'graph',"
+        "(SELECT backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()),'staged')",p);
+}
+
+static char *
+register_relation(Jsonb *p,bool point,const char **registered_name)
+{
+    char *pk, *oid;
+    const char *name;
+    field(p, "relation", true);
+    if (point)
+    {
+        bl_pws_keys(p,",graph,relation,point_key,");
+        if (!bl_pws_is_staged(p)) elog(ERROR,"point registration requires a staged graph");
+        bl_repair_require("SELECT jsonb_typeof($1->'point_key')='number' "
+            "AND ($1->>'point_key') ~ '^-?[0-9]+$' AND NOT EXISTS(SELECT 1 "
+            "FROM branchlab_g0.relations WHERE graph=$1->>'graph' AND relid=to_regclass($1->>'relation'))",
+            p,"point registration requires an integer and a new relation registration");
+    }
+    name=bl_g0_validate_relation(p, true, false, &pk, &oid);
+    if (point)
+    {
+        bl_pws_validate_target(oid);
+        bl_repair_query(psprintf("UPDATE branchlab_g0.relations r SET point_key=($1->>'point_key')::integer "
+            "WHERE graph=$1->>'graph' AND relid=%s::oid AND cardinality(pk)=1 "
+            "AND EXISTS(SELECT 1 FROM jsonb_array_elements(r.signature) a WHERE a->>1=pk[1] AND a->>2='23')",oid),p);
+        if (SPI_processed!=1) elog(ERROR,"point registration requires a single int4 primary key");
+    }
+    if (registered_name) *registered_name=name;
+    return psprintf("{\"registered\":%s}", oid);
+}
+
+static char *
+open_staged_graph(Jsonb *p)
+{
+    JsonbValue *relations;
+    JsonbIterator *iter;
+    JsonbValue value;
+    char *graph;
+    int count=0;
+    StringInfoData out;
+
+    bl_pws_keys(p,",graph,relations,");
+    graph=bl_repair_json(bl_repair_field(p,"graph"));
+    relations=bl_repair_field(p,"relations");
+    if (!relations || relations->type!=jbvBinary || !JsonContainerIsArray(relations->val.binary.data))
+        elog(ERROR,"relations must be an array");
+    create_staged_graph(p);
+
+    /* Registration takes the same locks and catalog checks as each ordinary
+     * request. The graph and all registrations share one transaction. */
+    initStringInfo(&out);
+    appendStringInfoString(&out,"{\"relations\":[");
+    iter=JsonbIteratorInit(relations->val.binary.data);
+    (void) JsonbIteratorNext(&iter,&value,true);
+    while (JsonbIteratorNext(&iter,&value,true)==WJB_ELEM)
+    {
+        Jsonb *relation=JsonbValueToJsonb(&value);
+        Jsonb *request;
+        const char *name;
+        if (++count>128 || !JB_ROOT_IS_OBJECT(relation))
+            elog(ERROR,"expected at most 128 relation objects");
+        bl_pws_keys(relation,",relation,point_key,");
+        request=bl_repair_merge(relation,psprintf("{\"graph\":%s}",graph));
+        register_relation(request,bl_repair_field(request,"point_key")!=NULL,&name);
+        if (count>1) appendStringInfoChar(&out,',');
+        escape_json(&out,name);
+    }
+    appendStringInfoString(&out,"]}");
+    return out.data;
 }
 
 Datum
@@ -1012,12 +1119,12 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         out=bl_generation_call(op,p);
     else if (!strcmp(op,"create_staged_graph"))
     {
-        bl_pws_keys(p,",graph,"); field(p,"graph",true);
-        if (strcmp(scalar("SELECT to_regclass('branchlab_g0.private_write_set') IS NOT NULL",p),"t")) elog(ERROR,"staged graphs require extension 1.7");
-        run("INSERT INTO branchlab_g0.graphs(id,backend_start,execution_mode) VALUES($1->>'graph',"
-            "(SELECT backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()),'staged')",p);
+        bl_pws_keys(p,",graph,");
+        create_staged_graph(p);
         out="{\"created\":true,\"execution_mode\":\"staged\"}";
     }
+    else if (!strcmp(op,"open_staged_graph"))
+        out=open_staged_graph(p);
     else if (!strcmp(op, "create_graph"))
     {
         bl_pws_keys(p,",graph,");
@@ -1057,32 +1164,9 @@ branchlab_g0_call(PG_FUNCTION_ARGS)
         else if (bl_sets_operation(op))
             out = bl_sets_call(op,p);
         else if (!strcmp(op,"register") || !strcmp(op,"register_point"))
-        {
-            char *pk, *oid;
-            bool point = !strcmp(op,"register_point");
-            field(p, "relation", true);
-            if (point)
-            {
-                bl_pws_keys(p,",graph,relation,point_key,");
-                if (!bl_pws_is_staged(p)) elog(ERROR,"point registration requires a staged graph");
-                bl_repair_require("SELECT jsonb_typeof($1->'point_key')='number' "
-                    "AND ($1->>'point_key') ~ '^-?[0-9]+$' AND NOT EXISTS(SELECT 1 "
-                    "FROM branchlab_g0.relations WHERE graph=$1->>'graph' AND relid=to_regclass($1->>'relation'))",
-                    p,"point registration requires an integer and a new relation registration");
-            }
-            bl_g0_validate_relation(p, true, false, &pk, &oid);
-            if (point)
-            {
-                bl_pws_validate_target(oid);
-                bl_repair_query(psprintf("UPDATE branchlab_g0.relations r SET point_key=($1->>'point_key')::integer "
-                    "WHERE graph=$1->>'graph' AND relid=%s::oid AND cardinality(pk)=1 "
-                    "AND EXISTS(SELECT 1 FROM jsonb_array_elements(r.signature) a WHERE a->>1=pk[1] AND a->>2='23')",oid),p);
-                if (SPI_processed!=1) elog(ERROR,"point registration requires a single int4 primary key");
-            }
-            out = psprintf("{\"registered\":%s}", oid);
-        }
+            out = register_relation(p,!strcmp(op,"register_point"),NULL);
         else if (!strcmp(op,"read") || !strcmp(op,"insert") || !strcmp(op,"stage_insert"))
-            out = execute_sql(p, strcmp(op,"read")!=0,!strcmp(op,"stage_insert"),NULL);
+            out = execute_sql(p, strcmp(op,"read")!=0,!strcmp(op,"stage_insert"),NULL,false);
         else if (!strcmp(op,"read_model_input"))
             out = read_model_input(p);
         else if (!strcmp(op,"record_model_branch"))

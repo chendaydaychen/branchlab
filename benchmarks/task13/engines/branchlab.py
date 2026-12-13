@@ -33,15 +33,27 @@ class BranchLab:
         self.events = {}
         self.diagnose = diagnose
         self.execution = getattr(task, "execution", "baseline")
-        self.batch_branch = self.execution == "batched" and semantic
-        self.lazy = self.execution in ("lazy", "reuse", "batched") and semantic
-        if self.execution in ("cached", "cold", "warm", "lazy", "reuse", "batched"):
+        self.compact_initial = self.execution == "compact" and semantic
+        self.batch_branch = self.execution in ("batched", "compact") and semantic
+        self.lazy = self.execution in ("lazy", "reuse", "batched", "compact") and semantic
+        if self.execution in ("cached", "cold", "warm", "lazy", "reuse", "batched", "compact"):
             self.execution = "fast"
         self.components = frozenset(("C1", "C2", "C3") if semantic else ()) if components is None else components
 
     def begin(self):
-        self.graph = PhysicalGraph(self.db, uuid4().hex, staged=True)
-        self.trace["graph"] = self.graph.transaction_id
+        graph_id = uuid4().hex
+        if self.compact_initial:
+            graph = PhysicalGraph(self.db, graph_id, create=False)
+            relations = self.task.relations
+            requests = [dict(relation=r.label, **({"point_key": r.point_key} if r.point_key is not None else {}))
+                        for r in relations]
+            names = graph.call_exact("open_staged_graph", relations=requests)["relations"]
+            self.graph = graph
+            self.trace["graph"] = graph_id
+            self.relation_names = dict(zip(relations, names, strict=True))
+            return
+        self.graph = PhysicalGraph(self.db, graph_id, staged=True)
+        self.trace["graph"] = graph_id
         self.relation_names = {}
         for r in self.task.relations:
             name = r.label

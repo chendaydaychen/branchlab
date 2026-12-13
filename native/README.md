@@ -703,3 +703,9 @@ The view's READ arrays hold table OID, complete key, column, exact value, logica
 - `SET branchlab_g0.reuse_graph_plans = on` 复用会话归属检查和暂存目标目录检查的查询计划。后者仍显式读取最新目录快照。两项设置每次都执行原有检查，并由 PostgreSQL 管理计划失效。
 - 在空闲的 autocommit 连接上，`read_model_input` 接收原有 `read` 请求和 `model_event`，一次返回实际读取结果和已有模型输出。可在该调用提交后执行模型。
 - `record_model_branch` 接收模型请求、目标暂存 INSERT、自读请求、输出字段 `key` 和目标列 `column`。输出绑定指向刚记录的模型节点，三个步骤在同一个事务内追加原有节点与依赖。任一步骤失败都会回滚这批追加，先前已提交的输入节点可用于重试。完整请求与事件 ID 仍按原规则校验。示例见 `benchmarks/task13/engines/branchlab.py` 中的 `independent_branch`。
+
+
+### 14F 批量注册与首次执行
+
+- `open_staged_graph` 接收新图 ID 和最多 128 个关系注册对象。每个对象包含 `relation`，主键范围注册另传 `point_key`。一次事务创建图并执行原有目录、权限、主键和关系锁检查。返回按输入顺序排列的规范化关系名。任一注册失败会回滚整个创建操作。
+- `SET branchlab_g0.compact_initial_recording = on` 合并首次执行阶段的 SQL 节点更新。在 `record_model_branch` 中，暂存写入和自读在同一事务内共享一次历史前缀检查。两步分别验证目标和当前观察范围，封图与最终提交继续检查完整历史。设置默认关闭。
