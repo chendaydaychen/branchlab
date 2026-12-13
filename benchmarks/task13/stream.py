@@ -13,6 +13,7 @@ from .concurrent_agents import STRATEGIES, now, sleep_until, trial
 CHANGES = {"note": "note=note||'x'", "guard": "n=n+1", "move": "id=id+1"}
 PATHS = ("T-OCC", "baseline", "direct", "fast")
 CATALOG_PATHS = ("T-OCC", "baseline", "fast", "cached")
+TEMPLATE_PATHS = ("T-OCC", "cached", "cold", "warm")
 
 
 def expected(history, timestamp, targets):
@@ -87,16 +88,23 @@ def main():
     parser.add_argument("--cells", nargs="+", default=["4/4/250", "8/4/750", "4/8/1500"])
     parser.add_argument("--kinds", nargs="+", choices=["none", *CHANGES], default=["none", *CHANGES])
     parser.add_argument("--trials", type=int, default=1)
-    parser.add_argument("--updates", type=int, default=4)
+    changes = parser.add_mutually_exclusive_group()
+    changes.add_argument("--updates", type=int, default=4)
+    changes.add_argument("--offsets-ms", type=int, nargs="+",
+                         help="Explicit nonnegative increasing writer offsets for controlled comparisons")
     parser.add_argument("--plan", type=int, default=0)
     compare = parser.add_mutually_exclusive_group()
     compare.add_argument("--compare-paths", action="store_true",
                         help="Rotate OCC and three semantic execution paths instead of the 14A strategies")
     compare.add_argument("--compare-catalog", action="store_true",
                          help="Compare optimized paths with and without generic catalog plan reuse")
+    compare.add_argument("--compare-templates", action="store_true",
+                         help="Compare transaction-local, shared cold and shared warm plans against OCC")
     args = parser.parse_args()
     if min(args.trials, args.updates) < 1 or args.plan < 0:
         parser.error("positive trials and updates required, plan delay must be nonnegative")
+    if args.offsets_ms and (min(args.offsets_ms) < 0 or args.offsets_ms != sorted(set(args.offsets_ms))):
+        parser.error("offsets must be nonnegative and strictly increasing")
     with args.out.open("x") as out:
         for index in range(args.trials):
             for cell in args.cells:
@@ -107,17 +115,22 @@ def main():
                 for k, kind in enumerate(args.kinds):
                     offsets = tuple(round(duration*(.3+1.6*i/args.updates))
                                     for i in range(args.updates)) if kind != "none" else ()
+                    if offsets and args.offsets_ms:
+                        offsets = tuple(args.offsets_ms)
                     paths = CATALOG_PATHS if args.compare_catalog else PATHS if args.compare_paths else STRATEGIES
+                    if args.compare_templates:
+                        paths = TEMPLATE_PATHS
                     shift = (index+k) % len(paths)
                     order = paths[shift:]+paths[:shift]
                     for engine in order:
-                        execution = engine if engine in ("direct", "fast", "cached") else "baseline"
+                        execution = engine if engine in ("direct", "fast", "cached", "cold", "warm") else "baseline"
                         stream = Stream(targets, kind if offsets else "note", offsets, execution)
                         strategy = engine if engine in STRATEGIES else "BL-Semantic"
                         with connections(True) as (db, writer, admin):
                             batch = trial(db, writer, admin, db.info.dsn, strategy, workers, workers,
                                           max(1, round(.8*duration/workers)), 2+round(3*duration/1000),
-                                          delay, args.plan, bool(offsets), point_results=True, stream=stream)
+                                          delay, args.plan, bool(offsets), point_results=True, stream=stream,
+                                          precondition=args.compare_templates)
                         span = max(j["end_ns"] for j in batch["rows"]) - min(j["arrival_ns"] for j in batch["rows"])
                         batch.update(cell=cell, kind=kind, offsets_ms=offsets, trial=index, order=order, engine=engine,
                                      goodput=batch["on_time"]*1e9/span)

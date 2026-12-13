@@ -21,7 +21,7 @@ class BranchLab:
         self.events = {}
         self.diagnose = diagnose
         self.execution = getattr(task, "execution", "baseline")
-        if self.execution == "cached":
+        if self.execution in ("cached", "cold", "warm"):
             self.execution = "fast"
         self.components = frozenset(("C1", "C2", "C3") if semantic else ()) if components is None else components
 
@@ -101,6 +101,18 @@ class BranchLab:
         return opts
 
     def freeze_branches(self):
+        templates = getattr(self.task, "templates", None)
+        if (templates is not None and self.execution == "fast" and self.task.nonnegative
+                and self.task.point_results and not (self.task.connected or self.task.shared_budget
+                                                      or self.task.separate_results)):
+            key = ("branch-nonnegative-v1", "select first", self.task.workflow, self.task.schema,
+                   self.task.targets, self.db.info.dbname, self.db.info.user)
+            with templates.acquire(key, self.trace) as plans:
+                self.calls.check()
+                return self._capture_branches(plans)
+        return self._capture_branches()
+
+    def _capture_branches(self, plans=None):
         from branchlab.semantic_plans import capture_initial_plans, protocol
         from examples.semantic_plans import independent
         names = ("pruning", "svn", "reuse")
@@ -119,7 +131,8 @@ class BranchLab:
         opts = {name: self.calls.plan(name, branch_plans) for name in names}
         if self.execution == "fast" and nonnegative and not (self.task.connected or self.task.shared_budget):
             from ..branch_templates import reuse_template
-            opts = {name: reuse_template(name, provider, self.trace) for name, provider in opts.items()}
+            opts = {name: reuse_template(name, provider, self.trace, plans[name] if plans else None)
+                    for name, provider in opts.items()}
         opts.update(plan_protocol={name: protocol("branch-nonnegative-v1" if nonnegative else "branch-select-v1",
                                    independent=not (self.task.connected or self.task.shared_budget))
                                    for name in names}, plan_origin="stub")

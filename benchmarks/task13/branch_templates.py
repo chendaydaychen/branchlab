@@ -1,11 +1,53 @@
-"""Transaction-local templates only for the deterministic branch-nonnegative-v1 provider."""
+"""Bounded templates for the deterministic branch-nonnegative-v1 provider."""
+from contextlib import contextmanager
 from copy import deepcopy
+from threading import Lock
+from time import perf_counter
 
 
-def reuse_template(family, provider, trace):
+class WorkflowTemplates:
+    """One slot per experiment cohort. Publish only after capture and adoption."""
+
+    def __init__(self):
+        self._lock = Lock()
+        self._published = None
+
+    @contextmanager
+    def acquire(self, key, trace):
+        start = perf_counter()
+        with self._lock:
+            trace["template_wait_ms"] = (perf_counter()-start)*1000
+            if self._published is None or self._published[0] != key:
+                trace["template_source"] = "cold"
+                plans = {f: {} for f in ("pruning", "svn", "reuse")}
+                yield plans
+                if all(plans.values()):
+                    self._published = (key, deepcopy(plans))
+                return
+            trace["template_source"] = "shared"
+            plans = deepcopy(self._published[1])
+        yield plans
+
+
+def skeleton(family, item):
+    """No previous job's row keys, node IDs or edge IDs survive publication."""
+    rule = deepcopy(item)
+    if family == "pruning":
+        del rule["source_sql_id"], rule["target_llm_id"]
+    else:
+        del rule["bindings"][0]["source_sql_id"]
+        if family == "svn":
+            del rule["protected_result"], rule["bindings"][0]["row_id"]
+        else:
+            del rule["protected_result_id"], rule["covered_input_edge_ids"]
+    return rule
+
+
+def reuse_template(family, provider, trace, templates=None):
     # Initial plans are keyed by event, never by backend-specific node IDs.
     # Each model consumes a single-row qN (twice) and returns its id.
-    templates = {}
+    if templates is None:
+        templates = {}
 
     def bind(view):
         ids = view["handles"]["nodes"]
@@ -31,7 +73,7 @@ def reuse_template(family, provider, trace):
             items = original["plan"][array]
             if len(items) == len(names):
                 for name, item in zip(names, items):
-                    templates[name] = (bindings[name][2], deepcopy(item))
+                    templates[name] = (bindings[name][2], skeleton(family, item))
             return original
 
         rules = []

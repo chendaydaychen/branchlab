@@ -9,7 +9,7 @@ from random import Random
 from statistics import median
 
 from .concurrent_agents import STRATEGIES
-from .stream import CATALOG_PATHS, PATHS
+from .stream import CATALOG_PATHS, PATHS, TEMPLATE_PATHS
 
 
 def ratio_interval(ratios):
@@ -67,8 +67,42 @@ def summary(batches):
                                      for f in p["families"].values()))
 
 
-def report(path, compare_paths=False, compare_catalog=False):
+def template_costs(batches):
+    sources = Counter()
+    waits = []
+    first_repairs = []
+    initial_bindings = []
+    seed_inclusive = []
+    seed_calls = 0
+    seed_ms = []
+    for b in batches:
+        seed = b["warmup"]
+        if not seed or not seed["oracle_pass"]:
+            raise ValueError("missing audited seed")
+        seed_calls += seed["plan_calls"]
+        seed_ms.append(seed["logical_total_ms"])
+        first_repairs.append(b["rows"][0]["local_repairs"])
+        span = max(j["end_ns"] for j in b["rows"]) - min(j["arrival_ns"] for j in b["rows"])
+        seed_inclusive.append((span / 1e6 + seed["logical_total_ms"])/b["jobs"])
+        for job in b["rows"]:
+            for trace in job["trace"]:
+                if "template_source" in trace:
+                    sources[trace["template_source"]] += 1
+                    waits.append(trace["template_wait_ms"])
+                    initial_bindings.append(sum(f["callbacks_succeeded"] for phase in
+                                               trace["initial_plan"]["plan_update_stats"]["phases"]
+                                               for f in phase["families"].values()))
+    return dict(sources=sources, seed_plan_calls=seed_calls, seed_ms=median(seed_ms),
+                initial_family_bindings=sum(initial_bindings), first_job_repairs=sum(first_repairs),
+                ms_per_job_charging_seed=median(seed_inclusive),
+                wait_max_ms=max(waits, default=0), wait_total_ms=sum(waits),
+                first_job_ack_ms=median(b["rows"][0]["arrival_to_ack_ms"] for b in batches))
+
+
+def report(path, compare_paths=False, compare_catalog=False, compare_templates=False):
     strategies = CATALOG_PATHS if compare_catalog else PATHS if compare_paths else STRATEGIES
+    if compare_templates:
+        strategies = TEMPLATE_PATHS
     groups = defaultdict(lambda: defaultdict(dict))
     with path.open() as stream:
         for line in stream:
@@ -98,13 +132,21 @@ def report(path, compare_paths=False, compare_catalog=False):
         if len(signatures) != 1:
             raise ValueError("unmatched schedules")
         stats = {e: summary([p[e] for p in trials.values()]) for e in strategies}
+        if compare_templates:
+            for e in strategies:
+                stats[e]["templates"] = template_costs([p[e] for p in trials.values()])
         ratios = {}
         for engine in strategies[:-1]:
             if all(p[engine]["goodput"] for p in trials.values()):
                 ratios[engine] = ratio_interval([p[strategies[-1]]["goodput"]/p[engine]["goodput"]
                                                  for p in trials.values()])
-        output.append(dict(cell=cell, kind=kind, plan_delay_ms=pair[strategies[-1]]["plan_delay_ms"],
-                           numerator=strategies[-1], stats=stats, semantic_goodput_ratio=ratios))
+        group = dict(cell=cell, kind=kind, plan_delay_ms=pair[strategies[-1]]["plan_delay_ms"],
+                     offsets_ms=pair[strategies[-1]]["offsets_ms"],
+                     numerator=strategies[-1], stats=stats, semantic_goodput_ratio=ratios)
+        if compare_templates and all(p["cached"]["goodput"] for p in trials.values()):
+            group["cold_over_cached"] = ratio_interval([p["cold"]["goodput"]/p["cached"]["goodput"]
+                                                         for p in trials.values()])
+        output.append(group)
     if not output:
         raise ValueError("empty experiment")
     return dict(file=path.name, sha256=hashlib.sha256(path.read_bytes()).hexdigest(), groups=output)
@@ -117,6 +159,7 @@ if __name__ == "__main__":
     compare = parser.add_mutually_exclusive_group()
     compare.add_argument("--compare-paths", action="store_true")
     compare.add_argument("--compare-catalog", action="store_true")
+    compare.add_argument("--compare-templates", action="store_true")
     args = parser.parse_args()
-    args.out.write_text(json.dumps([report(p, args.compare_paths, args.compare_catalog)
+    args.out.write_text(json.dumps([report(p, args.compare_paths, args.compare_catalog, args.compare_templates)
                                     for p in args.files], indent=2)+"\n")

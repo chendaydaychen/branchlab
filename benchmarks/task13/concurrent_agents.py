@@ -18,6 +18,7 @@ from branchlab.exact_json import dumps
 from .oracle import configure
 from .report import distribution
 from .runner import run
+from .branch_templates import WorkflowTemplates
 from .workloads import Branches, Relation, cleanup, now
 
 STRATEGIES = ("T-2PL", "T-OCC", "BL-Semantic")
@@ -30,6 +31,8 @@ class SharedBranches(Branches):
     point_results: bool = False
     nonnegative: bool = False
     execution: str = "baseline"
+    templates: WorkflowTemplates | None = None
+    workflow: tuple = ()
 
     def destination(self, branch):
         name = f"dest{branch}"
@@ -42,8 +45,8 @@ class SharedBranches(Branches):
         return tuple(self.destination(int(rel.name[4:])) if rel.write else rel for rel in super().relations)
 
     def execute(self, engine, hook):
-        for i in range(self.targets):
-            source = Relation(self.schema, f"items{i}")
+        branches = self.workflow or tuple((i, Relation(self.schema, f"items{i}")) for i in range(self.targets))
+        for i, source in branches:
             dest = self.destination(i)
             if self.nonnegative:
                 before = now()
@@ -62,6 +65,9 @@ def setup(db, jobs, separate_results, point_results=False, stream=None):
                           nonnegative=bool(stream), execution=stream.execution if stream else "baseline",
                           validated=True, separate_results=separate_results,
                           point_results=point_results)
+    if task.execution in ("cold", "warm"):
+        task = replace(task, templates=WorkflowTemplates(),
+                       workflow=tuple((i, Relation(task.schema, f"items{i}")) for i in range(task.targets)))
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))
     relations = dict.fromkeys(replace(rel, point_key=None) for job in range(1, jobs+1)
                               for rel in replace(task, job_id=job).relations)
@@ -132,12 +138,28 @@ def audit(db, task, jobs, writer):
 
 
 def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadline_s, model, plan, conflict,
-          diagnose=False, separate_results=False, point_results=False, stream=None):
+          diagnose=False, separate_results=False, point_results=False, stream=None, precondition=False):
     if admin.execute("SHOW track_commit_timestamp").fetchone()[0] != "on":
         raise RuntimeError("start the dedicated instance with track_commit_timestamp=on")
     task = setup(db, jobs, separate_results, point_results, stream)
     try:
         configure(writer)
+        warmup = None
+        if precondition:
+            # A distinct session and job. Only the template slot survives into the measured pool.
+            with psycopg.connect(dsn, autocommit=True) as seed:
+                seed.execute("SET branchlab_g0.reuse_catalog_plan = on")
+                seed_task = task if task.execution == "warm" else replace(task, templates=None)
+                row = run(seed, None, seed_task, strategy, model_delay=model, plan_delay=plan,
+                          deadline_s=deadline_s, verify=False)
+                row["job_id"] = task.job_id
+                stream.audit(db, task, [row], [])
+                if not row["oracle_pass"] or row["outcome"] != "COMMITTED":
+                    raise RuntimeError("template warmup failed")
+                warmup = {k: row[k] for k in ("logical_total_ms", "model_calls", "plan_calls", "oracle_pass")}
+            for i in range(task.targets):
+                db.execute(sql.SQL("DELETE FROM {} WHERE job_id=%s").format(task.destination(i).ident),
+                           (task.job_id,))
         # Consume setup outside the arrival window. One dedicated writer and a
         # fixed thread pool admit work at the same offsets in every strategy.
         from contextlib import ExitStack
@@ -148,7 +170,7 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
             clients = SimpleQueue()
             for _ in range(concurrency):
                 client = stack.enter_context(psycopg.connect(dsn, autocommit=True))
-                if task.execution == "cached":
+                if task.execution in ("cached", "cold", "warm"):
                     client.execute("SET branchlab_g0.reuse_catalog_plan = on")
                 clients.put(client)
             epoch = now() + 200_000_000
@@ -184,7 +206,7 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
         end = max(row["end_ns"] for row in completed)
         span = (end - epoch) / 1e9
         return dict(engine=strategy, concurrency=concurrency, jobs=jobs, arrival_interval_ms=arrival_ms,
-                    deadline_s=deadline_s, model_delay_ms=model, plan_delay_ms=plan, conflict=conflict,
+                    deadline_s=deadline_s, model_delay_ms=model, plan_delay_ms=plan, conflict=conflict, warmup=warmup,
                     outcomes=Counter(r["outcome"] for r in completed), writer=update, rows=completed,
                     committed_per_s=sum(r["outcome"] == "COMMITTED" and r["oracle_pass"] for r in completed)/span,
                     on_time=sum(r["acknowledged_by_deadline"] and r["oracle_pass"] for r in completed),
