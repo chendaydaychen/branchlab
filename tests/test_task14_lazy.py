@@ -130,7 +130,7 @@ def test_lock_wait_then_fresh_frame(db, concurrent, history, action, expected):
 
 
 @pytest.mark.parametrize("change", ["none", "unrelated", "note", "guard", "move", "collision"])
-@pytest.mark.parametrize("execution", ["lazy", "batched", "compact"])
+@pytest.mark.parametrize("execution", ["lazy", "batched", "compact", "prepared"])
 def test_delayed_materialization(db, concurrent, change, execution):
     configure_graph_plans(db, execution)
     task = replace(setup(db, 1, False, True, Stream(4, "move", (), execution)), job_id=1)

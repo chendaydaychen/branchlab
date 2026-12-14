@@ -1,0 +1,383 @@
+{
+  "writer_median_ms": {
+    "T-2PL": 761.103277,
+    "T-OCC": 2.063129,
+    "BL-Semantic": 2.346982
+  },
+  "file": "inference.jsonl",
+  "sha256": "c5685d1cf19ac8c539f637bb4f772d46b0bd08731c2a508711a9a1fb81bbec8c",
+  "results": {
+    "N": {
+      "T-2PL": {
+        "samples": 5,
+        "model_calls": 10,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 5
+        },
+        "median_ms": 794.986176,
+        "median_model_ms": 759.561703
+      },
+      "T-OCC": {
+        "samples": 5,
+        "model_calls": 10,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 5
+        },
+        "median_ms": 813.233212,
+        "median_model_ms": 769.023446
+      },
+      "BL-Semantic": {
+        "samples": 5,
+        "model_calls": 10,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 5
+        },
+        "median_ms": 889.07906,
+        "median_model_ms": 783.298468
+      },
+      "paired_costs": {
+        "saved_calls": 0,
+        "excess_nonmodel_ms": 61.633531999999946,
+        "saved_inference_ms": 16.886908000000062,
+        "equal_cost_per_call_ms": null
+      }
+    },
+    "G": {
+      "T-2PL": {
+        "samples": 5,
+        "model_calls": 10,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 5
+        },
+        "median_ms": 786.11654,
+        "median_model_ms": 751.949838
+      },
+      "T-OCC": {
+        "samples": 5,
+        "model_calls": 20,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 10,
+          "L2": 10
+        },
+        "median_ms": 1607.762584,
+        "median_model_ms": 1521.408555
+      },
+      "BL-Semantic": {
+        "samples": 5,
+        "model_calls": 10,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 5
+        },
+        "median_ms": 997.490396,
+        "median_model_ms": 766.7077469999999
+      },
+      "paired_costs": {
+        "saved_calls": 2,
+        "excess_nonmodel_ms": 149.9369660000002,
+        "saved_inference_ms": 767.449707,
+        "equal_cost_per_call_ms": 74.9684830000001
+      }
+    },
+    "F": {
+      "T-2PL": {
+        "samples": 5,
+        "model_calls": 10,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 5
+        },
+        "median_ms": 800.159199,
+        "median_model_ms": 761.960045
+      },
+      "T-OCC": {
+        "samples": 5,
+        "model_calls": 20,
+        "single_option": 5,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 10,
+          "L2": 10
+        },
+        "median_ms": 1433.81708,
+        "median_model_ms": 1374.944345
+      },
+      "BL-Semantic": {
+        "samples": 5,
+        "model_calls": 15,
+        "single_option": 5,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 5,
+        "calls_by_event": {
+          "L1": 10,
+          "L2": 5
+        },
+        "median_ms": 1608.013187,
+        "median_model_ms": 1087.294315
+      },
+      "paired_costs": {
+        "saved_calls": 1,
+        "excess_nonmodel_ms": 464.24214400000005,
+        "saved_inference_ms": 280.584654,
+        "equal_cost_per_call_ms": 464.24214400000005
+      }
+    },
+    "D": {
+      "T-2PL": {
+        "samples": 5,
+        "model_calls": 10,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 5
+        },
+        "median_ms": 790.901688,
+        "median_model_ms": 752.640523
+      },
+      "T-OCC": {
+        "samples": 5,
+        "model_calls": 20,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 10,
+          "L2": 10
+        },
+        "median_ms": 1604.604343,
+        "median_model_ms": 1532.098959
+      },
+      "BL-Semantic": {
+        "samples": 5,
+        "model_calls": 10,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 5
+        },
+        "median_ms": 1004.755377,
+        "median_model_ms": 774.347258
+      },
+      "paired_costs": {
+        "saved_calls": 2,
+        "excess_nonmodel_ms": 151.98148400000002,
+        "saved_inference_ms": 752.2603630000001,
+        "equal_cost_per_call_ms": 75.99074200000001
+      }
+    },
+    "F_B": {
+      "T-2PL": {
+        "samples": 5,
+        "model_calls": 10,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 5
+        },
+        "median_ms": 787.993842,
+        "median_model_ms": 749.651605
+      },
+      "T-OCC": {
+        "samples": 5,
+        "model_calls": 20,
+        "single_option": 5,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'A', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 10,
+          "L2": 10
+        },
+        "median_ms": 1447.794382,
+        "median_model_ms": 1364.6003719999999
+      },
+      "BL-Semantic": {
+        "samples": 5,
+        "model_calls": 15,
+        "single_option": 5,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'A', 'Y']]": 5
+        },
+        "repairs": 5,
+        "calls_by_event": {
+          "L1": 10,
+          "L2": 5
+        },
+        "median_ms": 1610.511935,
+        "median_model_ms": 1063.022277
+      },
+      "paired_costs": {
+        "saved_calls": 1,
+        "excess_nonmodel_ms": 467.5159410000001,
+        "saved_inference_ms": 301.5394889999998,
+        "equal_cost_per_call_ms": 467.5159410000001
+      }
+    },
+    "CAP_Y": {
+      "T-2PL": {
+        "samples": 5,
+        "model_calls": 10,
+        "single_option": 0,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'Y']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 5
+        },
+        "median_ms": 786.302407,
+        "median_model_ms": 745.5769250000001
+      },
+      "T-OCC": {
+        "samples": 5,
+        "model_calls": 20,
+        "single_option": 5,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'X']]": 5
+        },
+        "repairs": 0,
+        "calls_by_event": {
+          "L1": 10,
+          "L2": 10
+        },
+        "median_ms": 1521.13978,
+        "median_model_ms": 1433.570895
+      },
+      "BL-Semantic": {
+        "samples": 5,
+        "model_calls": 15,
+        "single_option": 5,
+        "first_choice": {
+          "B": 5
+        },
+        "outputs": {
+          "[[1001, 'B', 'X']]": 5
+        },
+        "repairs": 5,
+        "calls_by_event": {
+          "L1": 5,
+          "L2": 10
+        },
+        "median_ms": 1531.854084,
+        "median_model_ms": 985.3835059999999
+      },
+      "paired_costs": {
+        "saved_calls": 1,
+        "excess_nonmodel_ms": 461.5285080000001,
+        "saved_inference_ms": 462.006488,
+        "equal_cost_per_call_ms": 461.5285080000001
+      }
+    }
+  }
+}

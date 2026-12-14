@@ -33,6 +33,9 @@ class BranchLab:
         self.events = {}
         self.diagnose = diagnose
         self.execution = getattr(task, "execution", "baseline")
+        self.restart_only = self.execution == "restart" and semantic
+        if self.execution in ("prepared", "restart"):
+            self.execution = "compact"
         self.compact_initial = self.execution == "compact" and semantic
         self.batch_branch = self.execution in ("batched", "compact") and semantic
         self.lazy = self.execution in ("lazy", "reuse", "batched", "compact") and semantic
@@ -195,7 +198,7 @@ class BranchLab:
             probes.append(physical)
             self.trace["physical_ms"] = ms(start)
             self.trace["physical_status"] = physical["status"]
-            if physical["status"] != "REFRESH_REQUIRED":
+            if physical["status"] != "REFRESH_REQUIRED" or self.restart_only:
                 if "transaction_id" in physical:
                     self.trace["transaction_id"] = physical["transaction_id"]
                     self.tx = LogicalTransaction(self.db, physical["transaction_id"])

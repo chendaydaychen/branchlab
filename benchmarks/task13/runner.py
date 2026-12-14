@@ -10,7 +10,7 @@ from .engines.branchlab import BranchLab
 from .engines.occ import OCC
 from .engines.two_pl import TwoPL
 from .oracle import Schedule, check, configure, witness
-from .workloads import Calls, ENGINES, Stop, ms, now
+from .workloads import Calls, ENGINES, Stop, choose, ms, now
 
 RETRY = ("55P03", "40P01", "40001", "57014")
 UNKNOWN = ("COMMIT_OUTCOME_UNKNOWN", "COMMIT_CONFIRMED_RECEIPT_UNAVAILABLE")
@@ -91,7 +91,7 @@ ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2"))}
 
 def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_delay=0,
         recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None,
-        arrival_ns=None, verify=True, diagnose=False):
+        arrival_ns=None, verify=True, diagnose=False, provider=choose):
     if engine not in (*ENGINES, *ABLATIONS) or not 0 <= recoveries <= 9:
         raise ValueError("invalid strategy or budget")
     setup_start = now()
@@ -118,7 +118,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         t = dict(attempt=attempt, calls=[], reads=[], publication=[], local_repairs=0, validation_attempts=0,
                  final_attempts=0, start_ns=now())
         sample["trace"].append(t)
-        calls = Calls(t, deadline_ns, model_delay, plan_delay, fault or ("L2" if scenario == "Z" else None))
+        calls = Calls(t, deadline_ns, model_delay, plan_delay, fault or ("L2" if scenario == "Z" else None), provider)
         cls = {"T-OCC": OCC, "T-2PL": TwoPL}.get(engine, BranchLab)
         e = cls(db, task, calls, t, logical_id=sample["logical_id"], semantic=engine == "BL-Semantic",
                 components=ABLATIONS.get(engine),

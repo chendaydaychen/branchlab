@@ -16,6 +16,8 @@ CHANGES = {
     "V": "UPDATE {} SET price=price WHERE id='A'",
     "P": "UPDATE {} SET brand='new' WHERE id='A'",
     "G": "UPDATE {} SET price=9000 WHERE id='A'",
+    "F_B": "UPDATE {} SET price=12000 WHERE id='B'",
+    "CAP_Y": "UPDATE {} SET max_weight=10 WHERE id='Y'",
     "F": "UPDATE {} SET price=12000 WHERE id='A'",
     "D": "UPDATE {} SET weight=35 WHERE id='A'",
     "J": "UPDATE {} SET price=9000,memory=64,weight=35 WHERE id='A'",
@@ -106,7 +108,7 @@ class Schedule:
         if self.scenario in ("N", "Z"):
             return
         change = self.scenario.removeprefix("LATE_")
-        trigger = {"W": "Q4", "BRANCH_MOVE": "branch0_done", "STOCK": "stock_checked",
+        trigger = {"CAP_Y": "carrier_selected", "W": "Q4", "BRANCH_MOVE": "branch0_done", "STOCK": "stock_checked",
                    "BUDGET": "budget_checked"}.get(change, "Q1")
         if self.scenario.startswith("LATE_"):
             trigger = "stock_checked"
@@ -144,7 +146,7 @@ class Schedule:
 
     def _write(self, change, record, entered):
         db = self.writer
-        relation_index = {"W": -1, "BRANCH_MOVE": 1, "STOCK": 2, "BUDGET": -1}.get(change, 0)
+        relation_index = {"CAP_Y": 1, "W": -1, "BRANCH_MOVE": 1, "STOCK": 2, "BUDGET": -1}.get(change, 0)
         rel = self.order.relations[relation_index]
         try:
             with db.transaction():

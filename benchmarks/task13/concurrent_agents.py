@@ -65,6 +65,8 @@ class SharedBranches(Branches):
 
 
 def configure_graph_plans(db, execution):
+    if execution in ("prepared", "restart"):
+        execution = "compact"
     if execution in ("cached", "cold", "warm", "lazy", "reuse", "batched", "compact"):
         db.execute("SET branchlab_g0.reuse_catalog_plan = on")
     if execution in ("reuse", "batched", "compact"):
@@ -79,7 +81,7 @@ def setup(db, jobs, separate_results, point_results=False, stream=None):
                           nonnegative=bool(stream), execution=stream.execution if stream else "baseline",
                           validated=True, separate_results=separate_results,
                           point_results=point_results)
-    if task.execution in ("cold", "warm", "lazy", "reuse", "batched", "compact"):
+    if task.execution in ("cold", "warm", "lazy", "reuse", "batched", "compact", "prepared", "restart"):
         task = replace(task, templates=WorkflowTemplates(),
                        workflow=tuple((i, Relation(task.schema, f"items{i}")) for i in range(task.targets)))
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))
@@ -164,6 +166,10 @@ def trial(db, writer, admin, dsn, strategy, concurrency, jobs, arrival_ms, deadl
             with psycopg.connect(dsn, autocommit=True) as seed:
                 configure_graph_plans(seed, task.execution)
                 seed_task = task if task.execution == "warm" else replace(task, templates=None)
+                if task.execution == "prepared":
+                    # Build on a separate audited job. Its graph and output are
+                    # never used by a measured transaction.
+                    seed_task = replace(task, execution="warm")
                 row = run(seed, None, seed_task, strategy, model_delay=model, plan_delay=plan,
                           deadline_s=deadline_s, verify=False)
                 row["job_id"] = task.job_id

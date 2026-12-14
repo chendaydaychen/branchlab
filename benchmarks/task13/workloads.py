@@ -67,7 +67,8 @@ def choose(event, context):
 
 
 class Calls:
-    def __init__(self, trace, deadline, model_delay=0, plan_delay=0, fault=None):
+    def __init__(self, trace, deadline, model_delay=0, plan_delay=0, fault=None, provider=choose):
+        self.provider = provider
         self.trace, self.deadline, self.fault = trace, deadline, fault
         self.delay = {"model": model_delay, "plan": plan_delay}
 
@@ -101,7 +102,7 @@ class Calls:
             entry["ms"] = ms(start)
 
     def model(self, event, context):
-        return self.call("model", event, lambda c: choose(event, c), context)
+        return self.call("model", event, lambda c: self.provider(event, c), context)
 
     def plan(self, event, provider):
         return lambda c: self.call("plan", event, provider, c)

@@ -25,8 +25,10 @@ class WorkflowTemplates:
                     self._published = (key, deepcopy(plans))
                 return
             trace["template_source"] = "shared"
-            plans = deepcopy(self._published[1])
-        yield plans
+            published = self._published[1]
+        # Published snapshots are replaced as a unit. Copying a snapshot
+        # outside the lock lets independent readers bind concurrently.
+        yield deepcopy(published)
 
 
 def skeleton(family, item):
@@ -71,9 +73,23 @@ def reuse_template(family, provider, trace, templates=None):
         if not templates:
             original = provider(view)
             items = original["plan"][array]
-            if len(items) == len(names):
-                for name, item in zip(names, items):
-                    templates[name] = (bindings[name][2], skeleton(family, item))
+            # A provider may reorder its rules. Index by actual target and
+            # verify each source before publishing any part of the family.
+            target_field = {"pruning": "target_llm_id", "svn": "protected_result",
+                            "reuse": "protected_result_id"}[family]
+            by_target = {item[target_field]: item for item in items}
+            if len(items) != len(names) or len(by_target) != len(names):
+                return original
+            pending = {}
+            for name, (src, dst, table, _) in bindings.items():
+                item = by_target.get(dst)
+                if item is None or (family != "pruning" and len(item["bindings"]) != 1):
+                    return original
+                binding = item if family == "pruning" else item["bindings"][0]
+                if binding["source_sql_id"] != src or binding["table_id"] != table:
+                    return original
+                pending[name] = (table, skeleton(family, item))
+            templates.update(pending)
             return original
 
         rules = []

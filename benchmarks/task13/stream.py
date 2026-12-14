@@ -17,6 +17,7 @@ TEMPLATE_PATHS = ("T-OCC", "cached", "cold", "warm")
 LAZY_PATHS = ("T-OCC", "cold", "warm", "lazy")
 GRAPH_PATHS = ("T-OCC", "lazy", "reuse", "batched")
 INITIAL_PATHS = ("T-OCC", "batched", "compact")
+PAPER_PATHS = ("T-2PL", "T-OCC", "restart", "compact", "prepared")
 TIMING_PATHS = ("T-2PL", "T-OCC", "compact")
 
 
@@ -112,6 +113,8 @@ def main():
                          help="Compare 14E and compact graph recording against OCC")
     compare.add_argument("--compare-timing", action="store_true",
                          help="Compare compact recording against 2PL and OCC across writer schedules")
+    compare.add_argument("--paper", action="store_true",
+                         help="Matched graph restart, cold and prepared semantic plans with 2PL and OCC")
     args = parser.parse_args()
     if min(args.trials, args.updates) < 1 or args.plan < 0:
         parser.error("positive trials and updates required, plan delay must be nonnegative")
@@ -140,6 +143,8 @@ def main():
                         paths = INITIAL_PATHS
                     if args.compare_timing:
                         paths = TIMING_PATHS
+                    if args.paper:
+                        paths = PAPER_PATHS
                     shift = (index+k) % len(paths)
                     order = paths[shift:]+paths[:shift]
                     for engine in order:
@@ -151,7 +156,7 @@ def main():
                                           max(1, round(.8*duration/workers)), 2+round(3*duration/1000),
                                           delay, args.plan, bool(offsets), point_results=True, stream=stream,
                                           precondition=args.compare_templates or args.compare_lazy or args.compare_graph or args.compare_initial
-                                          or args.compare_timing)
+                                          or args.compare_timing or args.paper)
                         span = max(j["end_ns"] for j in batch["rows"]) - min(j["arrival_ns"] for j in batch["rows"])
                         batch.update(cell=cell, kind=kind, offsets_ms=offsets, trial=index, order=order, engine=engine,
                                      goodput=batch["on_time"]*1e9/span)

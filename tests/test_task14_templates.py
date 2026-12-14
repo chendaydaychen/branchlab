@@ -127,3 +127,54 @@ def test_cross_session_rebinding(db, concurrent, update):
         assert rows[1:] == ([[(1, 1)]]*3 if update == "collision" else [[(1, 1), (2, 1)]]*3)
     finally:
         cleanup(db, task)
+
+
+@pytest.mark.parametrize("family", ["pruning", "svn", "reuse"])
+def test_template_binds_reordered_provider_by_target(family):
+    def view(base):
+        return dict(protocol=dict(scope="independent_branch_v1"), family=family, needed=["m0", "m1"],
+                    handles=dict(nodes=dict(q0=base, m0=base+1, q1=base+2, m1=base+3), edges=[]),
+                    nodes=[dict(event=f"q{i}", result=[dict(id=base+i, n=1, note="")],
+                                logical=[dict(table_id=100+i)]) for i in range(2)])
+
+    def reverse(v):
+        result = branch_plans(v, nonnegative=True)
+        result["plan"]["contracts" if family == "reuse" else "rules"].reverse()
+        return result
+
+    plans = {}
+    reuse_template(family, reverse, {}, plans)(view(10))
+    bound = reuse_template(family, lambda _: pytest.fail("unexpected fallback"), {}, plans)(view(20))
+    assert bound == branch_plans(view(20), nonnegative=True)
+
+
+def test_restart_control_rereads_all_branches(db, concurrent):
+    from benchmarks.task13.concurrent_agents import configure_graph_plans
+    from benchmarks.task13.runner import run
+
+    task = replace(setup(db, 1, False, True, Stream(4, "move", (), "restart")), job_id=1)
+    configure_graph_plans(db, task.execution)
+    try:
+        actor = engine(db, task, BranchLab)
+        actor.begin()
+        task.execute(actor, lambda _: None)
+        concurrent.execute(sql.SQL("UPDATE {} SET id=7").format(sql.Identifier(task.schema, "items0")))
+        assert actor.finish() == "REFRESH_REQUIRED"
+        assert "initial_plan" not in actor.trace
+        actor.cancel()
+        sample = run(db, None, task, "BL-Semantic", verify=False)
+        assert sample["model_calls"] == 4 and sample["outcome"] == "COMMITTED"
+        assert db.execute(sql.SQL("TABLE {}").format(task.destination(0).ident)).fetchall() == [(1, 7)]
+    finally:
+        cleanup(db, task)
+
+
+def test_deadline_during_repair_retains_strict_attempt():
+    from benchmarks.task13.stream_report import physical_costs
+    trace = dict(status="DEADLINE", physical_status="REFRESH_REQUIRED", physical_ms=42, seal_ms=3)
+    batches = [dict(rows=[dict(trace=[trace])])]
+    costs = physical_costs(batches)
+    assert costs["status"] == {"REFRESH_REQUIRED": 1}
+    assert costs["interrupted_without_certificates"] == {"REFRESH_REQUIRED": 1}
+    with pytest.raises((KeyError, ValueError)):
+        physical_costs([dict(rows=[dict(trace=[dict(trace, status="COMMITTED")])])])

@@ -9,7 +9,7 @@ from random import Random
 from statistics import median
 
 from .concurrent_agents import STRATEGIES
-from .stream import CATALOG_PATHS, GRAPH_PATHS, INITIAL_PATHS, LAZY_PATHS, PATHS, TEMPLATE_PATHS, TIMING_PATHS
+from .stream import CATALOG_PATHS, GRAPH_PATHS, INITIAL_PATHS, LAZY_PATHS, PAPER_PATHS, PATHS, TEMPLATE_PATHS, TIMING_PATHS
 
 
 def ratio_interval(ratios):
@@ -94,6 +94,8 @@ def template_costs(batches):
                 if "template_source" in trace:
                     sources[trace["template_source"]] += 1
                     waits.append(trace["template_wait_ms"])
+                    if trace.get("status") == "DEADLINE" and "initial_plan" not in trace:
+                        continue
                     initial_bindings.append(sum(f["callbacks_succeeded"] for phase in
                                                trace["initial_plan"]["plan_update_stats"]["phases"]
                                                for f in phase["families"].values()))
@@ -106,20 +108,54 @@ def template_costs(batches):
 
 def physical_costs(batches):
     traces = [t for b in batches for j in b["rows"] for t in j["trace"]]
+    interrupted = Counter()
     for t in traces:
         status = t.get("physical_status")
+        if t.get("status") == "DEADLINE" and not t.get("certificates"):
+            interrupted[status or "before_strict_attempt"] += 1
+            continue
         if not status or t["certificates"][0]["status"] != status:
             raise ValueError("missing strict certification trace")
         if status != "REFRESH_REQUIRED" and (len(t["certificates"]) != 1 or "initial_plan" in t
                                               or any(c["kind"] == "plan" for c in t["calls"])):
             raise ValueError("unexpected fallback after terminal decision")
-    return dict(status=Counter(t["physical_status"] for t in traces),
-                seal_ms=median(t["seal_ms"] for t in traces),
-                attempt_ms=median(t["physical_ms"] for t in traces))
+    observed = [t for t in traces if t.get("physical_status")]
+    return dict(status=Counter(t["physical_status"] for t in observed),
+                interrupted_without_certificates=interrupted,
+                seal_ms=median(t["seal_ms"] for t in observed) if observed else None,
+                attempt_ms=median(t["physical_ms"] for t in observed) if observed else None)
+
+
+def paper_comparisons(trials):
+    """Charge one independently audited seed to each batch, including its model calls."""
+    def charged(b):
+        duration = max(j["end_ns"] for j in b["rows"]) - min(j["arrival_ns"] for j in b["rows"])
+        return b["on_time"] / (duration / 1e9 + b["warmup"]["logical_total_ms"] / 1000)
+
+    results = {}
+    for pair in trials.values():
+        for engine, batch in pair.items():
+            if batch["warmup"]["plan_calls"] != (3 if engine == "prepared" else 0):
+                raise ValueError("unexpected setup plan calls")
+            if engine == "restart" and any(j["plan_calls"] or j["local_repairs"] for j in batch["rows"]):
+                raise ValueError("restart control used semantic recovery")
+            if engine == "prepared" and any(t.get("template_source") == "cold"
+                                            for j in batch["rows"] for t in j["trace"]):
+                raise ValueError("prepared template was lost")
+    for numerator in ("compact", "prepared"):
+        for denominator in PAPER_PATHS:
+            if numerator == denominator or any(not pair[denominator]["on_time"] for pair in trials.values()):
+                continue
+            results[numerator + "_over_" + denominator] = {
+                "goodput": ratio_interval([p[numerator]["goodput"] / p[denominator]["goodput"]
+                                            for p in trials.values()]),
+                "charging_seed": ratio_interval([charged(p[numerator]) / charged(p[denominator])
+                                                 for p in trials.values()])}
+    return results
 
 
 def report(path, compare_paths=False, compare_catalog=False, compare_templates=False, compare_lazy=False,
-           compare_graph=False, compare_initial=False, compare_timing=False):
+           compare_graph=False, compare_initial=False, compare_timing=False, paper=False):
     strategies = CATALOG_PATHS if compare_catalog else PATHS if compare_paths else STRATEGIES
     if compare_templates:
         strategies = TEMPLATE_PATHS
@@ -131,6 +167,8 @@ def report(path, compare_paths=False, compare_catalog=False, compare_templates=F
         strategies = INITIAL_PATHS
     if compare_timing:
         strategies = TIMING_PATHS
+    if paper:
+        strategies = PAPER_PATHS
     groups = defaultdict(lambda: defaultdict(dict))
     with path.open() as stream:
         for line in stream:
@@ -160,12 +198,12 @@ def report(path, compare_paths=False, compare_catalog=False, compare_templates=F
         if len(signatures) != 1:
             raise ValueError("unmatched schedules")
         stats = {e: summary([p[e] for p in trials.values()]) for e in strategies}
-        if compare_templates or compare_lazy or compare_graph or compare_initial or compare_timing:
+        if compare_templates or compare_lazy or compare_graph or compare_initial or compare_timing or paper:
             for e in strategies:
                 stats[e]["templates"] = template_costs([p[e] for p in trials.values()])
         if compare_lazy:
             stats["lazy"]["physical"] = physical_costs([p["lazy"] for p in trials.values()])
-        if compare_graph or compare_initial or compare_timing:
+        if compare_graph or compare_initial or compare_timing or paper:
             for e in strategies:
                 if e not in STRATEGIES:
                     stats[e]["physical"] = physical_costs([p[e] for p in trials.values()])
@@ -180,6 +218,8 @@ def report(path, compare_paths=False, compare_catalog=False, compare_templates=F
         if compare_templates and all(p["cached"]["goodput"] for p in trials.values()):
             group["cold_over_cached"] = ratio_interval([p["cold"]["goodput"]/p["cached"]["goodput"]
                                                          for p in trials.values()])
+        if paper:
+            group["paired"] = paper_comparisons(trials)
         output.append(group)
     if not output:
         raise ValueError("empty experiment")
@@ -198,8 +238,9 @@ if __name__ == "__main__":
     compare.add_argument("--compare-graph", action="store_true")
     compare.add_argument("--compare-initial", action="store_true")
     compare.add_argument("--compare-timing", action="store_true")
+    compare.add_argument("--paper", action="store_true")
     args = parser.parse_args()
     args.out.write_text(json.dumps([report(p, args.compare_paths, args.compare_catalog, args.compare_templates,
                                            args.compare_lazy, args.compare_graph,
-                                           args.compare_initial, args.compare_timing)
+                                           args.compare_initial, args.compare_timing, args.paper)
                                     for p in args.files], indent=2)+"\n")
