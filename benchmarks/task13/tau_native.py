@@ -3,13 +3,16 @@ import argparse
 from pathlib import Path
 
 from branchlab.exact_json import dumps
-from .tau_retail import CHANGES, PREFERRED, connections, load_source, sample
+from .tau_retail import CHANGES, PREFERRED, connections, load_source, rank, sample
 
 
 class RetailWorkflow:
     read_events = ("read0", "read1", "price0", "price1")
     description = {"workflow": "retail exchange", "availability": "quantity > 0"}
     changes = dict(CHANGES, preferred=(PREFERRED, "available=1"), stock=("7747408585", "available=2"))
+
+    def __init__(self, *, focused_task=None):
+        self.focused_task = focused_task
 
     @property
     def providers(self):
@@ -44,6 +47,10 @@ class RetailWorkflow:
         for event, read in zip(("keyboard", "thermostat"), self.read_events):
             node = reads[read]
             for row in node["record"]["result_ref"]:
+                # Only compatible options benefit from relaxing quantity changes.
+                # Others retain strict physical dependencies, including their options.
+                if self.focused_task is not None and rank(event, dict(row, available=True), self.focused_task) is None:
+                    continue
                 binding = dict(name="qty", source_sql_id=node["node_id"],
                                table_id=node["record"]["logical_dependencies"][0]["table_id"],
                                row_id={"id": row["id"]}, column_id="available")
@@ -70,9 +77,11 @@ def main():
                 for index, task in enumerate(tasks):
                     offset = (trial + index) % len(args.modes)
                     for mode in args.modes[offset:] + args.modes[:offset]:
+                        focused = mode == "focused"
                         with connections(True) as (db, writer, _):
-                            job = sample(db, writer, index, task, data, exchange, mode, case, args.delay, workflow=workflow)
-                        out.write(dumps(dict(job, trial=trial))+"\n")
+                            job = sample(db, writer, index, task, data, exchange, "BL-Semantic" if focused else mode,
+                                         case, args.delay, workflow=RetailWorkflow(focused_task=index) if focused else workflow)
+                        out.write(dumps(dict(job, trial=trial, strategy=mode))+"\n")
                         out.flush()
                         print(index, case, mode, job["model_calls"], flush=True)
 

@@ -126,7 +126,8 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         e = cls(db, task, calls, t, logical_id=sample["logical_id"], semantic=engine == "BL-Semantic",
                 components=ABLATIONS.get(engine),
                 diagnose=diagnose, previous_choices=previous_choices,
-                remaining=remaining, activated=lambda state: schedule.notify("activated", attempt))
+                remaining=remaining, activated=getattr(task, "notify_activation", None)
+                or (lambda state: schedule.notify("activated", attempt)))
         try:
             calls.check()
             e.begin()

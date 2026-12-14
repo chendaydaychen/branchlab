@@ -141,7 +141,7 @@ def setup_catalog(db, schema, data, workflow, point_orders=False):
     db.execute(f"CREATE TABLE {schema}.receipts(logical_id uuid PRIMARY KEY,attempt int,writes jsonb)")
 
 
-def sample(db, writer, index, task, data, exchange, mode, change, delay, *, workflow=None):
+def sample(db, writer, index, task, data, exchange, mode, change, delay, *, workflow=None, after_activation=None):
     schema = "tau_" + uuid4().hex
     action = task["actions"][-1]["arguments"]
     order = data["orders"][action["order_id"]]
@@ -151,6 +151,10 @@ def sample(db, writer, index, task, data, exchange, mode, change, delay, *, work
         spec.semantic_workflow = workflow
         spec.relations = (spec.relations[0], Relation(schema, "prices"), spec.relations[-1])
     setup_catalog(db, schema, data, workflow)
+    if after_activation:
+        if not workflow or mode != "BL-Semantic" or change != "price":
+            raise ValueError("late retail changes require an initial native price repair")
+        spec.notify_activation = after_activation(db, writer, schema)
     configure_graph_plans(db, "compact")
     future = None
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -190,6 +194,8 @@ def sample(db, writer, index, task, data, exchange, mode, change, delay, *, work
     expected = deepcopy(action)
     if post and change == "price":
         fixture["products"][PRODUCTS[1]]["variants"]["7747408585"]["price"] += 1
+    if after_activation:
+        after_activation.expected(fixture, expected)
     if post and change == "irrelevant":
         fixture["products"][PRODUCTS[0]]["variants"]["9690244451"]["price"] += 1
     if post and change == "preferred":
@@ -205,7 +211,7 @@ def sample(db, writer, index, task, data, exchange, mode, change, delay, *, work
             or quote["replacements"].split(",") != expected["new_item_ids"]
             or quote["items"].split(",") != expected["item_ids"]):
         raise ValueError("exchange or confirmation audit failed")
-    expected_confirmations = 2 if post and change in ("price", "preferred") else 1
+    expected_confirmations = 3 if after_activation else 2 if post and change in ("price", "preferred") else 1
     if len(spec.confirmations) != expected_confirmations:
         raise ValueError("incorrect number of distinct confirmed proposals")
     return dict(result, oracle_pass=True, confirmations=spec.confirmations, writer_ms=writer_ms,

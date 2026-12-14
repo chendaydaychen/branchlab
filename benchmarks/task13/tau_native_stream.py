@@ -19,7 +19,8 @@ def wait(at):
     sleep(max(0, (at-now())/1e9))
 
 
-def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadline):
+def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadline, *,
+          writer_interval=None, warmup=0, measured_seconds=None):
     schema = "tau_" + uuid4().hex
     workflow = RetailWorkflow()
     setup_catalog(db, schema, data, workflow, point_orders=True)
@@ -31,25 +32,26 @@ def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadli
         order = dict(data["orders"][action["order_id"]], order_id=f"exchange-{i}")
         spec = Exchange(schema, i%2, order, action["payment_method_id"])
         spec.execution = "post_activation"
-        spec.semantic_workflow = workflow
+        spec.semantic_workflow = RetailWorkflow(focused_task=i%2) if mode == "focused" else workflow
         spec.relations = (spec.relations[0], Relation(schema, "prices"), Relation(schema, "exchange", True, i))
         with psycopg.connect(db.info.dsn, autocommit=True) as client:
             configure_graph_plans(client, "compact")
-            job = run(client, None, spec, mode, provider=spec.provider, model_delay=delay,
+            job = run(client, None, spec, "BL-Semantic" if mode == "focused" else mode, provider=spec.provider, model_delay=delay,
                       deadline_s=deadline, arrival_ns=arrival, verify=False)
         return dict(job, job=i, confirmations=spec.confirmations)
 
     def updates():
         history = []
-        for i in range(jobs):
-            arrival = epoch + (i*interval+interval//2)*1_000_000
+        period = writer_interval or interval
+        for i, offset in enumerate(range(period//2, jobs*interval, period)):
+            arrival = epoch + offset*1_000_000
             wait(arrival)
             table, field, key = (("prices", "cents=cents+100", "7747408585") if i%2 == 0 else
                                  ("variants", "available=1-available", PREFERRED))
             xid, = writer.execute(f"UPDATE {schema}.{table} SET {field} WHERE id=%s RETURNING xmin", (key,)).fetchone()
             ack = now()
             timestamp, = writer.execute("SELECT pg_xact_commit_timestamp(%s::xid)", (xid,)).fetchone()
-            history.append(dict(table=table, timestamp=timestamp.isoformat(), latency_ms=(ack-arrival)/1e6))
+            history.append(dict(table=table, timestamp=timestamp.isoformat(), offset_ms=offset, latency_ms=(ack-arrival)/1e6))
         return history
 
     with ThreadPoolExecutor(max_workers=1) as writers, ThreadPoolExecutor(max_workers=4) as agents:
@@ -93,6 +95,7 @@ def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadli
             raise ValueError(f"invalid durable exchange {i}")
         row.update(oracle_pass=True, commit_timestamp=at)
     return dict(mode=mode, interval=interval, delay=delay, deadline=deadline, rows=rows, writers=history,
+                epoch_ns=epoch, writer_interval=writer_interval or interval, warmup=warmup, measured_seconds=measured_seconds,
                 span_s=(max(j["end_ns"] for j in rows)-epoch)/1e9)
 
 
@@ -104,13 +107,21 @@ def main():
     p.add_argument("--interval", nargs="+", type=int, default=[4000, 1500])
     p.add_argument("--delay", type=int, default=3000)
     p.add_argument("--deadline", type=int, default=45)
+    p.add_argument("--steady", action="store_true", help="60 s warmup, 300 s measurement, one write every 5 s")
+    p.add_argument("--trial", type=int, default=0, help="Rotate strategy order across paired batches")
+    p.add_argument("--modes", nargs="+", default=["T-2PL", "T-OCC", "BL-Semantic"])
     args = p.parse_args()
     tasks, data, exchange = load_source(args.upstream)
     with args.out.open("x") as out:
         for interval in args.interval:
-            for mode in ("T-2PL", "T-OCC", "BL-Semantic"):
+            shift = args.trial % len(args.modes)
+            for mode in args.modes[shift:] + args.modes[:shift]:
                 with connections(True) as (db, writer, _):
-                    result = batch(db, writer, tasks, data, exchange, mode, interval, args.jobs, args.delay, args.deadline)
+                    jobs = 360_000//interval if args.steady else args.jobs
+                    result = batch(db, writer, tasks, data, exchange, mode, interval, jobs, args.delay, args.deadline,
+                                   writer_interval=5000 if args.steady else None, warmup=60 if args.steady else 0,
+                                   measured_seconds=300 if args.steady else None)
+                result["trial"] = args.trial
                 out.write(dumps(result)+"\n")
                 out.flush()
                 print(interval, mode, [j["outcome"] for j in result["rows"]], flush=True)
