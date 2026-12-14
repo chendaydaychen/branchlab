@@ -25,18 +25,22 @@ CHANGES = {"irrelevant": ("9690244451", "cents=cents+100"),
            "preferred": (PREFERRED, "available=true")}
 
 
-def load_source(repo):
+def load_source(repo, *, indices=(0, 1), include_modify=False):
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     if head != REVISION or subprocess.call(["git", "diff", "--quiet", "HEAD", "--", "tau_bench"], cwd=repo):
         raise ValueError("use a clean checkout of " + REVISION)
     root = repo/"tau_bench/envs/retail"
-    tasks = runpy.run_path(str(root/"tasks.py"))["tasks"][:2]
+    definitions = runpy.run_path(str(root/"tasks.py"))["tasks"]
+    tasks = [definitions[i] for i in indices]
     data = {k: json.loads((root/"data"/(k+".json")).read_text()) for k in ("products", "orders", "users")}
     # Load the upstream tool without importing the optional model SDKs in tau_bench.__init__.
     base = ModuleType("tau_bench.envs.tool")
     base.Tool = runpy.run_path(str(root.parent/"tool.py"))["Tool"]
     with patch.dict("sys.modules", {"tau_bench.envs.tool": base}):
         exchange = runpy.run_path(str(root/"tools/exchange_delivered_order_items.py"))["ExchangeDeliveredOrderItems"].invoke
+        if include_modify:
+            modify = runpy.run_path(str(root/"tools/modify_pending_order_items.py"))["ModifyPendingOrderItems"].invoke
+            return tasks, data, {"exchange_delivered_order_items": exchange, "modify_pending_order_items": modify}
     return tasks, data, exchange
 
 
