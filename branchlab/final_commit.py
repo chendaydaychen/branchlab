@@ -73,23 +73,26 @@ def _commit(transaction, mode, expected_generation, lock_timeout_ms, statement_t
 
 
 def repair_to_commit(transaction, model, *, mode="strict_version", prepare=True, before_final=None,
-                     certify_first=False, **options):
+                     certify_first=False, certify_after_activation=False, **options):
     """Optionally try locked semantic certification before spending a repair round.
 
     Only a rolled-back REFRESH_REQUIRED permits repair. After each activation
     try the new generation directly. If ordinary observation sees no damage
     despite a refusal, retain the strict refresh path for physical drift.
+    certify_after_activation starts with observation and replaces the second
+    observation after activation with the same locked final certification.
     """
-    if certify_first and (not prepare or mode != "semantic_commit"):
-        raise ValueError("certify_first requires managed semantic_commit")
+    direct_certification = certify_first or certify_after_activation
+    if direct_certification and (not prepare or mode != "semantic_commit"):
+        raise ValueError("direct certification requires managed semantic_commit")
     state = transaction.get()
     observations = []
     final_attempts = []
     limit = state["max_repairs"] + 2
     if prepare and not certify_first and state["status"] != "COMMITTED":
-        first = repair_until_observed_valid(transaction, model, **options)
+        first = repair_until_observed_valid(transaction, model, _one_activation=certify_after_activation, **options)
         observations.append(first)
-        if first["status"] != "NO_REPAIR_NEEDED":
+        if first["status"] not in ("NO_REPAIR_NEEDED", "ACTIVATED"):
             return dict(status=first["status"], preparations=observations, final_attempts=final_attempts)
     for i in range(limit):
         if before_final and state["status"] != "COMMITTED":
@@ -100,7 +103,7 @@ def repair_to_commit(transaction, model, *, mode="strict_version", prepare=True,
             return dict(status=result["status"], result=result, preparations=observations, final_attempts=final_attempts)
         if i+1 == limit:
             break
-        if certify_first:
+        if direct_certification:
             repair = repair_until_observed_valid(transaction, model, _one_activation=True, **options)
             observations.append(repair)
             if repair["status"] == "ACTIVATED":

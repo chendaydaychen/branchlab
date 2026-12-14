@@ -1,0 +1,807 @@
+{
+  "profile_14j_ms": {
+    "model": 751.6933975,
+    "initial_record": 107.61375100000001,
+    "initial_plan": 101.7798335,
+    "observe_repair_started": 87.2899440000765,
+    "repair_steps": 112.20798306749202,
+    "candidate_plan_and_activation": 102.45570898405276,
+    "observe_no_repair_needed": 67.3084584705066,
+    "final_locks_through_commit": 12.483393969016015,
+    "other": 50.65106509168777
+  },
+  "sweep": [
+    {
+      "scenario": "F",
+      "weight": 20,
+      "inventory": false,
+      "delay": 0,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 58.596941,
+          "model_calls": 4.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 554.340084,
+          "model_calls": 3.0,
+          "minus_occ_ms": 494.69655850000004,
+          "paired_range": [
+            483.93372999999997,
+            503.06725499999993
+          ]
+        },
+        "direct": {
+          "ms": 508.8693035,
+          "model_calls": 3.0,
+          "minus_occ_ms": 450.450244,
+          "paired_range": [
+            439.22853999999995,
+            453.27799999999996
+          ]
+        }
+      },
+      "paired_savings_ms": 45.416529500000024
+    },
+    {
+      "scenario": "F",
+      "weight": 20,
+      "inventory": false,
+      "delay": 250,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 1087.4740565,
+          "model_calls": 4.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 1342.7084825,
+          "model_calls": 3.0,
+          "minus_occ_ms": 256.2932300000001,
+          "paired_range": [
+            249.46772099999998,
+            277.506703
+          ]
+        },
+        "direct": {
+          "ms": 1297.641372,
+          "model_calls": 3.0,
+          "minus_occ_ms": 210.76217699999995,
+          "paired_range": [
+            205.9603259999999,
+            235.75199199999997
+          ]
+        }
+      },
+      "paired_savings_ms": 43.28635900000006
+    },
+    {
+      "scenario": "F",
+      "weight": 20,
+      "inventory": false,
+      "delay": 500,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 2090.0165079999997,
+          "model_calls": 4.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 2099.0005245,
+          "model_calls": 3.0,
+          "minus_occ_ms": 10.64857499999971,
+          "paired_range": [
+            -0.371766999999636,
+            17.564708000000337
+          ]
+        },
+        "direct": {
+          "ms": 2046.712364,
+          "model_calls": 3.0,
+          "minus_occ_ms": -41.92070299999989,
+          "paired_range": [
+            -48.79161799999997,
+            -32.94210599999997
+          ]
+        }
+      },
+      "paired_savings_ms": 53.75243499999999
+    },
+    {
+      "scenario": "F",
+      "weight": 20,
+      "inventory": false,
+      "delay": 750,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 3090.6523945,
+          "model_calls": 4.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 2844.9568945,
+          "model_calls": 3.0,
+          "minus_occ_ms": -244.81399100000021,
+          "paired_range": [
+            -257.0472299999997,
+            -235.39428899999984
+          ]
+        },
+        "direct": {
+          "ms": 2800.4952945,
+          "model_calls": 3.0,
+          "minus_occ_ms": -286.955927,
+          "paired_range": [
+            -304.682151,
+            -279.5098549999998
+          ]
+        }
+      },
+      "paired_savings_ms": 45.875243500000124
+    },
+    {
+      "scenario": "F",
+      "weight": 20,
+      "inventory": false,
+      "delay": 1000,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 4090.6457845,
+          "model_calls": 4.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 3595.569746,
+          "model_calls": 3.0,
+          "minus_occ_ms": -495.3997515000001,
+          "paired_range": [
+            -510.5074159999999,
+            -488.7194669999999
+          ]
+        },
+        "direct": {
+          "ms": 3549.7693904999996,
+          "model_calls": 3.0,
+          "minus_occ_ms": -541.3737520000002,
+          "paired_range": [
+            -542.3045809999999,
+            -537.4228639999997
+          ]
+        }
+      },
+      "paired_savings_ms": 44.28496249999989
+    },
+    {
+      "scenario": "F",
+      "weight": 35,
+      "inventory": false,
+      "delay": 0,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 59.9714065,
+          "model_calls": 4.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 562.45966,
+          "model_calls": 4.0,
+          "minus_occ_ms": 501.49141199999997,
+          "paired_range": [
+            493.745143,
+            525.580034
+          ]
+        },
+        "direct": {
+          "ms": 509.751818,
+          "model_calls": 4.0,
+          "minus_occ_ms": 450.20961450000004,
+          "paired_range": [
+            446.769147,
+            469.5166449999999
+          ]
+        }
+      },
+      "paired_savings_ms": 52.927126999999984
+    },
+    {
+      "scenario": "F",
+      "weight": 35,
+      "inventory": false,
+      "delay": 250,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 1087.8722475,
+          "model_calls": 4.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 1606.2018535,
+          "model_calls": 4.0,
+          "minus_occ_ms": 520.331266,
+          "paired_range": [
+            513.6840599999998,
+            522.864583
+          ]
+        },
+        "direct": {
+          "ms": 1560.561899,
+          "model_calls": 4.0,
+          "minus_occ_ms": 473.67099599999995,
+          "paired_range": [
+            468.5838140000001,
+            482.114319
+          ]
+        }
+      },
+      "paired_savings_ms": 44.55889150000007
+    },
+    {
+      "scenario": "F",
+      "weight": 35,
+      "inventory": false,
+      "delay": 500,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 2090.2373785,
+          "model_calls": 4.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 2609.5844545,
+          "model_calls": 4.0,
+          "minus_occ_ms": 517.88517,
+          "paired_range": [
+            510.116673,
+            529.8049700000001
+          ]
+        },
+        "direct": {
+          "ms": 2563.748776,
+          "model_calls": 4.0,
+          "minus_occ_ms": 471.34659899999974,
+          "paired_range": [
+            467.717858,
+            476.91824700000006
+          ]
+        }
+      },
+      "paired_savings_ms": 45.42275900000004
+    },
+    {
+      "scenario": "F",
+      "weight": 35,
+      "inventory": false,
+      "delay": 750,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 3090.1892085,
+          "model_calls": 4.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 3607.9722620000002,
+          "model_calls": 4.0,
+          "minus_occ_ms": 520.1376345000001,
+          "paired_range": [
+            512.3909590000003,
+            525.8274350000002
+          ]
+        },
+        "direct": {
+          "ms": 3562.5320709999996,
+          "model_calls": 4.0,
+          "minus_occ_ms": 473.61908399999993,
+          "paired_range": [
+            467.4893450000004,
+            478.1539700000003
+          ]
+        }
+      },
+      "paired_savings_ms": 45.70594849999998
+    },
+    {
+      "scenario": "F",
+      "weight": 35,
+      "inventory": false,
+      "delay": 1000,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 4090.904995,
+          "model_calls": 4.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 4617.6885745,
+          "model_calls": 4.0,
+          "minus_occ_ms": 528.5651954999998,
+          "paired_range": [
+            491.6712130000001,
+            557.5484780000002
+          ]
+        },
+        "direct": {
+          "ms": 4565.161933,
+          "model_calls": 4.0,
+          "minus_occ_ms": 477.3829010000002,
+          "paired_range": [
+            467.81919100000005,
+            482.68255
+          ]
+        }
+      },
+      "paired_savings_ms": 52.877907999999934
+    },
+    {
+      "scenario": "N",
+      "weight": 20,
+      "inventory": false,
+      "delay": 250,
+      "pairs": 6,
+      "stats": {
+        "T-OCC": {
+          "ms": 549.2992935,
+          "model_calls": 2.0,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 793.3790015,
+          "model_calls": 2.0,
+          "minus_occ_ms": 243.67675150000002,
+          "paired_range": [
+            235.467763,
+            251.33516500000007
+          ]
+        },
+        "direct": {
+          "ms": 791.8878385,
+          "model_calls": 2.0,
+          "minus_occ_ms": 241.003304,
+          "paired_range": [
+            239.230773,
+            257.57184400000006
+          ]
+        }
+      },
+      "paired_savings_ms": 2.125383499999998
+    }
+  ],
+  "depth": [
+    {
+      "scenario": "F",
+      "weight": 20,
+      "inventory": false,
+      "delay": 750,
+      "pairs": 3,
+      "stats": {
+        "T-OCC": {
+          "ms": 3084.844332,
+          "model_calls": 4,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 2848.557429,
+          "model_calls": 3,
+          "minus_occ_ms": -236.28690300000017,
+          "paired_range": [
+            -262.01210500000025,
+            -220.6152360000001
+          ]
+        },
+        "direct": {
+          "ms": 2800.125011,
+          "model_calls": 3,
+          "minus_occ_ms": -277.84783700000025,
+          "paired_range": [
+            -286.6846340000002,
+            -270.9513400000001
+          ]
+        },
+        "unconditional": {
+          "ms": 3533.294618,
+          "model_calls": 4,
+          "minus_occ_ms": 448.4502859999998,
+          "paired_range": [
+            444.1115070000001,
+            461.36591599999974
+          ]
+        }
+      },
+      "paired_savings_ms": 50.33610399999998
+    },
+    {
+      "scenario": "F",
+      "weight": 20,
+      "inventory": true,
+      "delay": 750,
+      "pairs": 3,
+      "stats": {
+        "T-OCC": {
+          "ms": 4606.479203,
+          "model_calls": 6,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 4439.461127,
+          "model_calls": 5,
+          "minus_occ_ms": -168.43420700000024,
+          "paired_range": [
+            -172.97850600000038,
+            -142.1061490000002
+          ]
+        },
+        "direct": {
+          "ms": 4389.264024,
+          "model_calls": 5,
+          "minus_occ_ms": -217.2151789999998,
+          "paired_range": [
+            -223.18393600000036,
+            -213.39208599999984
+          ]
+        },
+        "unconditional": {
+          "ms": 5120.773825,
+          "model_calls": 6,
+          "minus_occ_ms": 513.7146860000003,
+          "paired_range": [
+            512.8784910000004,
+            528.1225590000004
+          ]
+        }
+      },
+      "paired_savings_ms": 50.20542999999998
+    },
+    {
+      "scenario": "F",
+      "weight": 35,
+      "inventory": false,
+      "delay": 750,
+      "pairs": 3,
+      "stats": {
+        "T-OCC": {
+          "ms": 3084.520727,
+          "model_calls": 4,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 3602.31626,
+          "model_calls": 4,
+          "minus_occ_ms": 512.0277180000003,
+          "paired_range": [
+            508.7006000000001,
+            535.986703
+          ]
+        },
+        "direct": {
+          "ms": 3570.49914,
+          "model_calls": 4,
+          "minus_occ_ms": 480.2105980000001,
+          "paired_range": [
+            475.62025700000004,
+            494.34256300000015
+          ]
+        },
+        "unconditional": {
+          "ms": 3549.420508,
+          "model_calls": 4,
+          "minus_occ_ms": 464.8997810000001,
+          "paired_range": [
+            446.92456500000026,
+            479.64841400000023
+          ]
+        }
+      },
+      "paired_savings_ms": 33.080343000000084
+    },
+    {
+      "scenario": "F",
+      "weight": 35,
+      "inventory": true,
+      "delay": 750,
+      "pairs": 3,
+      "stats": {
+        "T-OCC": {
+          "ms": 4606.966114,
+          "model_calls": 6,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 5204.844729,
+          "model_calls": 6,
+          "minus_occ_ms": 597.8786150000005,
+          "paired_range": [
+            595.423256,
+            600.4489090000006
+          ]
+        },
+        "direct": {
+          "ms": 5153.521577,
+          "model_calls": 6,
+          "minus_occ_ms": 545.2738950000003,
+          "paired_range": [
+            545.1458240000002,
+            547.0404290000006
+          ]
+        },
+        "unconditional": {
+          "ms": 5121.13326,
+          "model_calls": 6,
+          "minus_occ_ms": 513.8098250000003,
+          "paired_range": [
+            512.9252489999999,
+            514.1671459999998
+          ]
+        }
+      },
+      "paired_savings_ms": 50.83818599999995
+    },
+    {
+      "scenario": "M",
+      "weight": 20,
+      "inventory": false,
+      "delay": 0,
+      "pairs": 3,
+      "stats": {
+        "T-OCC": {
+          "ms": 86.277317,
+          "model_calls": 6,
+          "minus_occ_ms": 0.0,
+          "paired_range": [
+            0.0,
+            0.0
+          ]
+        },
+        "baseline": {
+          "ms": 833.534601,
+          "model_calls": 5,
+          "minus_occ_ms": 750.4660510000001,
+          "paired_range": [
+            727.1309359999999,
+            752.103886
+          ]
+        },
+        "direct": {
+          "ms": 839.643901,
+          "model_calls": 5,
+          "minus_occ_ms": 747.468525,
+          "paired_range": [
+            733.240236,
+            760.99153
+          ]
+        }
+      },
+      "paired_savings_ms": -6.109300000000076
+    }
+  ],
+  "arrivals": [
+    {
+      "strategy": "BL-Semantic",
+      "weight": 20,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 12,
+        "REPAIR_LIMIT": 6
+      },
+      "on_time": 12,
+      "goodput": 0.9109158723158782,
+      "p95_ack_ms": 3661.568505,
+      "repeated_calls_per_commit": 1.0,
+      "writer_p95_ms": 2.584092
+    },
+    {
+      "strategy": "BL-Semantic",
+      "weight": 35,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 12,
+        "REPAIR_LIMIT": 6
+      },
+      "on_time": 12,
+      "goodput": 0.7705697488657669,
+      "p95_ack_ms": 4424.896494,
+      "repeated_calls_per_commit": 2.0,
+      "writer_p95_ms": 2.835961
+    },
+    {
+      "strategy": "T-2PL",
+      "weight": 20,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 18
+      },
+      "on_time": 18,
+      "goodput": 0.6531000590455355,
+      "p95_ack_ms": 8589.003506,
+      "repeated_calls_per_commit": 0.0,
+      "writer_p95_ms": 3754.469943
+    },
+    {
+      "strategy": "T-2PL",
+      "weight": 35,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 18
+      },
+      "on_time": 18,
+      "goodput": 0.6528882364307366,
+      "p95_ack_ms": 8589.934303,
+      "repeated_calls_per_commit": 0.0,
+      "writer_p95_ms": 3760.486237
+    },
+    {
+      "strategy": "T-OCC",
+      "weight": 20,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 18
+      },
+      "on_time": 18,
+      "goodput": 1.5603596611542934,
+      "p95_ack_ms": 3097.85958,
+      "repeated_calls_per_commit": 2.0,
+      "writer_p95_ms": 2.896765
+    },
+    {
+      "strategy": "T-OCC",
+      "weight": 35,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 18
+      },
+      "on_time": 18,
+      "goodput": 1.5601945508934272,
+      "p95_ack_ms": 3109.118522,
+      "repeated_calls_per_commit": 2.0,
+      "writer_p95_ms": 2.933729
+    }
+  ],
+  "point_orders": [
+    {
+      "strategy": "BL-Semantic",
+      "weight": 20,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 18
+      },
+      "on_time": 18,
+      "goodput": 1.69244594309605,
+      "p95_ack_ms": 2812.399051,
+      "repeated_calls_per_commit": 1.0,
+      "writer_p95_ms": 2.867695
+    },
+    {
+      "strategy": "BL-Semantic",
+      "weight": 35,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 18
+      },
+      "on_time": 18,
+      "goodput": 1.3924874607107576,
+      "p95_ack_ms": 3577.687992,
+      "repeated_calls_per_commit": 2.0,
+      "writer_p95_ms": 2.87659
+    },
+    {
+      "strategy": "T-2PL",
+      "weight": 20,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 18
+      },
+      "on_time": 18,
+      "goodput": 0.6529138408538404,
+      "p95_ack_ms": 8739.573914,
+      "repeated_calls_per_commit": 0.0,
+      "writer_p95_ms": 3755.922527
+    },
+    {
+      "strategy": "T-2PL",
+      "weight": 35,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 18
+      },
+      "on_time": 18,
+      "goodput": 0.653029144926155,
+      "p95_ack_ms": 8739.370777,
+      "repeated_calls_per_commit": 0.0,
+      "writer_p95_ms": 3754.902448
+    },
+    {
+      "strategy": "T-OCC",
+      "weight": 20,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 18
+      },
+      "on_time": 18,
+      "goodput": 1.5597838898207592,
+      "p95_ack_ms": 3104.915925,
+      "repeated_calls_per_commit": 2.0,
+      "writer_p95_ms": 3.092858
+    },
+    {
+      "strategy": "T-OCC",
+      "weight": 35,
+      "batches": 3,
+      "outcomes": {
+        "COMMITTED": 18
+      },
+      "on_time": 18,
+      "goodput": 1.5608376026779036,
+      "p95_ack_ms": 3100.145221,
+      "repeated_calls_per_commit": 2.0,
+      "writer_p95_ms": 2.892003
+    }
+  ]
+}

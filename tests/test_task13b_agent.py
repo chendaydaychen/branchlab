@@ -2,9 +2,23 @@
 import pytest
 
 from benchmarks.task13.runner import run
+from benchmarks.task13.mechanism_benchmark import Procurement
 from benchmarks.task13.workloads import cleanup, setup, setup_branches
 from test_effective_data_sets import db
 from test_conflict_validation import concurrent
+
+
+def test_direct_certification_refuses_stale_activation(db, concurrent):
+    task = Procurement(setup(db, 2).schema, execution="post_activation")
+    try:
+        result = run(db, concurrent, task, "BL-Semantic", "M", diagnose=True)
+        assert result["outcome"] == "COMMITTED" and result["oracle_pass"]
+        assert [writer["status"] for writer in result["writers"]] == ["COMMITTED", "COMMITTED"]
+        assert result["actual_business_rows"] == [(1001, "B", "Y")]
+        trace, = result["trace"]
+        assert [c["status"] for c in trace["certificates"]] == ["REFRESH_REQUIRED", "COMMITTED"]
+    finally:
+        cleanup(db, task)
 
 
 @pytest.mark.parametrize("scenario,engine,calls,restarts,repairs", [

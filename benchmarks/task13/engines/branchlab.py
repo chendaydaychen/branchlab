@@ -332,7 +332,8 @@ class BranchLab:
 
             fast = self.execution == "fast"
             outcome = repair_to_commit(self.tx, self.calls.model, mode="semantic_commit",
-                certify_first=self.execution != "baseline", batch_steps=fast,
+                certify_first=self.execution not in ("baseline", "post_activation"),
+                certify_after_activation=self.execution == "post_activation", batch_steps=fast,
                 observation_mode="incremental", sql_replay="frame" if fast else "full", graph_materialization="batch",
                 plan_update="validated" if getattr(self.task, "validated", False) else "full",
                 after_finish=after_finish, after_activate=self.activated,
