@@ -1,4 +1,5 @@
 """Only this adapter invokes the BranchLab extension."""
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 from branchlab.exact_json import dumps, loads
@@ -9,7 +10,7 @@ from examples.graph_generations import candidate_contract
 from examples.pruning_rules import example_model as pruning
 from examples.semantic_nodes import example_model as guards
 
-from ..workloads import TASK, Stop, choose, now, ms
+from ..workloads import Calls, TASK, Stop, choose, now, ms
 
 
 def branch_plans(view, *, nonnegative):
@@ -36,12 +37,13 @@ class BranchLab:
         self.recorded_choices = {}
         self.previous_choices = previous_choices or {}
         self.replay = None
-        if self.execution in ("exact", "adaptive"):
+        self.parallel_retry = self.execution == "parallel" and bool(self.previous_choices)
+        if self.execution in ("exact", "adaptive", "parallel"):
             if not (semantic and calls.provider is choose and getattr(task, "nonnegative", False)
                     and task.point_results and task.workflow and not task.connected
                     and not task.shared_budget and not task.separate_results):
                 raise ValueError("choice replay requires the independent nonnegative selector")
-            self.replay = self.execution
+            self.replay = "adaptive" if self.execution == "parallel" else self.execution
             self.execution = "restart"
         self.choice_contract = None
         if self.execution == "contract" and semantic:
@@ -86,10 +88,8 @@ class BranchLab:
             else:
                 self.graph.call_exact("register_point", relation=name, point_key=r.point_key)
 
-    def independent_branch(self, index, source, dest, job_id, predicates):
-        if not dest.write:
-            raise Stop("UNDECLARED_WRITE")
-        q, m, w, own = (f"{prefix}{index}" for prefix in ("q", "m", "w", "own"))
+    def _read_branch(self, index, source, predicates):
+        q, m = f"q{index}", f"m{index}"
         self.calls.check()
         before = now()
         observed = self.graph.call_exact("read_model_input", model_event=m,
@@ -97,12 +97,11 @@ class BranchLab:
                       predicates=predicates, controls=[], bindings=[]))
         self.trace.setdefault("input_windows", []).append([before, now()])
         self.events[q] = observed["node"]
+        return observed
 
-        def model(context):
-            if not self.replay:
-                return self.calls.model(m, context)
-            return self._select(m, source, observed, context)
-
+    def _record_branch(self, index, dest, job_id, observed, model):
+        m, w, own = f"m{index}", f"w{index}", f"own{index}"
+        self.calls.check()
         result = self.graph.record_branch(observed, m, model, "select first",
             write=dict(event=w, relation=self.relation_names[dest], values={"job_id": job_id}),
             own=dict(event=own, relation=self.relation_names[dest], filter={"job_id": job_id},
@@ -110,9 +109,47 @@ class BranchLab:
             key="id", column="item_id")
         self.events.update({m: result["model"]["node"], w: result["write"]["node"], own: result["own"]["node"]})
 
-    def _select(self, event, source, observed, context):
+    def independent_branch(self, index, source, dest, job_id, predicates):
+        if not dest.write:
+            raise Stop("UNDECLARED_WRITE")
+        observed = self._read_branch(index, source, predicates)
+        event = f"m{index}"
+        def model(context):
+            if not self.replay:
+                return self.calls.model(event, context)
+            return self._select(event, source, observed, context, self.calls)
+        self._record_branch(index, dest, job_id, observed, model)
+
+    def retry_independent_branches(self, branches, job_id, predicates):
+        """Overlap pure model callbacks. The graph and database stay on this thread."""
+        pending = []
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            try:
+                for index, source, dest in branches:
+                    if not dest.write:
+                        raise Stop("UNDECLARED_WRITE")
+                    observed = self._read_branch(index, source, predicates)
+                    event = f"m{index}"
+                    view = dict(context="select first", controls=[], inputs=[
+                        dict(node=observed["node"], value=observed["value"]) for _ in range(2)])
+                    trace = dict(calls=[])
+                    calls = Calls(trace, self.calls.deadline, self.calls.delay["model"],
+                                  fault=self.calls.fault, provider=self.calls.provider)
+                    future = pool.submit(self._select, event, source, observed, view, calls)
+                    pending.append((index, dest, observed, trace, future))
+                for index, dest, observed, _, future in pending:
+                    output = future.result()
+                    self._record_branch(index, dest, job_id, observed, lambda _: output)
+            finally:
+                # The executor joins before the parent consumes the callback traces.
+                pool.shutdown(wait=True, cancel_futures=True)
+                for _, _, _, trace, _ in pending:
+                    self.trace["calls"].extend(trace["calls"])
+                    self.trace.setdefault("choice_decisions", []).extend(trace.get("choice_decisions", []))
+
+    def _select(self, event, source, observed, context, calls):
         """Reuse a pure choice only after reading the new graph's actual input."""
-        self.calls.check()
+        calls.check()
         start = now()
         rows = observed["value"]
         old = self.previous_choices.get(event)
@@ -135,14 +172,14 @@ class BranchLab:
                 output = old["output"]
         check_ms = ms(start)
         if output is None:
-            output = self.calls.model(event, context)
-            model_ms = self.trace["calls"][-1]["ms"]
+            output = calls.model(event, context)
+            model_ms = calls.trace["calls"][-1]["ms"]
         else:
             model_ms = old["model_ms"]
         self.recorded_choices[event] = dict(source=source, output=dict(output), rows=encoded,
                                              model_ms=model_ms, check_ms=check_ms,
                                              graph=self.graph.transaction_id, node=observed["node"])
-        self.trace.setdefault("choice_decisions", []).append(dict(
+        calls.trace.setdefault("choice_decisions", []).append(dict(
             event=event, decision=decision, check_ms=check_ms, model_ms=model_ms,
             prior_check_ms=old["check_ms"] if old else None, selected_id=output["id"],
             source_graph=old["graph"] if old else None, source_node=old["node"] if old else None,

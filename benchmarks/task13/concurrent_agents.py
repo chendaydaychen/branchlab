@@ -46,6 +46,11 @@ class SharedBranches(Branches):
 
     def execute(self, engine, hook):
         branches = self.workflow or tuple((i, Relation(self.schema, f"items{i}")) for i in range(self.targets))
+        if getattr(engine, "parallel_retry", False):
+            predicates = [dict(column="n", op="ge", value=0)] if self.nonnegative else []
+            engine.retry_independent_branches(((i, source, self.destination(i)) for i, source in branches),
+                                              self.job_id, predicates)
+            return
         for i, source in branches:
             dest = self.destination(i)
             if getattr(engine, "batch_branch", False):
@@ -65,7 +70,7 @@ class SharedBranches(Branches):
 
 
 def configure_graph_plans(db, execution):
-    if execution in ("prepared", "restart", "exact", "adaptive"):
+    if execution in ("prepared", "restart", "exact", "adaptive", "parallel"):
         execution = "compact"
     if execution in ("cached", "cold", "warm", "lazy", "reuse", "batched", "compact"):
         db.execute("SET branchlab_g0.reuse_catalog_plan = on")
@@ -81,7 +86,7 @@ def setup(db, jobs, separate_results, point_results=False, stream=None):
                           nonnegative=bool(stream), execution=stream.execution if stream else "baseline",
                           validated=True, separate_results=separate_results,
                           point_results=point_results)
-    if task.execution in ("cold", "warm", "lazy", "reuse", "batched", "compact", "prepared", "restart", "exact", "adaptive"):
+    if task.execution in ("cold", "warm", "lazy", "reuse", "batched", "compact", "prepared", "restart", "exact", "adaptive", "parallel"):
         task = replace(task, templates=WorkflowTemplates(),
                        workflow=tuple((i, Relation(task.schema, f"items{i}")) for i in range(task.targets)))
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))

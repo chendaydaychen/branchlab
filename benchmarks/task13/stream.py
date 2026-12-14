@@ -19,6 +19,7 @@ TEMPLATE_PATHS = ("T-OCC", "cached", "cold", "warm")
 LAZY_PATHS = ("T-OCC", "cold", "warm", "lazy")
 GRAPH_PATHS = ("T-OCC", "lazy", "reuse", "batched")
 INITIAL_PATHS = ("T-OCC", "batched", "compact")
+PARALLEL_PATHS = ("T-OCC", "adaptive", "parallel")
 RECOVERY_PATHS = ("T-OCC", "compact", "exact", "adaptive")
 PAPER_PATHS = ("T-2PL", "T-OCC", "restart", "compact", "prepared")
 TIMING_PATHS = ("T-2PL", "T-OCC", "compact")
@@ -134,6 +135,7 @@ def main():
     parser.add_argument("--jobs", type=int, help="Number of open-loop arrivals per batch")
     parser.add_argument("--arrival-ms", type=int)
     parser.add_argument("--writers", type=int, choices=(1, 2), default=1)
+    compare.add_argument("--compare-parallel", action="store_true")
     args = parser.parse_args()
     if any(v is not None and v < 1 for v in (args.jobs, args.arrival_ms)):
         parser.error("jobs and arrival interval must be positive")
@@ -170,6 +172,8 @@ def main():
                         paths = PAPER_PATHS
                     if args.compare_recovery:
                         paths = RECOVERY_PATHS
+                    if args.compare_parallel:
+                        paths = PARALLEL_PATHS
                     shift = (index+k) % len(paths)
                     order = paths[shift:]+paths[:shift]
                     for engine in order:
@@ -181,7 +185,7 @@ def main():
                                           args.arrival_ms or max(1, round(.8*duration/workers)), 2+round(3*duration/1000),
                                           delay, args.plan, bool(offsets), point_results=True, stream=stream,
                                           precondition=args.compare_templates or args.compare_lazy or args.compare_graph or args.compare_initial
-                                          or args.compare_timing or args.paper or args.compare_recovery)
+                                          or args.compare_timing or args.paper or args.compare_recovery or args.compare_parallel)
                         span = max(j["end_ns"] for j in batch["rows"]) - min(j["arrival_ns"] for j in batch["rows"])
                         batch.update(cell=cell, kind=kind, writer_count=args.writers, offsets_ms=offsets, trial=index, order=order, engine=engine,
                                      goodput=batch["on_time"]*1e9/span)

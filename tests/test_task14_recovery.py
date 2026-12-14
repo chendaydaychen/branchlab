@@ -93,3 +93,41 @@ def test_report_rejects_choice_from_unrelated_graph():
     job["trace"][1]["choice_decisions"][0]["source_graph"] = "unrelated"
     with pytest.raises(ValueError, match="lineage"):
         audit_choices(job, "adaptive")
+
+
+def test_parallel_retry_overlaps_models_and_recertifies(db, concurrent, monkeypatch):
+    from threading import Barrier
+    from benchmarks.task13.workloads import Calls
+
+    task = replace(setup(db, 1, False, True, Stream(2, "move", (), "parallel")), job_id=1)
+    configure_graph_plans(db, task.execution)
+    sources = [sql.Identifier(task.schema, f"items{i}") for i in range(2)]
+    try:
+        first = engine(db, task, BranchLab)
+        first.calls.delay["model"] = 5
+        first.begin()
+        task.execute(first, lambda _: None)
+        for table in sources:
+            concurrent.execute(sql.SQL("UPDATE {} SET id=2").format(table))
+        assert first.finish() == "REFRESH_REQUIRED"
+        first.cancel()
+
+        barrier = Barrier(2, timeout=5)
+        model = Calls.model
+        def overlapping(self, event, context):
+            barrier.wait()
+            return model(self, event, context)
+        monkeypatch.setattr(Calls, "model", overlapping)
+        second = engine(db, task, BranchLab)
+        second.previous_choices = first.recorded_choices
+        second.parallel_retry = True
+        second.begin()
+        task.execute(second, lambda _: None)
+        assert [c["event"] for c in second.trace["calls"]] == ["m0", "m1"]
+        concurrent.execute(sql.SQL("UPDATE {} SET id=3").format(sources[0]))
+        assert second.finish() == "REFRESH_REQUIRED"
+        for i in range(2):
+            assert db.execute(sql.SQL("TABLE {}").format(task.destination(i).ident)).fetchall() == []
+        second.cancel()
+    finally:
+        cleanup(db, task)

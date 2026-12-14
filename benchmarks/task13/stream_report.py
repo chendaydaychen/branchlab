@@ -9,7 +9,7 @@ from random import Random
 from statistics import median
 
 from .concurrent_agents import STRATEGIES
-from .stream import CATALOG_PATHS, GRAPH_PATHS, INITIAL_PATHS, LAZY_PATHS, PAPER_PATHS, PATHS, RECOVERY_PATHS, TEMPLATE_PATHS, TIMING_PATHS
+from .stream import CATALOG_PATHS, GRAPH_PATHS, INITIAL_PATHS, LAZY_PATHS, PAPER_PATHS, PARALLEL_PATHS, PATHS, RECOVERY_PATHS, TEMPLATE_PATHS, TIMING_PATHS
 
 
 def ratio_interval(ratios):
@@ -175,7 +175,7 @@ def audit_choices(job, policy):
                         or choice["selected_id"] != old["selected_id"] or event in calls
                         or old["model_ms"] <= old["check_ms"]):
                     raise ValueError("invalid reuse lineage")
-                if decision == "guard" and (policy != "adaptive" or choice["row_count"] != 1):
+                if decision == "guard" and (policy not in ("adaptive", "parallel") or choice["row_count"] != 1):
                     raise ValueError("unsupported semantic choice")
             elif decision in ("initial", "recompute", "cheap_restart"):
                 if event not in calls or calls[event]["output"]["id"] != choice["selected_id"]:
@@ -191,7 +191,7 @@ def audit_choices(job, policy):
 
 
 def report(path, compare_paths=False, compare_catalog=False, compare_templates=False, compare_lazy=False,
-           compare_graph=False, compare_initial=False, compare_timing=False, paper=False, recovery=False):
+           compare_graph=False, compare_initial=False, compare_timing=False, paper=False, recovery=False, parallel=False):
     strategies = CATALOG_PATHS if compare_catalog else PATHS if compare_paths else STRATEGIES
     if compare_templates:
         strategies = TEMPLATE_PATHS
@@ -207,6 +207,8 @@ def report(path, compare_paths=False, compare_catalog=False, compare_templates=F
         strategies = PAPER_PATHS
     if recovery:
         strategies = RECOVERY_PATHS
+    if parallel:
+        strategies = PARALLEL_PATHS
     groups = defaultdict(lambda: defaultdict(dict))
     with path.open() as stream:
         for line in stream:
@@ -238,17 +240,20 @@ def report(path, compare_paths=False, compare_catalog=False, compare_templates=F
         if len(signatures) != 1:
             raise ValueError("unmatched schedules")
         stats = {e: summary([p[e] for p in trials.values()]) for e in strategies}
-        if compare_templates or compare_lazy or compare_graph or compare_initial or compare_timing or paper or recovery:
+        if compare_templates or compare_lazy or compare_graph or compare_initial or compare_timing or paper or recovery or parallel:
             for e in strategies:
                 stats[e]["templates"] = template_costs([p[e] for p in trials.values()])
         if compare_lazy:
             stats["lazy"]["physical"] = physical_costs([p["lazy"] for p in trials.values()])
-        if compare_graph or compare_initial or compare_timing or paper or recovery:
+        if compare_graph or compare_initial or compare_timing or paper or recovery or parallel:
             for e in strategies:
                 if e not in STRATEGIES:
                     stats[e]["physical"] = physical_costs([p[e] for p in trials.values()])
-        if recovery:
-            for e in ("exact", "adaptive"):
+        if parallel:
+            # Callback durations are summed even when two callbacks overlap.
+            stats["parallel"]["median"].pop("residual_ms")
+        if recovery or parallel:
+            for e in strategies[1:] if parallel else ("exact", "adaptive"):
                 decisions = Counter()
                 for pair in trials.values():
                     for job in pair[e]["rows"]:
@@ -287,8 +292,9 @@ if __name__ == "__main__":
     compare.add_argument("--compare-timing", action="store_true")
     compare.add_argument("--paper", action="store_true")
     compare.add_argument("--compare-recovery", action="store_true")
+    compare.add_argument("--compare-parallel", action="store_true")
     args = parser.parse_args()
     args.out.write_text(json.dumps([report(p, args.compare_paths, args.compare_catalog, args.compare_templates,
                                            args.compare_lazy, args.compare_graph,
-                                           args.compare_initial, args.compare_timing, args.paper, args.compare_recovery)
+                                           args.compare_initial, args.compare_timing, args.paper, args.compare_recovery, args.compare_parallel)
                                     for p in args.files], indent=2)+"\n")
