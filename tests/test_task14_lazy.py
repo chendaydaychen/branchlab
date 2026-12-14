@@ -270,3 +270,28 @@ def test_upgrade_from_120(db):
                 assert commit_physical(staged(user, "public.src", "public.dest"))["status"] == "COMMITTED"
         finally:
             admin.execute(f"DROP DATABASE {name}")
+
+
+def test_batch_initial_read_preserves_provenance(db, history):
+    source, target, _ = history
+    db.execute(f"INSERT INTO {source} SELECT i, i, 'extra' FROM generate_series(2, 128) i")
+    records = []
+    for mode in ("off", "on"):
+        db.execute(f"SET branchlab_g0.batch_initial_reads = {mode}")
+        g = PhysicalGraph(db, uuid4().hex, staged=True)
+        try:
+            for relation in (source, target):
+                g.register(relation)
+            q = g.read("query", source, filter={"id": 1})
+            g.invoke_llm("consumer", lambda context: {"size": len(context["inputs"][0]["value"])},
+                         "count", inputs=[q])
+            sig = g.snapshot()
+            nodes = {n["id"]: n for n in sig["nodes"]}
+            reads = sorted((str(nodes[e["src"]]["record"]) for e in sig["edges"]
+                            if e["type"] == "READ" and e["dst"] == q))
+            records.append((g.record(q)["result_ref"], reads))
+            assert len(reads) == 128 * 3
+            g.seal()
+        finally:
+            g.release()
+    assert records[0] == records[1]

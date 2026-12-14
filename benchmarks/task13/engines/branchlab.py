@@ -248,6 +248,8 @@ class BranchLab:
         g.call_exact("apply_pruning_plan", plan=rules)
         internal = [self.events[k] for k in ("Q1", "Q2")] if "C1" in self.components else []
         g.build_core_graph(internal)
+        if self.diagnose:
+            self.trace["effective_reads"] = g.effective_read_set()
         svn = dict(version=1, rules=[])
         if "svn" in opts:
             context = dict(g.call_exact("get_semantic_context"), task=TASK)
@@ -322,7 +324,7 @@ class BranchLab:
         self.trace["initial_plan_ms"] = ms(start)
         self.calls.check()
         start = now()
-        if "C3" in self.components:
+        if self.components & {"C3", "repair"}:
             def after_finish(_):
                 self.calls.check()
                 if self.remaining == 0:

@@ -1,0 +1,694 @@
+{
+  "file": "main.jsonl",
+  "sha256": "950cc0aa7658d01e1f4981e9d98ff8cf103172d1144b0fa0fb5c213eba85cf6b",
+  "groups": [
+    {
+      "case": "pruning",
+      "rows": 32,
+      "trials": 10,
+      "stats": {
+        "BL-Raw": {
+          "jobs": 10,
+          "total_ms": 429.37914750000004,
+          "initial_ms": 241.23426899999998,
+          "plan_ms": 107.389926,
+          "validation_ms": 5.4384405000000005,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 10,
+          "final_orders": {
+            "[[1001, 'A', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 0.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 167.0,
+            "required_read_sql_count": 4.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 167.0,
+            "required_read_edge_count": 167.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 167.0,
+            "effective_data_flow_data_reference_count": 324.0
+          }
+        },
+        "C1": {
+          "jobs": 10,
+          "total_ms": 259.389517,
+          "initial_ms": 134.954175,
+          "plan_ms": 71.47140300000001,
+          "validation_ms": 9.35847,
+          "model_calls": {
+            "L1": 10,
+            "L2": 10
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'A', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 167.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 167.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        },
+        "C1-batch": {
+          "jobs": 10,
+          "total_ms": 219.8731425,
+          "initial_ms": 105.46825799999999,
+          "plan_ms": 66.65440050000001,
+          "validation_ms": 8.9187295,
+          "model_calls": {
+            "L1": 10,
+            "L2": 10
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'A', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 167.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 167.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        }
+      },
+      "batch_ratio": {
+        "initial": {
+          "median": 0.8145168124670539,
+          "pairs": 10,
+          "bootstrap95": [
+            0.7528105524108644,
+            0.8602422799143944
+          ]
+        },
+        "total": {
+          "median": 0.895084036958572,
+          "pairs": 10,
+          "bootstrap95": [
+            0.8004381780957852,
+            0.9635940160551133
+          ]
+        }
+      }
+    },
+    {
+      "case": "pruning",
+      "rows": 128,
+      "trials": 10,
+      "stats": {
+        "BL-Raw": {
+          "jobs": 10,
+          "total_ms": 815.306679,
+          "initial_ms": 506.62684199999995,
+          "plan_ms": 157.250484,
+          "validation_ms": 12.048746000000001,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 10,
+          "final_orders": {
+            "[[1001, 'A', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 0.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 647.0,
+            "required_read_sql_count": 4.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 647.0,
+            "required_read_edge_count": 647.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 647.0,
+            "effective_data_flow_data_reference_count": 1284.0
+          }
+        },
+        "C1": {
+          "jobs": 10,
+          "total_ms": 447.2372855,
+          "initial_ms": 264.03783350000003,
+          "plan_ms": 99.37747250000001,
+          "validation_ms": 18.812524500000002,
+          "model_calls": {
+            "L1": 10,
+            "L2": 10
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'A', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 647.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 647.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        },
+        "C1-batch": {
+          "jobs": 10,
+          "total_ms": 367.963869,
+          "initial_ms": 180.6283555,
+          "plan_ms": 102.4983995,
+          "validation_ms": 19.041908499999998,
+          "model_calls": {
+            "L1": 10,
+            "L2": 10
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'A', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 647.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 647.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        }
+      },
+      "batch_ratio": {
+        "initial": {
+          "median": 0.675117447375594,
+          "pairs": 10,
+          "bootstrap95": [
+            0.6656849027181337,
+            0.6858625013665964
+          ]
+        },
+        "total": {
+          "median": 0.8087628099125094,
+          "pairs": 10,
+          "bootstrap95": [
+            0.7988210146112997,
+            0.8335000965050804
+          ]
+        }
+      }
+    },
+    {
+      "case": "at-limit",
+      "rows": 2,
+      "trials": 10,
+      "stats": {
+        "C1": {
+          "jobs": 10,
+          "total_ms": 353.398729,
+          "initial_ms": 154.0398425,
+          "plan_ms": 113.003864,
+          "validation_ms": 11.3003465,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 10,
+          "final_orders": {
+            "[[1001, 'A', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 17.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 17.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        },
+        "C1+C2": {
+          "jobs": 10,
+          "total_ms": 235.240405,
+          "initial_ms": 89.79665650000001,
+          "plan_ms": 87.9120375,
+          "validation_ms": 7.2497799999999994,
+          "model_calls": {
+            "L1": 10,
+            "L2": 10
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'A', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 17.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 17.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        }
+      },
+      "batch_ratio": {}
+    },
+    {
+      "case": "over-limit",
+      "rows": 2,
+      "trials": 10,
+      "stats": {
+        "C1": {
+          "jobs": 10,
+          "total_ms": 341.66715899999997,
+          "initial_ms": 147.682865,
+          "plan_ms": 109.467387,
+          "validation_ms": 8.626002,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 10,
+          "final_orders": {
+            "[[1001, 'B', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 17.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 17.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        },
+        "C1+C2": {
+          "jobs": 10,
+          "total_ms": 439.177309,
+          "initial_ms": 150.3586875,
+          "plan_ms": 168.18852700000002,
+          "validation_ms": 8.821851,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 10,
+          "final_orders": {
+            "[[1001, 'B', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 17.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 17.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        }
+      },
+      "batch_ratio": {}
+    },
+    {
+      "case": "carrier-valid",
+      "rows": 2,
+      "trials": 10,
+      "stats": {
+        "T-2PL": {
+          "jobs": 10,
+          "total_ms": 544.6552865000001,
+          "initial_ms": 541.8030785,
+          "plan_ms": 0.0,
+          "validation_ms": 0.0,
+          "model_calls": {
+            "L1": 10,
+            "L2": 10
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'A', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": null
+        },
+        "T-OCC": {
+          "jobs": 10,
+          "total_ms": 1092.2202754999998,
+          "initial_ms": 1047.454126,
+          "plan_ms": 0.0,
+          "validation_ms": 11.2607195,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 10,
+          "final_orders": {
+            "[[1001, 'B', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": null
+        },
+        "BL-Unconditional": {
+          "jobs": 10,
+          "total_ms": 1622.1284934999999,
+          "initial_ms": 611.837676,
+          "plan_ms": 86.6438565,
+          "validation_ms": 5.3156415,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'B', 'X']]": 10
+          },
+          "decisions": {
+            "Q1:SQL_REFRESH": 10,
+            "L1:REEXECUTE": 10,
+            "Q2:SQL_REFRESH": 10,
+            "L2:REEXECUTE": 10,
+            "Q3:SQL_REFRESH": 10,
+            "Q4:SQL_REFRESH": 10
+          },
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 17.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 17.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        },
+        "BL-Semantic": {
+          "jobs": 10,
+          "total_ms": 1403.322663,
+          "initial_ms": 608.9116125,
+          "plan_ms": 101.7798335,
+          "validation_ms": 5.2889395,
+          "model_calls": {
+            "L1": 20,
+            "L2": 10
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'B', 'X']]": 10
+          },
+          "decisions": {
+            "Q1:SQL_REFRESH": 10,
+            "L1:REEXECUTE": 10,
+            "Q2:SQL_REFRESH": 10,
+            "L2:REUSE_SEMANTIC": 10,
+            "Q3:SQL_REFRESH": 10,
+            "Q4:SQL_REFRESH": 10
+          },
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 17.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 17.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        },
+        "batch": {
+          "jobs": 10,
+          "total_ms": 1408.653351,
+          "initial_ms": 607.0766925,
+          "plan_ms": 101.720753,
+          "validation_ms": 8.640629,
+          "model_calls": {
+            "L1": 20,
+            "L2": 10
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'B', 'X']]": 10
+          },
+          "decisions": {
+            "Q1:SQL_FRAME_REFRESH": 10,
+            "L1:REEXECUTE": 10,
+            "Q2:SQL_REUSE_EXACT": 10,
+            "L2:REUSE_SEMANTIC": 10,
+            "Q3:SQL_STAGE_REFRESH": 10,
+            "Q4:SQL_FRAME_REFRESH": 10
+          },
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 17.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 17.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        }
+      },
+      "batch_ratio": {}
+    },
+    {
+      "case": "carrier-invalid",
+      "rows": 2,
+      "trials": 10,
+      "stats": {
+        "T-2PL": {
+          "jobs": 10,
+          "total_ms": 541.8599105000001,
+          "initial_ms": 538.8127595000001,
+          "plan_ms": 0.0,
+          "validation_ms": 0.0,
+          "model_calls": {
+            "L1": 10,
+            "L2": 10
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'A', 'X']]": 10
+          },
+          "decisions": {},
+          "effective_reads": null
+        },
+        "T-OCC": {
+          "jobs": 10,
+          "total_ms": 1092.244307,
+          "initial_ms": 1047.7973175000002,
+          "plan_ms": 0.0,
+          "validation_ms": 11.2934485,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 10,
+          "final_orders": {
+            "[[1001, 'B', 'Y']]": 10
+          },
+          "decisions": {},
+          "effective_reads": null
+        },
+        "BL-Unconditional": {
+          "jobs": 10,
+          "total_ms": 1619.020303,
+          "initial_ms": 611.403621,
+          "plan_ms": 85.018156,
+          "validation_ms": 5.240754,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'B', 'Y']]": 10
+          },
+          "decisions": {
+            "Q1:SQL_REFRESH": 10,
+            "L1:REEXECUTE": 10,
+            "Q2:SQL_REFRESH": 10,
+            "L2:REEXECUTE": 10,
+            "Q3:SQL_REFRESH": 10,
+            "Q4:SQL_REFRESH": 10
+          },
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 17.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 17.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        },
+        "BL-Semantic": {
+          "jobs": 10,
+          "total_ms": 1659.8376724999998,
+          "initial_ms": 609.8607545,
+          "plan_ms": 101.119046,
+          "validation_ms": 5.3380849999999995,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'B', 'Y']]": 10
+          },
+          "decisions": {
+            "Q1:SQL_REFRESH": 10,
+            "L1:REEXECUTE": 10,
+            "Q2:SQL_REFRESH": 10,
+            "L2:REEXECUTE": 10,
+            "Q3:SQL_REFRESH": 10,
+            "Q4:SQL_REFRESH": 10
+          },
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 17.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 17.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        },
+        "batch": {
+          "jobs": 10,
+          "total_ms": 1671.06035,
+          "initial_ms": 609.783155,
+          "plan_ms": 103.0647305,
+          "validation_ms": 8.564672999999999,
+          "model_calls": {
+            "L1": 20,
+            "L2": 20
+          },
+          "whole_restarts": 0,
+          "final_orders": {
+            "[[1001, 'B', 'Y']]": 10
+          },
+          "decisions": {
+            "Q1:SQL_FRAME_REFRESH": 10,
+            "L1:REEXECUTE": 10,
+            "Q2:SQL_REUSE_EXACT": 10,
+            "L2:REEXECUTE": 10,
+            "Q3:SQL_STAGE_REFRESH": 10,
+            "Q4:SQL_FRAME_REFRESH": 10
+          },
+          "effective_reads": {
+            "write_edge_count": 3.0,
+            "logical_sql_count": 4.0,
+            "internal_sql_count": 2.0,
+            "data_flow_edge_count": 3.0,
+            "ers_physical_node_count": 10.0,
+            "required_read_sql_count": 2.0,
+            "logical_dependency_count": 5.0,
+            "original_read_edge_count": 17.0,
+            "required_read_edge_count": 3.0,
+            "distinct_write_node_count": 3.0,
+            "self_produced_read_node_count": 3.0,
+            "original_distinct_read_node_count": 17.0,
+            "effective_data_flow_data_reference_count": 7.0
+          }
+        }
+      },
+      "batch_ratio": {}
+    }
+  ]
+}

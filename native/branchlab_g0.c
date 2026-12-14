@@ -37,10 +37,14 @@ bool bl_reuse_history_plans = false;
 bool bl_reuse_graph_plans = false;
 static bool reuse_catalog_plan = false;
 static bool compact_initial_recording = false;
+static bool batch_initial_reads = false;
 
 void
 _PG_init(void)
 {
+    DefineCustomBoolVariable("branchlab_g0.batch_initial_reads",
+        "Materialize eligible staged READ cells in batches.",
+        NULL, &batch_initial_reads, false, PGC_USERSET, 0, NULL, NULL, NULL);
     DefineCustomBoolVariable("branchlab_g0.compact_initial_recording",
         "Combine staged branch history checks and SQL node updates.",
         NULL, &compact_initial_recording, false, PGC_USERSET, 0, NULL, NULL, NULL);
@@ -784,6 +788,22 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt,bool history_checked
     initStringInfo(&outputs);
     appendStringInfoChar(&outputs, '[');
     metrics.mode=attempt ? bl_repair_one("SELECT coalesce($1->>'graph_materialization','row')",attempt):"row";
+    if (!attempt && batch_initial_reads && staged && !insert && n>=8)
+    {
+        /* Leave wide or large individual rows on the normal recording path.
+         * The batch writer applies its own independent size bounds. */
+        bool eligible=true;
+        for (i=0;i<n;i++)
+        {
+            if (strlen(rows[i].value)>8192 || strlen(rows[i].key)>256 ||
+                JB_ROOT_COUNT(bl_repair_parse(rows[i].value))>64)
+            {
+                eligible=false;
+                break;
+            }
+        }
+        if (eligible) metrics.mode="batch";
+    }
     metrics.rows=n;
     if (strcmp(metrics.mode,"row"))
         bl_capture_read_batch(p,node,oid,rows,n,attempt,&metrics);

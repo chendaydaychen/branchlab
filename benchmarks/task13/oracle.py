@@ -18,6 +18,8 @@ CHANGES = {
     "G": "UPDATE {} SET price=9000 WHERE id='A'",
     "F_B": "UPDATE {} SET price=12000 WHERE id='B'",
     "CAP_Y": "UPDATE {} SET max_weight=10 WHERE id='Y'",
+    "AT_LIMIT": "UPDATE {} SET price=10000 WHERE id='A'",
+    "OVER_LIMIT": "UPDATE {} SET price=10001 WHERE id='A'",
     "F": "UPDATE {} SET price=12000 WHERE id='A'",
     "D": "UPDATE {} SET weight=35 WHERE id='A'",
     "J": "UPDATE {} SET price=9000,memory=64,weight=35 WHERE id='A'",

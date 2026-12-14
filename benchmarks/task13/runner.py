@@ -86,7 +86,8 @@ def resolve_unknown(db, task, sample, trace):
     return True
 
 
-ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2"))}
+ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2")),
+             "BL-Unconditional": frozenset(("C1", "C2", "repair"))}
 
 
 def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_delay=0,
