@@ -9,7 +9,7 @@ from random import Random
 from statistics import median
 
 from .concurrent_agents import STRATEGIES
-from .stream import CATALOG_PATHS, GRAPH_PATHS, INITIAL_PATHS, LAZY_PATHS, PAPER_PATHS, PATHS, TEMPLATE_PATHS, TIMING_PATHS
+from .stream import CATALOG_PATHS, GRAPH_PATHS, INITIAL_PATHS, LAZY_PATHS, PAPER_PATHS, PATHS, RECOVERY_PATHS, TEMPLATE_PATHS, TIMING_PATHS
 
 
 def ratio_interval(ratios):
@@ -154,8 +154,44 @@ def paper_comparisons(trials):
     return results
 
 
+def audit_choices(job, policy):
+    """Check each retained output against the previous attempt and durable result."""
+    previous = None
+    decisions = Counter()
+    for trace in job["trace"]:
+        choices = trace.get("choice_decisions", [])
+        prior = {d["event"]: d for d in previous.get("choice_decisions", [])} if previous else {}
+        calls = {c["event"]: c for c in trace["calls"] if c["kind"] == "model" and c["ok"]}
+        if len({d["event"] for d in choices}) != len(choices):
+            raise ValueError("duplicate model decision")
+        for choice in choices:
+            event, decision = choice["event"], choice["decision"]
+            decisions[decision] += 1
+            if decision in ("guard", "exact"):
+                old = prior.get(event)
+                if (not old or previous.get("physical_status") != "REFRESH_REQUIRED"
+                        or choice["source_graph"] != previous["graph"] or choice["source_graph"] == trace["graph"]
+                        or choice["source_node"] != old["observed_node"]
+                        or choice["selected_id"] != old["selected_id"] or event in calls
+                        or old["model_ms"] <= old["check_ms"]):
+                    raise ValueError("invalid reuse lineage")
+                if decision == "guard" and (policy != "adaptive" or choice["row_count"] != 1):
+                    raise ValueError("unsupported semantic choice")
+            elif decision in ("initial", "recompute", "cheap_restart"):
+                if event not in calls or calls[event]["output"]["id"] != choice["selected_id"]:
+                    raise ValueError("missing or mismatched model output")
+            else:
+                raise ValueError("unknown model decision")
+        if trace["status"] == "COMMITTED":
+            selected = {d["event"]: d["selected_id"] for d in choices}
+            if selected != {f"m{i}": key for i, key in enumerate(job["actual"])}:
+                raise ValueError("durable choice mismatch")
+        previous = trace
+    return decisions
+
+
 def report(path, compare_paths=False, compare_catalog=False, compare_templates=False, compare_lazy=False,
-           compare_graph=False, compare_initial=False, compare_timing=False, paper=False):
+           compare_graph=False, compare_initial=False, compare_timing=False, paper=False, recovery=False):
     strategies = CATALOG_PATHS if compare_catalog else PATHS if compare_paths else STRATEGIES
     if compare_templates:
         strategies = TEMPLATE_PATHS
@@ -169,6 +205,8 @@ def report(path, compare_paths=False, compare_catalog=False, compare_templates=F
         strategies = TIMING_PATHS
     if paper:
         strategies = PAPER_PATHS
+    if recovery:
+        strategies = RECOVERY_PATHS
     groups = defaultdict(lambda: defaultdict(dict))
     with path.open() as stream:
         for line in stream:
@@ -192,21 +230,30 @@ def report(path, compare_paths=False, compare_catalog=False, compare_templates=F
                 schedule = tuple((w["arrival_ns"]-epoch) for w in b["writer"])
                 if schedule != tuple(t*1000000 for t in b["offsets_ms"]):
                     raise ValueError("unexpected writer schedule")
-                signatures.add((b["jobs"], b["concurrency"], b["arrival_interval_ms"], b["deadline_s"],
+                if any(w.get("branch", 0) != i % b.get("writer_count", 1) for i, w in enumerate(b["writer"])):
+                    raise ValueError("unexpected writer branch")
+                signatures.add((b.get("writer_count", 1), b["jobs"], b["concurrency"], b["arrival_interval_ms"], b["deadline_s"],
                                 b["model_delay_ms"], b["plan_delay_ms"], b["extension"], schedule,
                                 tuple(j["arrival_ns"]-epoch for j in b["rows"])))
         if len(signatures) != 1:
             raise ValueError("unmatched schedules")
         stats = {e: summary([p[e] for p in trials.values()]) for e in strategies}
-        if compare_templates or compare_lazy or compare_graph or compare_initial or compare_timing or paper:
+        if compare_templates or compare_lazy or compare_graph or compare_initial or compare_timing or paper or recovery:
             for e in strategies:
                 stats[e]["templates"] = template_costs([p[e] for p in trials.values()])
         if compare_lazy:
             stats["lazy"]["physical"] = physical_costs([p["lazy"] for p in trials.values()])
-        if compare_graph or compare_initial or compare_timing or paper:
+        if compare_graph or compare_initial or compare_timing or paper or recovery:
             for e in strategies:
                 if e not in STRATEGIES:
                     stats[e]["physical"] = physical_costs([p[e] for p in trials.values()])
+        if recovery:
+            for e in ("exact", "adaptive"):
+                decisions = Counter()
+                for pair in trials.values():
+                    for job in pair[e]["rows"]:
+                        decisions.update(audit_choices(job, e))
+                stats[e]["choice_decisions"] = decisions
         ratios = {}
         for engine in strategies[:-1]:
             if all(p[engine]["goodput"] for p in trials.values()):
@@ -239,8 +286,9 @@ if __name__ == "__main__":
     compare.add_argument("--compare-initial", action="store_true")
     compare.add_argument("--compare-timing", action="store_true")
     compare.add_argument("--paper", action="store_true")
+    compare.add_argument("--compare-recovery", action="store_true")
     args = parser.parse_args()
     args.out.write_text(json.dumps([report(p, args.compare_paths, args.compare_catalog, args.compare_templates,
                                            args.compare_lazy, args.compare_graph,
-                                           args.compare_initial, args.compare_timing, args.paper)
+                                           args.compare_initial, args.compare_timing, args.paper, args.compare_recovery)
                                     for p in args.files], indent=2)+"\n")

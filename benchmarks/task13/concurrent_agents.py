@@ -65,7 +65,7 @@ class SharedBranches(Branches):
 
 
 def configure_graph_plans(db, execution):
-    if execution in ("prepared", "restart"):
+    if execution in ("prepared", "restart", "exact", "adaptive"):
         execution = "compact"
     if execution in ("cached", "cold", "warm", "lazy", "reuse", "batched", "compact"):
         db.execute("SET branchlab_g0.reuse_catalog_plan = on")
@@ -81,7 +81,7 @@ def setup(db, jobs, separate_results, point_results=False, stream=None):
                           nonnegative=bool(stream), execution=stream.execution if stream else "baseline",
                           validated=True, separate_results=separate_results,
                           point_results=point_results)
-    if task.execution in ("cold", "warm", "lazy", "reuse", "batched", "compact", "prepared", "restart"):
+    if task.execution in ("cold", "warm", "lazy", "reuse", "batched", "compact", "prepared", "restart", "exact", "adaptive"):
         task = replace(task, templates=WorkflowTemplates(),
                        workflow=tuple((i, Relation(task.schema, f"items{i}")) for i in range(task.targets)))
     db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(task.schema)))

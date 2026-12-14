@@ -7,11 +7,12 @@ from pathlib import Path
 from statistics import median
 
 
-def summarize(path):
+def summarize(path, recovery=False):
     groups = defaultdict(lambda: defaultdict(dict))
     for sample in map(json.loads, path.read_text().splitlines()):
         pair = groups[sample["scenario"]][sample["trial"]]
-        if sample["engine"] in pair or not sample["oracle_pass"] or sample["outcome"] != "COMMITTED":
+        strategy = sample.get("strategy", sample["engine"])
+        if strategy in pair or not sample["oracle_pass"] or sample["outcome"] != "COMMITTED":
             raise ValueError("duplicate or unaudited sample")
         if len(sample["inference"]) != sample["model_calls"] or not sample["inference"]:
             raise ValueError("missing inference records")
@@ -19,8 +20,10 @@ def summarize(path):
             raise ValueError("invalid selection")
         if any(w["status"] != "COMMITTED" for w in sample["writers"]):
             raise ValueError("writer did not commit")
-        pair[sample["engine"]] = sample
+        pair[strategy] = sample
     engines = ("T-2PL", "T-OCC", "BL-Semantic")
+    if recovery:
+        engines = ("T-OCC", "BL-Semantic", "contract")
     if set(groups) != {"N", "G", "D", "F", "F_B", "CAP_Y"} or len({tuple(sorted(g)) for g in groups.values()}) != 1:
         raise ValueError("incomplete scenarios")
     results = {}
@@ -44,7 +47,7 @@ def summarize(path):
         # change the interleaving, so this is not a scheduling threshold.
         pairs = []
         for pair in trials.values():
-            occ, semantic = pair["T-OCC"], pair["BL-Semantic"]
+            occ, semantic = pair["T-OCC"], pair["contract" if recovery else "BL-Semantic"]
             saved = occ["model_calls"] - semantic["model_calls"]
             extra = ((semantic["logical_total_ms"] - semantic["model_ms"])
                      - (occ["logical_total_ms"] - occ["model_ms"]))
@@ -63,5 +66,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--recovery", action="store_true")
     args = parser.parse_args()
-    args.out.write_text(json.dumps(summarize(args.path), indent=2) + "\n")
+    args.out.write_text(json.dumps(summarize(args.path, args.recovery), indent=2) + "\n")

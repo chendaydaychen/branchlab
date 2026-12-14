@@ -113,6 +113,8 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
     deadline_ns = arrival_ns + deadline_s * 10**9
     sample["start_ns"] = start
     remaining = recoveries
+    # Only a rejected strict attempt may supply choices to the next attempt.
+    previous_choices = {}
     while True:
         attempt = len(sample["trace"])+1
         t = dict(attempt=attempt, calls=[], reads=[], publication=[], local_repairs=0, validation_attempts=0,
@@ -122,7 +124,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         cls = {"T-OCC": OCC, "T-2PL": TwoPL}.get(engine, BranchLab)
         e = cls(db, task, calls, t, logical_id=sample["logical_id"], semantic=engine == "BL-Semantic",
                 components=ABLATIONS.get(engine),
-                diagnose=diagnose,
+                diagnose=diagnose, previous_choices=previous_choices,
                 remaining=remaining, activated=lambda state: schedule.notify("activated", attempt))
         try:
             calls.check()
@@ -150,6 +152,8 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
             t["history"] = e.graph.call_exact("snapshot")
         if status == "COMMITTED":
             break
+        previous_choices = (e.recorded_choices if isinstance(e, BranchLab)
+                            and status == "REFRESH_REQUIRED" and t.get("physical_status") == status else {})
         cancel = now()
         e.cancel()
         t["rollback_ms"] = ms(cancel)

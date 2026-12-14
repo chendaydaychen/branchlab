@@ -1,7 +1,7 @@
 """Only this adapter invokes the BranchLab extension."""
 from uuid import uuid4
 
-from branchlab.exact_json import loads
+from branchlab.exact_json import dumps, loads
 from branchlab.final_commit import commit_once, commit_physical, repair_to_commit
 from branchlab.graph_generations import LogicalTransaction
 from branchlab.physical_graph import PhysicalGraph
@@ -9,7 +9,7 @@ from examples.graph_generations import candidate_contract
 from examples.pruning_rules import example_model as pruning
 from examples.semantic_nodes import example_model as guards
 
-from ..workloads import TASK, Stop, now, ms
+from ..workloads import TASK, Stop, choose, now, ms
 
 
 def branch_plans(view, *, nonnegative):
@@ -26,13 +26,27 @@ def branch_plans(view, *, nonnegative):
 
 class BranchLab:
     def __init__(self, db, task, calls, trace, *, semantic, remaining, activated, components=None,
-                 diagnose=False, **_):
+                 diagnose=False, previous_choices=None, **_):
         self.db, self.task, self.calls, self.trace = db, task, calls, trace
         self.semantic, self.remaining, self.activated = semantic, remaining, activated
         self.graph = self.tx = None
         self.events = {}
         self.diagnose = diagnose
         self.execution = getattr(task, "execution", "baseline")
+        self.recorded_choices = {}
+        self.previous_choices = previous_choices or {}
+        self.replay = None
+        if self.execution in ("exact", "adaptive"):
+            if not (semantic and calls.provider is choose and getattr(task, "nonnegative", False)
+                    and task.point_results and task.workflow and not task.connected
+                    and not task.shared_budget and not task.separate_results):
+                raise ValueError("choice replay requires the independent nonnegative selector")
+            self.replay = self.execution
+            self.execution = "restart"
+        self.choice_contract = None
+        if self.execution == "contract" and semantic:
+            self.choice_contract = task.can_reuse
+            self.execution = "restart"
         self.restart_only = self.execution == "restart" and semantic
         if self.execution in ("prepared", "restart"):
             self.execution = "compact"
@@ -85,7 +99,9 @@ class BranchLab:
         self.events[q] = observed["node"]
 
         def model(context):
-            return self.calls.model(m, context)
+            if not self.replay:
+                return self.calls.model(m, context)
+            return self._select(m, source, observed, context)
 
         result = self.graph.record_branch(observed, m, model, "select first",
             write=dict(event=w, relation=self.relation_names[dest], values={"job_id": job_id}),
@@ -93,6 +109,45 @@ class BranchLab:
                      predicates=[], controls=[], bindings=[]),
             key="id", column="item_id")
         self.events.update({m: result["model"]["node"], w: result["write"]["node"], own: result["own"]["node"]})
+
+    def _select(self, event, source, observed, context):
+        """Reuse a pure choice only after reading the new graph's actual input."""
+        self.calls.check()
+        start = now()
+        rows = observed["value"]
+        old = self.previous_choices.get(event)
+        decision = "initial" if old is None else "recompute"
+        output = None
+        if not rows:
+            raise Stop("NO_SOLUTION")
+        # Both policies rebuild all SQL evidence. Compare the observed cost of
+        # this model with the per-choice check, not the cost of a full graph.
+        encoded = dumps(rows)
+        if old and old["source"] == source:
+            if old["model_ms"] <= old["check_ms"]:
+                decision = "cheap_restart"
+            elif encoded == old["rows"]:
+                decision = "exact"
+                output = old["output"]
+            elif (self.replay == "adaptive" and len(rows) == 1 and rows[0]["n"] >= 0
+                  and rows[0]["id"] == old["output"]["id"]):
+                decision = "guard"
+                output = old["output"]
+        check_ms = ms(start)
+        if output is None:
+            output = self.calls.model(event, context)
+            model_ms = self.trace["calls"][-1]["ms"]
+        else:
+            model_ms = old["model_ms"]
+        self.recorded_choices[event] = dict(source=source, output=dict(output), rows=encoded,
+                                             model_ms=model_ms, check_ms=check_ms,
+                                             graph=self.graph.transaction_id, node=observed["node"])
+        self.trace.setdefault("choice_decisions", []).append(dict(
+            event=event, decision=decision, check_ms=check_ms, model_ms=model_ms,
+            prior_check_ms=old["check_ms"] if old else None, selected_id=output["id"],
+            source_graph=old["graph"] if old else None, source_node=old["node"] if old else None,
+            observed_node=observed["node"], row_count=len(rows)))
+        return output
 
     def read(self, event, relation, *, filter=None, predicates=(), controls=(), bindings=()):
         self.calls.check()
@@ -102,8 +157,29 @@ class BranchLab:
         return self.events[event]
 
     def invoke(self, event, context, *, inputs=(), controls=()):
-        self.events[event] = self.graph.invoke_llm(event, lambda c: self.calls.model(event, c),
-                                                   context, inputs=inputs, controls=controls)
+        def decide(view):
+            if not self.choice_contract:
+                return self.calls.model(event, view)
+            self.calls.check()
+            old = self.previous_choices.get(event)
+            start = now()
+            valid = old and self.choice_contract(event, view, old["output"])
+            check_ms = ms(start)
+            if valid and old["model_ms"] > check_ms:
+                output, model_ms = old["output"], old["model_ms"]
+                decision = "guard"
+            else:
+                output = self.calls.model(event, view)
+                model_ms = self.trace["calls"][-1]["ms"]
+                decision = "initial" if not old else "recompute" if not valid else "cheap_restart"
+            self.recorded_choices[event] = dict(output=dict(output), model_ms=model_ms,
+                                                 graph=self.graph.transaction_id)
+            self.trace.setdefault("choice_decisions", []).append(dict(
+                event=event, decision=decision, model_ms=model_ms, check_ms=check_ms,
+                source_graph=old["graph"] if old else None))
+            return output
+
+        self.events[event] = self.graph.invoke_llm(event, decide, context, inputs=inputs, controls=controls)
         return self.events[event]
 
     def insert(self, event, relation, values, *, bindings=(), controls=()):

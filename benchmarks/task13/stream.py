@@ -1,5 +1,6 @@
 """Paired finite open-loop bursts with a serial, independently scheduled input writer."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from psycopg import sql
 from benchmarks.incremental_graph_materialization import connections
 from branchlab.exact_json import dumps
 from .concurrent_agents import STRATEGIES, now, sleep_until, trial
+from .oracle import configure
 
 CHANGES = {"note": "note=note||'x'", "guard": "n=n+1", "move": "id=id+1"}
 PATHS = ("T-OCC", "baseline", "direct", "fast")
@@ -17,6 +19,7 @@ TEMPLATE_PATHS = ("T-OCC", "cached", "cold", "warm")
 LAZY_PATHS = ("T-OCC", "cold", "warm", "lazy")
 GRAPH_PATHS = ("T-OCC", "lazy", "reuse", "batched")
 INITIAL_PATHS = ("T-OCC", "batched", "compact")
+RECOVERY_PATHS = ("T-OCC", "compact", "exact", "adaptive")
 PAPER_PATHS = ("T-2PL", "T-OCC", "restart", "compact", "prepared")
 TIMING_PATHS = ("T-2PL", "T-OCC", "compact")
 
@@ -29,7 +32,7 @@ def expected(history, timestamp, targets):
         if entry["commit_timestamp"] == timestamp:
             raise RuntimeError("ambiguous commit order")
         if entry["commit_timestamp"] < timestamp:
-            ids[0] = entry["id"]
+            ids[entry.get("branch", 0)] = entry["id"]
     return ids
 
 
@@ -39,15 +42,25 @@ class Stream:
     kind: str
     offsets_ms: tuple
     execution: str = "baseline"
+    writers: int = 1
 
     def write(self, db, task, epoch):
+        if self.writers == 1:
+            return self._write_branch(db, task, epoch, 0)
+        with psycopg.connect(db.info.dsn, autocommit=True) as second, ThreadPoolExecutor(1) as pool:
+            configure(second)
+            other = pool.submit(self._write_branch, second, task, epoch, 1)
+            events = self._write_branch(db, task, epoch, 0) + other.result()
+        return sorted(events, key=lambda e: e["arrival_ns"])
+
+    def _write_branch(self, db, task, epoch, branch):
         events = []
         query = sql.SQL("UPDATE {} SET {} RETURNING id,n,note,xmin::text").format(
-            sql.Identifier(task.schema, "items0"), sql.SQL(CHANGES[self.kind]))
-        for offset in self.offsets_ms:
+            sql.Identifier(task.schema, f"items{branch}"), sql.SQL(CHANGES[self.kind]))
+        for offset in self.offsets_ms[branch::self.writers]:
             arrival = epoch + offset * 1000000
             sleep_until(arrival)
-            event = dict(arrival_ns=arrival, start_ns=now())
+            event = dict(arrival_ns=arrival, start_ns=now(), branch=branch)
             try:
                 rows = db.execute(query).fetchall()
             except psycopg.Error as exc:
@@ -63,12 +76,14 @@ class Stream:
 
     def audit(self, db, task, jobs, events):
         history = [e for e in events if e["status"] == "COMMITTED"]
-        for i, e in enumerate(history, 1):
-            if (e["id"], e["n"], e["note"]) != (1+i*(self.kind == "move"), 1+i*(self.kind == "guard"),
-                                                "available"+"x"*i*(self.kind == "note")):
-                raise RuntimeError("writer history mismatch")
-            if i > 1 and e["commit_timestamp"] <= history[i-2]["commit_timestamp"]:
-                raise RuntimeError("writer order unavailable")
+        for branch in range(self.writers):
+            entries = [e for e in history if e.get("branch", 0) == branch]
+            for i, e in enumerate(entries, 1):
+                if (e["id"], e["n"], e["note"]) != (1+i*(self.kind == "move"), 1+i*(self.kind == "guard"),
+                                                    "available"+"x"*i*(self.kind == "note")):
+                    raise RuntimeError("writer history mismatch")
+                if i > 1 and e["commit_timestamp"] <= entries[i-2]["commit_timestamp"]:
+                    raise RuntimeError("writer order unavailable")
         results = {j["job_id"]: {} for j in jobs}
         for branch in range(task.targets):
             for job, item, xid, stamp in db.execute(sql.SQL(
@@ -115,7 +130,13 @@ def main():
                          help="Compare compact recording against 2PL and OCC across writer schedules")
     compare.add_argument("--paper", action="store_true",
                          help="Matched graph restart, cold and prepared semantic plans with 2PL and OCC")
+    compare.add_argument("--compare-recovery", action="store_true")
+    parser.add_argument("--jobs", type=int, help="Number of open-loop arrivals per batch")
+    parser.add_argument("--arrival-ms", type=int)
+    parser.add_argument("--writers", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
+    if any(v is not None and v < 1 for v in (args.jobs, args.arrival_ms)):
+        parser.error("jobs and arrival interval must be positive")
     if min(args.trials, args.updates) < 1 or args.plan < 0:
         parser.error("positive trials and updates required, plan delay must be nonnegative")
     if args.offsets_ms and (min(args.offsets_ms) < 0 or args.offsets_ms != sorted(set(args.offsets_ms))):
@@ -126,6 +147,8 @@ def main():
                 workers, targets, delay = map(int, cell.split("/"))
                 if min(workers, targets, delay) < 1:
                     parser.error("expected positive workers/branches/model_ms")
+                if targets < args.writers:
+                    parser.error("one input branch per writer is required")
                 duration = targets * delay
                 for k, kind in enumerate(args.kinds):
                     offsets = tuple(round(duration*(.3+1.6*i/args.updates))
@@ -145,20 +168,22 @@ def main():
                         paths = TIMING_PATHS
                     if args.paper:
                         paths = PAPER_PATHS
+                    if args.compare_recovery:
+                        paths = RECOVERY_PATHS
                     shift = (index+k) % len(paths)
                     order = paths[shift:]+paths[:shift]
                     for engine in order:
                         execution = engine if engine not in STRATEGIES else "baseline"
-                        stream = Stream(targets, kind if offsets else "note", offsets, execution)
+                        stream = Stream(targets, kind if offsets else "note", offsets, execution, args.writers)
                         strategy = engine if engine in STRATEGIES else "BL-Semantic"
                         with connections(True) as (db, writer, admin):
-                            batch = trial(db, writer, admin, db.info.dsn, strategy, workers, workers,
-                                          max(1, round(.8*duration/workers)), 2+round(3*duration/1000),
+                            batch = trial(db, writer, admin, db.info.dsn, strategy, workers, args.jobs or workers,
+                                          args.arrival_ms or max(1, round(.8*duration/workers)), 2+round(3*duration/1000),
                                           delay, args.plan, bool(offsets), point_results=True, stream=stream,
                                           precondition=args.compare_templates or args.compare_lazy or args.compare_graph or args.compare_initial
-                                          or args.compare_timing or args.paper)
+                                          or args.compare_timing or args.paper or args.compare_recovery)
                         span = max(j["end_ns"] for j in batch["rows"]) - min(j["arrival_ns"] for j in batch["rows"])
-                        batch.update(cell=cell, kind=kind, offsets_ms=offsets, trial=index, order=order, engine=engine,
+                        batch.update(cell=cell, kind=kind, writer_count=args.writers, offsets_ms=offsets, trial=index, order=order, engine=engine,
                                      goodput=batch["on_time"]*1e9/span)
                         out.write(dumps(batch)+"\n")
                         out.flush()
