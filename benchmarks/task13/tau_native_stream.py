@@ -1,0 +1,120 @@
+"""Scheduled retail arrivals, a shared catalog, and commit-order exchange audits."""
+import argparse
+import json
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from pathlib import Path
+from time import sleep
+from uuid import uuid4
+
+import psycopg
+
+from .tau_native import RetailWorkflow
+from .tau_retail import (Exchange, PRODUCTS, PREFERRED, Relation, configure_graph_plans,
+                         connections, dumps, load_source, run, setup_catalog)
+from .workloads import now
+
+
+def wait(at):
+    sleep(max(0, (at-now())/1e9))
+
+
+def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadline):
+    schema = "tau_" + uuid4().hex
+    workflow = RetailWorkflow()
+    setup_catalog(db, schema, data, workflow, point_orders=True)
+    epoch = now()+300_000_000
+
+    def agent(i):
+        arrival = epoch + i*interval*1_000_000
+        action = tasks[i%2]["actions"][-1]["arguments"]
+        order = dict(data["orders"][action["order_id"]], order_id=f"exchange-{i}")
+        spec = Exchange(schema, i%2, order, action["payment_method_id"])
+        spec.execution = "post_activation"
+        spec.semantic_workflow = workflow
+        spec.relations = (spec.relations[0], Relation(schema, "prices"), Relation(schema, "exchange", True, i))
+        with psycopg.connect(db.info.dsn, autocommit=True) as client:
+            configure_graph_plans(client, "compact")
+            job = run(client, None, spec, mode, provider=spec.provider, model_delay=delay,
+                      deadline_s=deadline, arrival_ns=arrival, verify=False)
+        return dict(job, job=i, confirmations=spec.confirmations)
+
+    def updates():
+        history = []
+        for i in range(jobs):
+            arrival = epoch + (i*interval+interval//2)*1_000_000
+            wait(arrival)
+            table, field, key = (("prices", "cents=cents+100", "7747408585") if i%2 == 0 else
+                                 ("variants", "available=1-available", PREFERRED))
+            xid, = writer.execute(f"UPDATE {schema}.{table} SET {field} WHERE id=%s RETURNING xmin", (key,)).fetchone()
+            ack = now()
+            timestamp, = writer.execute("SELECT pg_xact_commit_timestamp(%s::xid)", (xid,)).fetchone()
+            history.append(dict(table=table, timestamp=timestamp.isoformat(), latency_ms=(ack-arrival)/1e6))
+        return history
+
+    with ThreadPoolExecutor(max_workers=1) as writers, ThreadPoolExecutor(max_workers=4) as agents:
+        update = writers.submit(updates)
+        futures = []
+        for i in range(jobs):
+            wait(epoch+i*interval*1_000_000)
+            futures.append(agents.submit(agent, i))
+        rows = [f.result() for f in futures]
+        history = update.result()
+    stored = {i: (q, at.isoformat()) for i, q, at in db.execute(
+        f"SELECT job,to_jsonb(e)-'job',pg_xact_commit_timestamp(xmin) FROM {schema}.exchange e")}
+    if set(stored)-set(range(jobs)):
+        raise ValueError("unexpected durable order")
+    for i, row in enumerate(rows):
+        if row["outcome"] != "COMMITTED":
+            if i in stored or row["outcome"].startswith("COMMIT_"):
+                raise ValueError("unconfirmed durable order")
+            row["oracle_pass"] = True
+            continue
+        quote, at = stored[i]
+        if any(w["timestamp"] == at for w in history):
+            raise ValueError("ambiguous timestamp")
+        prior = [w for w in history if w["timestamp"] < at]
+        price_changes = sum(w["table"] == "prices" for w in prior)
+        available = (len(prior)-price_changes)%2 == 1
+        action = deepcopy(tasks[i%2]["actions"][-1]["arguments"])
+        order = dict(data["orders"][action["order_id"]], order_id=f"exchange-{i}")
+        action["order_id"] = order["order_id"]
+        products = {p: deepcopy(data["products"][p]) for p in PRODUCTS}
+        products[PRODUCTS[1]]["variants"]["7747408585"]["price"] += price_changes
+        products[PRODUCTS[0]]["variants"][PREFERRED]["available"] = available
+        if available:
+            action.update(item_ids=["1151293680", "4983901480"], new_item_ids=[PREFERRED, "7747408585"])
+        expected = json.loads(exchange(dict(products=products, orders={order["order_id"]: order},
+                                            users=data["users"]), **action))
+        if (quote != row["confirmations"][-1] or quote["order_id"] != action["order_id"]
+                or quote["items"].split(",") != action["item_ids"] or quote["replacements"].split(",") != action["new_item_ids"]
+                or quote["payment"] != expected["exchange_payment_method_id"]
+                or quote["difference"]/100 != expected["exchange_price_difference"]):
+            raise ValueError(f"invalid durable exchange {i}")
+        row.update(oracle_pass=True, commit_timestamp=at)
+    return dict(mode=mode, interval=interval, delay=delay, deadline=deadline, rows=rows, writers=history,
+                span_s=(max(j["end_ns"] for j in rows)-epoch)/1e9)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--upstream", type=Path, required=True)
+    p.add_argument("--jobs", type=int, default=12)
+    p.add_argument("--interval", nargs="+", type=int, default=[4000, 1500])
+    p.add_argument("--delay", type=int, default=3000)
+    p.add_argument("--deadline", type=int, default=45)
+    args = p.parse_args()
+    tasks, data, exchange = load_source(args.upstream)
+    with args.out.open("x") as out:
+        for interval in args.interval:
+            for mode in ("T-2PL", "T-OCC", "BL-Semantic"):
+                with connections(True) as (db, writer, _):
+                    result = batch(db, writer, tasks, data, exchange, mode, interval, args.jobs, args.delay, args.deadline)
+                out.write(dumps(result)+"\n")
+                out.flush()
+                print(interval, mode, [j["outcome"] for j in result["rows"]], flush=True)
+
+
+if __name__ == "__main__":
+    main()

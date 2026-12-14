@@ -98,17 +98,20 @@ class Exchange:
         return old["id"] == (min(eligible)[1] if eligible else "")
 
     def execute(self, engine, hook):
-        catalog, destination = self.relations
+        catalog, *price_relations, destination = self.relations
         reads = [engine.read("read"+str(i), catalog, filter={"product": p}) for i, p in enumerate(PRODUCTS)]
+        prices = [engine.read("price"+str(i), price_relations[0], filter={"product": p})
+                  for i, p in enumerate(PRODUCTS)] if price_relations else reads
         if self.after_read:
             notify, self.after_read = self.after_read, None
             notify()
         choices = [engine.invoke(event, event, inputs=[r]) for event, r in zip(("keyboard", "thermostat"), reads)]
-        proposal = engine.invoke("proposal", "prepare itemized exchange", inputs=[*reads, *choices])
+        proposal = engine.invoke("proposal", "prepare itemized exchange", inputs=[*prices, *choices])
         # Every engine's provider records consent to the exact quote. A reused proposal
         # is permissible only if its complete value was previously confirmed.
         fields = ("order_id", "items", "replacements", "payment", "prices", "difference")
-        engine.insert("submit", destination, {}, bindings=[dict(node=proposal, key=k, column=k) for k in fields])
+        keys = {"job": destination.point_key} if destination.point_key is not None else {}
+        engine.insert("submit", destination, keys, bindings=[dict(node=proposal, key=k, column=k) for k in fields])
 
     def provider(self, event, context):
         output = self.decide(event, context)
@@ -117,27 +120,45 @@ class Exchange:
         return output
 
 
-def sample(db, writer, index, task, data, exchange, mode, change, delay):
+def setup_catalog(db, schema, data, workflow, point_orders=False):
+    db.execute(f"CREATE SCHEMA {schema}")
+    availability_type = "int" if workflow else "bool"
+    price_column = "" if workflow else ",cents int"
+    db.execute(f"CREATE TABLE {schema}.variants(id text PRIMARY KEY,product text,options text,available {availability_type}{price_column})")
+    if workflow:
+        db.execute(f"CREATE TABLE {schema}.prices(id text PRIMARY KEY,product text,cents int)")
+    for pid in PRODUCTS:
+        for key, v in data["products"][pid]["variants"].items():
+            fields = (key, pid, json.dumps(v["options"], sort_keys=True))
+            if workflow:
+                db.execute(f"INSERT INTO {schema}.variants VALUES(%s,%s,%s,%s)", (*fields, int(v["available"])))
+                db.execute(f"INSERT INTO {schema}.prices VALUES(%s,%s,%s)", (key, pid, cents(v["price"])))
+            else:
+                db.execute(f"INSERT INTO {schema}.variants VALUES(%s,%s,%s,%s,%s)", (*fields, v["available"], cents(v["price"])))
+    order_key = "job int PRIMARY KEY,order_id text" if point_orders else "order_id text PRIMARY KEY"
+    db.execute(f"CREATE TABLE {schema}.exchange({order_key},items text,replacements text,"
+               "payment text,prices text,difference int)")
+    db.execute(f"CREATE TABLE {schema}.receipts(logical_id uuid PRIMARY KEY,attempt int,writes jsonb)")
+
+
+def sample(db, writer, index, task, data, exchange, mode, change, delay, *, workflow=None):
     schema = "tau_" + uuid4().hex
     action = task["actions"][-1]["arguments"]
     order = data["orders"][action["order_id"]]
     spec = Exchange(schema, index, order, action["payment_method_id"])
-    db.execute(f"CREATE SCHEMA {schema}")
-    db.execute(f"CREATE TABLE {schema}.variants(id text PRIMARY KEY,product text,options text,available bool,cents int)")
-    for pid in PRODUCTS:
-        for key, v in data["products"][pid]["variants"].items():
-            db.execute(f"INSERT INTO {schema}.variants VALUES(%s,%s,%s,%s,%s)",
-                       (key, pid, json.dumps(v["options"], sort_keys=True), v["available"], cents(v["price"])))
-    db.execute(f"CREATE TABLE {schema}.exchange(order_id text PRIMARY KEY,items text,replacements text,"
-               "payment text,prices text,difference int)")
-    db.execute(f"CREATE TABLE {schema}.receipts(logical_id uuid PRIMARY KEY,attempt int,writes jsonb)")
+    if workflow:
+        spec.execution = "post_activation"
+        spec.semantic_workflow = workflow
+        spec.relations = (spec.relations[0], Relation(schema, "prices"), spec.relations[-1])
+    setup_catalog(db, schema, data, workflow)
     configure_graph_plans(db, "compact")
     future = None
     with ThreadPoolExecutor(max_workers=1) as pool:
         def mutate():
-            key, update = CHANGES[change]
+            key, update = workflow.changes[change] if workflow else CHANGES[change]
             started = monotonic()
-            xid, = writer.execute(f"UPDATE {schema}.variants SET {update} WHERE id=%s RETURNING xmin", (key,)).fetchone()
+            table = "prices" if workflow and change in ("price", "irrelevant") else "variants"
+            xid, = writer.execute(f"UPDATE {schema}.{table} SET {update} WHERE id=%s RETURNING xmin", (key,)).fetchone()
             return xid, (monotonic()-started)*1000
 
         def notify():
@@ -154,7 +175,8 @@ def sample(db, writer, index, task, data, exchange, mode, change, delay):
                     sleep(.005)
 
         spec.after_read = notify if change != "none" else None
-        result = run(db, None, spec, mode, model_delay=delay, provider=spec.provider, deadline_s=60, verify=False)
+        result = run(db, None, spec, mode, model_delay=delay, provider=spec.provider, deadline_s=60,
+                     verify=False, diagnose=bool(workflow))
         xid, writer_ms = future.result() if future else (None, None)
     if result["outcome"] != "COMMITTED":
         raise RuntimeError((mode, result["outcome"], result["reason"]))

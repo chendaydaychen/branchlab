@@ -234,8 +234,12 @@ class BranchLab:
         if self.semantic and hasattr(self.task, "targets"):
             return self.freeze_branches()
         opts = {}
-        for component, name, provider in (("C1", "pruning", pruning), ("C2", "svn", guards),
-                                          ("C3", "reuse", candidate_contract)):
+        workflow = getattr(self.task, "semantic_workflow", None)
+        description = workflow.description if workflow else TASK
+        read_events = workflow.read_events if workflow else ("Q1", "Q2")
+        providers = workflow.providers if workflow else (("C1", "pruning", pruning), ("C2", "svn", guards),
+                                                         ("C3", "reuse", candidate_contract))
+        for component, name, provider in providers:
             if component in self.components:
                 opts[name] = self.calls.plan(name, provider)
         if opts:
@@ -244,26 +248,26 @@ class BranchLab:
         rules = dict(version=1, rules=[])
         contracts = dict(version=1, contracts=[])
         if "pruning" in opts:
-            rules = loads(opts["pruning"](dict(g.call_exact("get_pruning_context"), task=TASK)))
+            rules = loads(opts["pruning"](dict(g.call_exact("get_pruning_context"), task=description)))
         g.call_exact("apply_pruning_plan", plan=rules)
-        internal = [self.events[k] for k in ("Q1", "Q2")] if "C1" in self.components else []
+        internal = [self.events[k] for k in read_events] if "C1" in self.components else []
         g.build_core_graph(internal)
         if self.diagnose:
             self.trace["effective_reads"] = g.effective_read_set()
         svn = dict(version=1, rules=[])
         if "svn" in opts:
-            context = dict(g.call_exact("get_semantic_context"), task=TASK)
+            context = dict(g.call_exact("get_semantic_context"), task=description)
             svn = loads(opts["svn"](context))
         g.call_exact("install_semantic_nodes", plan=svn)
         g.build_semantic_graph()
         if "reuse" in opts:
             if "svn" not in opts:
-                context = dict(g.call_exact("get_semantic_context"), task=TASK)
+                context = dict(g.call_exact("get_semantic_context"), task=description)
             edges = [e for name in ("L1", "L2") for e in g.call_exact("incoming", node=self.events[name])]
             contracts = opts["reuse"](dict(context, input_edges=edges))
         g.call_exact("install_reuse_plan", plan=contracts)
         self.trace["initial_plan"] = dict(internal=internal, pruning=rules, svn=svn, reuse=contracts)
-        self.tx = LogicalTransaction.adopt(g, task=TASK, max_repairs=max(1, self.remaining))
+        self.tx = LogicalTransaction.adopt(g, task=description, max_repairs=max(1, self.remaining))
         self.trace["transaction_id"] = self.tx.id
         return opts
 

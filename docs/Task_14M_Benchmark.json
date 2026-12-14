@@ -1,0 +1,591 @@
+{
+  "ablation": {
+    "none": {
+      "T-OCC": {
+        "ms": 9073.604237,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": null
+      },
+      "T-2PL": {
+        "ms": 9052.550537,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": null
+      },
+      "BL-Raw": {
+        "ms": 9826.6349545,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": null
+      },
+      "C1": {
+        "ms": 9367.0807275,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": null
+      },
+      "C1+C2": {
+        "ms": 9606.9136915,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": null
+      },
+      "BL-Semantic": {
+        "ms": 9674.6737865,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": null
+      }
+    },
+    "irrelevant": {
+      "T-OCC": {
+        "ms": 18132.8245865,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 3.0762730166316032
+      },
+      "T-2PL": {
+        "ms": 9057.4577125,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": 9023.193845001515
+      },
+      "BL-Raw": {
+        "ms": 18931.691342,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 5.717531486880034
+      },
+      "C1": {
+        "ms": 9356.7003105,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": 1.6656345105729997
+      },
+      "C1+C2": {
+        "ms": 9607.629125,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": 2.257271495182067
+      },
+      "BL-Semantic": {
+        "ms": 9676.625403,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": 3.0100574949756265
+      }
+    },
+    "stock": {
+      "T-OCC": {
+        "ms": 18126.210176499997,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 3.0655400187242776
+      },
+      "T-2PL": {
+        "ms": 9060.2480525,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": 9027.707319473848
+      },
+      "BL-Raw": {
+        "ms": 18680.028239500003,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 4.813695006305352
+      },
+      "C1": {
+        "ms": 18698.083723,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 2.2501979838125408
+      },
+      "C1+C2": {
+        "ms": 9627.34661,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": 2.850446500815451
+      },
+      "BL-Semantic": {
+        "ms": 9698.496855000001,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": 2.9131409828551114
+      }
+    },
+    "price": {
+      "T-OCC": {
+        "ms": 18202.421221999997,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 2.912752504926175
+      },
+      "T-2PL": {
+        "ms": 9067.3604235,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": 9021.212006511632
+      },
+      "BL-Raw": {
+        "ms": 21580.872015499997,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 5.789878487121314
+      },
+      "C1": {
+        "ms": 19117.7362005,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 2.8162355010863394
+      },
+      "C1+C2": {
+        "ms": 20470.9105075,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 3.7282875273376703
+      },
+      "BL-Semantic": {
+        "ms": 15134.042377,
+        "calls": [
+          4,
+          4
+        ],
+        "writer_ms": 2.7227764949202538
+      }
+    },
+    "preferred": {
+      "T-OCC": {
+        "ms": 18232.208186,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 3.1253874767571688
+      },
+      "T-2PL": {
+        "ms": 9090.3488055,
+        "calls": [
+          3,
+          3
+        ],
+        "writer_ms": 9030.989905499155
+      },
+      "BL-Raw": {
+        "ms": 20970.2067045,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 5.413703998783603
+      },
+      "C1": {
+        "ms": 20702.979891000003,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 9.380081988638267
+      },
+      "C1+C2": {
+        "ms": 22521.7715315,
+        "calls": [
+          6,
+          6
+        ],
+        "writer_ms": 4.906002985080704
+      },
+      "BL-Semantic": {
+        "ms": 19588.656365000003,
+        "calls": [
+          5,
+          5
+        ],
+        "writer_ms": 5.228233494563028
+      }
+    }
+  },
+  "native_traces": [
+    {
+      "task": 0,
+      "change": "none",
+      "replay": [],
+      "decisions": [],
+      "confirmations": 1,
+      "full_nodes": 203,
+      "effective_nodes": 91,
+      "final_statuses": [
+        "COMMITTED"
+      ]
+    },
+    {
+      "task": 1,
+      "change": "none",
+      "replay": [],
+      "decisions": [],
+      "confirmations": 1,
+      "full_nodes": 203,
+      "effective_nodes": 89,
+      "final_statuses": [
+        "COMMITTED"
+      ]
+    },
+    {
+      "task": 0,
+      "change": "irrelevant",
+      "replay": [],
+      "decisions": [],
+      "confirmations": 1,
+      "full_nodes": 203,
+      "effective_nodes": 91,
+      "final_statuses": [
+        "COMMITTED"
+      ]
+    },
+    {
+      "task": 1,
+      "change": "irrelevant",
+      "replay": [],
+      "decisions": [],
+      "confirmations": 1,
+      "full_nodes": 203,
+      "effective_nodes": 89,
+      "final_statuses": [
+        "COMMITTED"
+      ]
+    },
+    {
+      "task": 0,
+      "change": "stock",
+      "replay": [],
+      "decisions": [],
+      "confirmations": 1,
+      "full_nodes": 203,
+      "effective_nodes": 91,
+      "final_statuses": [
+        "COMMITTED"
+      ]
+    },
+    {
+      "task": 1,
+      "change": "stock",
+      "replay": [],
+      "decisions": [],
+      "confirmations": 1,
+      "full_nodes": 203,
+      "effective_nodes": 89,
+      "final_statuses": [
+        "COMMITTED"
+      ]
+    },
+    {
+      "task": 0,
+      "change": "price",
+      "replay": [
+        "proposal"
+      ],
+      "decisions": [
+        [
+          "read0",
+          "SQL_REFRESH"
+        ],
+        [
+          "read1",
+          "SQL_REFRESH"
+        ],
+        [
+          "price0",
+          "SQL_REFRESH"
+        ],
+        [
+          "price1",
+          "SQL_REFRESH"
+        ],
+        [
+          "keyboard",
+          "REUSE_EXACT"
+        ],
+        [
+          "thermostat",
+          "REUSE_EXACT"
+        ],
+        [
+          "proposal",
+          "REEXECUTE"
+        ],
+        [
+          "submit",
+          "SQL_REFRESH"
+        ]
+      ],
+      "confirmations": 2,
+      "full_nodes": 203,
+      "effective_nodes": 91,
+      "final_statuses": [
+        "COMMITTED"
+      ]
+    },
+    {
+      "task": 1,
+      "change": "price",
+      "replay": [
+        "proposal"
+      ],
+      "decisions": [
+        [
+          "read0",
+          "SQL_REFRESH"
+        ],
+        [
+          "read1",
+          "SQL_REFRESH"
+        ],
+        [
+          "price0",
+          "SQL_REFRESH"
+        ],
+        [
+          "price1",
+          "SQL_REFRESH"
+        ],
+        [
+          "keyboard",
+          "REUSE_EXACT"
+        ],
+        [
+          "thermostat",
+          "REUSE_EXACT"
+        ],
+        [
+          "proposal",
+          "REEXECUTE"
+        ],
+        [
+          "submit",
+          "SQL_REFRESH"
+        ]
+      ],
+      "confirmations": 2,
+      "full_nodes": 203,
+      "effective_nodes": 89,
+      "final_statuses": [
+        "COMMITTED"
+      ]
+    },
+    {
+      "task": 0,
+      "change": "preferred",
+      "replay": [
+        "keyboard",
+        "proposal"
+      ],
+      "decisions": [
+        [
+          "read0",
+          "SQL_REFRESH"
+        ],
+        [
+          "read1",
+          "SQL_REFRESH"
+        ],
+        [
+          "price0",
+          "SQL_REFRESH"
+        ],
+        [
+          "price1",
+          "SQL_REFRESH"
+        ],
+        [
+          "keyboard",
+          "REEXECUTE"
+        ],
+        [
+          "thermostat",
+          "REUSE_EXACT"
+        ],
+        [
+          "proposal",
+          "REEXECUTE"
+        ],
+        [
+          "submit",
+          "SQL_REFRESH"
+        ]
+      ],
+      "confirmations": 2,
+      "full_nodes": 203,
+      "effective_nodes": 91,
+      "final_statuses": [
+        "COMMITTED"
+      ]
+    },
+    {
+      "task": 1,
+      "change": "preferred",
+      "replay": [
+        "keyboard",
+        "proposal"
+      ],
+      "decisions": [
+        [
+          "read0",
+          "SQL_REFRESH"
+        ],
+        [
+          "read1",
+          "SQL_REFRESH"
+        ],
+        [
+          "price0",
+          "SQL_REFRESH"
+        ],
+        [
+          "price1",
+          "SQL_REFRESH"
+        ],
+        [
+          "keyboard",
+          "REEXECUTE"
+        ],
+        [
+          "thermostat",
+          "REUSE_EXACT"
+        ],
+        [
+          "proposal",
+          "REEXECUTE"
+        ],
+        [
+          "submit",
+          "SQL_REFRESH"
+        ]
+      ],
+      "confirmations": 2,
+      "full_nodes": 203,
+      "effective_nodes": 89,
+      "final_statuses": [
+        "COMMITTED"
+      ]
+    }
+  ],
+  "stream": [
+    {
+      "mode": "T-2PL",
+      "interval": 4000,
+      "on_time": 7,
+      "goodput": 0.10998462140706795,
+      "outcomes": {
+        "COMMITTED": 7,
+        "RETRYABLE_DB_ERROR": 5
+      },
+      "p95_ack_ms": 19645.261587,
+      "p95_writer_ms": 37646.813298
+    },
+    {
+      "mode": "T-OCC",
+      "interval": 4000,
+      "on_time": 7,
+      "goodput": 0.095747140805522,
+      "outcomes": {
+        "READ_CONFLICT": 4,
+        "DEADLINE": 1,
+        "COMMITTED": 7
+      },
+      "p95_ack_ms": 38671.288586,
+      "p95_writer_ms": 7.08317
+    },
+    {
+      "mode": "BL-Semantic",
+      "interval": 4000,
+      "on_time": 8,
+      "goodput": 0.1107136542957312,
+      "outcomes": {
+        "REPAIR_LIMIT": 4,
+        "COMMITTED": 8
+      },
+      "p95_ack_ms": 40543.891447,
+      "p95_writer_ms": 23.021005
+    },
+    {
+      "mode": "T-2PL",
+      "interval": 1500,
+      "on_time": 6,
+      "goodput": 0.10960811991366519,
+      "outcomes": {
+        "COMMITTED": 6,
+        "RETRYABLE_DB_ERROR": 6
+      },
+      "p95_ack_ms": 38240.470001,
+      "p95_writer_ms": 46478.383382
+    },
+    {
+      "mode": "T-OCC",
+      "interval": 1500,
+      "on_time": 12,
+      "goodput": 0.23803085423934098,
+      "outcomes": {
+        "COMMITTED": 12
+      },
+      "p95_ack_ms": 34100.362312,
+      "p95_writer_ms": 11.101709
+    },
+    {
+      "mode": "BL-Semantic",
+      "interval": 1500,
+      "on_time": 12,
+      "goodput": 0.21882011825313044,
+      "outcomes": {
+        "COMMITTED": 12
+      },
+      "p95_ack_ms": 38339.564551,
+      "p95_writer_ms": 108.681412
+    }
+  ]
+}
