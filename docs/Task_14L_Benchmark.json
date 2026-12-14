@@ -1,0 +1,177 @@
+{
+  "samples": 72,
+  "trials": 3,
+  "model_delay_ms": 3000,
+  "upstream": "59a200c6d575d595120f1cb70fea53cef0632f6b",
+  "raw_sha256": "0fc090a5abca8768205a6c91b29e96a6112d3ae3043a9749064e4e148cc702ce",
+  "cases": {
+    "none": {
+      "stats": {
+        "BL-Semantic": {
+          "jobs": 6,
+          "latency_ms": 9554.8335085,
+          "model_calls": [
+            3
+          ],
+          "confirmations": [
+            1
+          ],
+          "writer_ms": null
+        },
+        "T-OCC": {
+          "jobs": 6,
+          "latency_ms": 9072.086225,
+          "model_calls": [
+            3
+          ],
+          "confirmations": [
+            1
+          ],
+          "writer_ms": null
+        },
+        "T-2PL": {
+          "jobs": 6,
+          "latency_ms": 9057.6638975,
+          "model_calls": [
+            3
+          ],
+          "confirmations": [
+            1
+          ],
+          "writer_ms": null
+        }
+      },
+      "paired_reduction": -0.053261519058477425,
+      "paired_range": [
+        -0.09610233554415193,
+        -0.014766225697085966
+      ]
+    },
+    "irrelevant": {
+      "stats": {
+        "BL-Semantic": {
+          "jobs": 6,
+          "latency_ms": 10228.407334,
+          "model_calls": [
+            3
+          ],
+          "confirmations": [
+            1
+          ],
+          "writer_ms": 3.7275510258041322
+        },
+        "T-OCC": {
+          "jobs": 6,
+          "latency_ms": 18197.1145225,
+          "model_calls": [
+            6
+          ],
+          "confirmations": [
+            1
+          ],
+          "writer_ms": 3.958646993851289
+        },
+        "T-2PL": {
+          "jobs": 6,
+          "latency_ms": 9058.2271965,
+          "model_calls": [
+            3
+          ],
+          "confirmations": [
+            1
+          ],
+          "writer_ms": 9029.11247604061
+        }
+      },
+      "paired_reduction": 0.4386683866778127,
+      "paired_range": [
+        0.40257692336269557,
+        0.48434162371635947
+      ]
+    },
+    "price": {
+      "stats": {
+        "BL-Semantic": {
+          "jobs": 6,
+          "latency_ms": 12787.559006,
+          "model_calls": [
+            4
+          ],
+          "confirmations": [
+            2
+          ],
+          "writer_ms": 4.118284996366128
+        },
+        "T-OCC": {
+          "jobs": 6,
+          "latency_ms": 18151.6779685,
+          "model_calls": [
+            6
+          ],
+          "confirmations": [
+            2
+          ],
+          "writer_ms": 3.9965949836187065
+        },
+        "T-2PL": {
+          "jobs": 6,
+          "latency_ms": 9081.46377,
+          "model_calls": [
+            3
+          ],
+          "confirmations": [
+            1
+          ],
+          "writer_ms": 9038.377453020075
+        }
+      },
+      "paired_reduction": 0.29507895555836267,
+      "paired_range": [
+        0.2414025219491498,
+        0.31936976997408417
+      ]
+    },
+    "preferred": {
+      "stats": {
+        "BL-Semantic": {
+          "jobs": 6,
+          "latency_ms": 16112.347158,
+          "model_calls": [
+            5
+          ],
+          "confirmations": [
+            2
+          ],
+          "writer_ms": 3.580024029361084
+        },
+        "T-OCC": {
+          "jobs": 6,
+          "latency_ms": 18183.168692,
+          "model_calls": [
+            6
+          ],
+          "confirmations": [
+            2
+          ],
+          "writer_ms": 4.347106994828209
+        },
+        "T-2PL": {
+          "jobs": 6,
+          "latency_ms": 9061.070606500001,
+          "model_calls": [
+            3
+          ],
+          "confirmations": [
+            1
+          ],
+          "writer_ms": 9029.752791975625
+        }
+      },
+      "paired_reduction": 0.11215134037092495,
+      "paired_range": [
+        0.09051132956115693,
+        0.15585313204375872
+      ]
+    }
+  }
+}
