@@ -56,7 +56,9 @@ UPDATES = {
 
 
 def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadline, *,
-          writer_interval=None, warmup=0, measured_seconds=None, jitter_seed=None, schedule=None):
+          writer_interval=None, warmup=0, measured_seconds=None, jitter_seed=None, schedule=None, workers=4):
+    if not interval and schedule is None:
+        raise ValueError("simultaneous arrivals require an explicit update schedule")
     schema = "tau_" + uuid4().hex
     workflow = RetailWorkflow()
     setup_catalog(db, schema, data, workflow, point_orders=True)
@@ -115,7 +117,7 @@ def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadli
                                 offset_ms=offset, latency_ms=(ack-arrival)/1e6))
         return history
 
-    with ThreadPoolExecutor(max_workers=1) as writers, ThreadPoolExecutor(max_workers=4) as agents:
+    with ThreadPoolExecutor(max_workers=1) as writers, ThreadPoolExecutor(max_workers=workers) as agents:
         update = writers.submit(updates)
         futures = []
         for i in range(jobs):
