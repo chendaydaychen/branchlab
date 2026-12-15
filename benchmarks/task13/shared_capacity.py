@@ -118,13 +118,18 @@ def audit(db, schema, rows, capacities, amount, demand):
     return remaining
 
 
-def race(db, mode, size, delay, capacities, amount, demand):
+def create_ledger(db):
     schema = "capacity_" + uuid4().hex
     db.execute(f"CREATE SCHEMA {schema}")
     db.execute(f"CREATE TABLE {schema}.allocations(id int PRIMARY KEY,supply int)")
     db.execute(f"CREATE TABLE {schema}.payments(id int PRIMARY KEY,cents int)")
     db.execute(f"CREATE TABLE {schema}.claims(id int PRIMARY KEY,job int,resource int,supply int,units int)")
     db.execute(f"CREATE TABLE {schema}.receipts(logical_id uuid PRIMARY KEY,attempt int,writes jsonb)")
+    return schema
+
+
+def race(db, mode, size, delay, capacities, amount, demand):
+    schema = create_ledger(db)
     barrier = Barrier(size)
 
     def agent(i):
