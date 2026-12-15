@@ -40,18 +40,35 @@ def wait(at):
     sleep(max(0, (at-now())/1e9))
 
 
+class StreamExchange(Exchange):
+    def protect_commit(self, db, values):
+        super().protect_commit(db, values)
+        # A restock can invalidate even a choice that omitted the keyboard.
+        db.execute(f"SELECT id FROM {self.schema}.variants WHERE id=%s FOR SHARE", (PREFERRED,)).fetchone()
+
+
+UPDATES = {
+    "price": ("prices", "cents=cents+100", "7747408585"),
+    "preferred": ("variants", "available=1-available", PREFERRED),
+    "stock": ("variants", "available=available+1", "7747408585"),
+    "irrelevant": ("prices", "cents=cents+100", "9690244451"),
+}
+
+
 def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadline, *,
-          writer_interval=None, warmup=0, measured_seconds=None, jitter_seed=None):
+          writer_interval=None, warmup=0, measured_seconds=None, jitter_seed=None, schedule=None):
     schema = "tau_" + uuid4().hex
     workflow = RetailWorkflow()
     setup_catalog(db, schema, data, workflow, point_orders=True)
+    if mode == "T-SSI":
+        writer.execute("SET default_transaction_isolation='serializable'")
     epoch = now()+300_000_000
 
     def agent(i):
         arrival = epoch + i*interval*1_000_000
         action = tasks[i%2]["actions"][-1]["arguments"]
         order = dict(data["orders"][action["order_id"]], order_id=f"exchange-{i}")
-        spec = Exchange(schema, i%2, order, action["payment_method_id"])
+        spec = StreamExchange(schema, i%2, order, action["payment_method_id"])
         spec.execution = "post_activation"
         focused = mode in ("focused", "focused-history")
         spec.semantic_workflow = RetailWorkflow(focused_task=i%2) if focused else workflow
@@ -67,18 +84,22 @@ def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadli
         history = []
         period = writer_interval or interval
         rng = Random(jitter_seed)
-        for i, offset in enumerate(range(period//2, jobs*interval, period)):
-            if jitter_seed is not None:
-                # Keep one write in every period, with identical offsets for all protocols.
-                offset += rng.randint(-(period//2-1), period//2-1)
+        writes = schedule
+        if writes is None:
+            writes = []
+            for i, offset in enumerate(range(period//2, jobs*interval, period)):
+                if jitter_seed is not None:
+                    offset += rng.randint(-(period//2-1), period//2-1)
+                writes.append((offset, "price" if i%2 == 0 else "preferred"))
+        for offset, change in writes:
             arrival = epoch + offset*1_000_000
             wait(arrival)
-            table, field, key = (("prices", "cents=cents+100", "7747408585") if i%2 == 0 else
-                                 ("variants", "available=1-available", PREFERRED))
+            table, field, key = UPDATES[change]
             xid, = writer.execute(f"UPDATE {schema}.{table} SET {field} WHERE id=%s RETURNING xmin", (key,)).fetchone()
             ack = now()
             timestamp, = writer.execute("SELECT pg_xact_commit_timestamp(%s::xid)", (xid,)).fetchone()
-            history.append(dict(table=table, timestamp=timestamp.isoformat(), offset_ms=offset, latency_ms=(ack-arrival)/1e6))
+            history.append(dict(table=table, change=change, timestamp=timestamp.isoformat(),
+                                offset_ms=offset, latency_ms=(ack-arrival)/1e6))
         return history
 
     with ThreadPoolExecutor(max_workers=1) as writers, ThreadPoolExecutor(max_workers=4) as agents:
@@ -103,13 +124,15 @@ def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadli
         if any(w["timestamp"] == at for w in history):
             raise ValueError("ambiguous timestamp")
         prior = [w for w in history if w["timestamp"] < at]
-        price_changes = sum(w["table"] == "prices" for w in prior)
-        available = (len(prior)-price_changes)%2 == 1
+        price_changes = sum(w["change"] == "price" for w in prior)
+        available = sum(w["change"] == "preferred" for w in prior)%2 == 1
         action = deepcopy(tasks[i%2]["actions"][-1]["arguments"])
         order = dict(data["orders"][action["order_id"]], order_id=f"exchange-{i}")
         action["order_id"] = order["order_id"]
         products = {p: deepcopy(data["products"][p]) for p in PRODUCTS}
         products[PRODUCTS[1]]["variants"]["7747408585"]["price"] += price_changes
+        products[PRODUCTS[0]]["variants"]["9690244451"]["price"] += sum(
+            w["change"] == "irrelevant" for w in prior)
         products[PRODUCTS[0]]["variants"][PREFERRED]["available"] = available
         if available:
             action.update(item_ids=["1151293680", "4983901480"], new_item_ids=[PREFERRED, "7747408585"])
