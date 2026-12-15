@@ -155,6 +155,8 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
                 or (lambda state: schedule.notify("activated", attempt)))
         try:
             calls.check()
+            if locked and getattr(task, "defer_point_insert", False):
+                e.defer_point_insert = True
             e.begin()
             task.execute(e, lambda ev: schedule.notify(ev, attempt))
             t["initial_execution_ms"] = ms(t["start_ns"])
@@ -185,7 +187,12 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         e.cancel()
         t["rollback_ms"] = ms(cancel)
         remaining -= t["local_repairs"]
-        if locked_last_retry and not locked and status == "REPAIR_LIMIT" and remaining == 1:
+        # A lock timeout can consume the retry reserved for the last
+        # publication. Avoid starting another graph with no repair budget.
+        point_timeout = (getattr(task, "defer_point_insert", False)
+                         and status == "RETRYABLE_DB_ERROR" and t.get("sqlstate") == "55P03"
+                         and 1 <= remaining <= 2)
+        if locked_last_retry and not locked and (point_timeout or (status == "REPAIR_LIMIT" and remaining == 1)):
             locked = True
             remaining = 0
             continue

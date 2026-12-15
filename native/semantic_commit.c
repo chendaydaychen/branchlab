@@ -170,15 +170,28 @@ static const char *set_sql =
     " WHERE jsonb_array_length(rule->'choices') BETWEEN 1 AND 64 "
     " AND rule=jsonb_build_object('consumer',rule->'consumer','output',rule->'output','choices',rule->'choices') "
     " AND jsonb_typeof(rule->'output')='string' "
+    /* Share each (source, filter, column) across consumers and thresholds.
+     * Unchanged values contribute once to both sides. Replay emits one-sided
+     * records, so the same logic works without assuming stable row order. */
+    "), selectors AS ( "
+    " SELECT DISTINCT id,t->'where' filter_key,coalesce(col,'') attr FROM terms "
+    "), fragments AS MATERIALIZED ( "
+    " SELECT s.id,s.filter_key,s.attr,d.side,count(*) n,count(x) known,sum(x) total,min(x) lo,max(x) hi "
+    " FROM jsonb_to_recordset($1->'external_row_evidence') p(sql_id bigint,old_value jsonb,new_value jsonb) "
+    " JOIN selectors s ON s.id=p.sql_id "
+    " CROSS JOIN LATERAL (VALUES "
+    " (CASE WHEN p.old_value=p.new_value THEN 'both' ELSE 'old_value' END,p.old_value), "
+    " ('new_value',CASE WHEN p.old_value IS DISTINCT FROM p.new_value THEN p.new_value END)) d(side,val) "
+    " CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(val->attr)='number' THEN (val->>attr)::numeric END x) v "
+    " WHERE val @> s.filter_key GROUP BY 1,2,3,4 "
+    "), totals AS ( "
+    " SELECT f.id,f.filter_key,f.attr,v.side,sum(n) n,sum(known) known, "
+    " sum(total) total,min(lo) lo,max(hi) hi FROM fragments f "
+    " CROSS JOIN (VALUES ('old_value'),('new_value')) v(side) "
+    " WHERE f.side IN ('both',v.side) GROUP BY 1,2,3,4 "
     "), measures AS ( "
-    " SELECT t.*,v.* FROM terms t CROSS JOIN LATERAL ( "
-    " SELECT count(*) n,count(x) known,sum(x) total,min(x) lo,max(x) hi FROM ( "
-    " SELECT CASE WHEN jsonb_typeof(rowdata->col)='number' THEN (rowdata->>col)::numeric END x "
-    " FROM jsonb_array_elements($1->'external_row_evidence') p "
-    " CROSS JOIN LATERAL (SELECT p->side rowdata) d "
-    " WHERE p->'sql_id'=to_jsonb(t.id) AND rowdata @> (t.t->'where') "
-    " ) matched "
-    " ) v "
+    " SELECT t.*,coalesce(v.n,0) n,coalesce(v.known,0) known,v.total,v.lo,v.hi FROM terms t "
+    " LEFT JOIN totals v ON v.id=t.id AND v.side=t.side AND v.filter_key=t.t->'where' AND v.attr=coalesce(t.col,'') "
     "), predicates AS ( "
     " SELECT *,CASE WHEN jsonb_typeof(t->'where')='object' AND NOT EXISTS( "
     " SELECT FROM jsonb_each(t->'where') f WHERE jsonb_typeof(f.value)<>'number' OR NOT EXISTS( "
@@ -371,7 +384,7 @@ Jsonb *
 bl_certify_semantic(Jsonb *identity, Jsonb *p, FinalAuthorityWitness *witness)
 {
     instr_time phase;
-    double route_ms, ast_ms;
+    double route_ms, ast_ms, set_ms;
     char *evidence;
     char *status = bl_repair_one("SELECT $1->>'status'",p);
 
@@ -384,9 +397,11 @@ bl_certify_semantic(Jsonb *identity, Jsonb *p, FinalAuthorityWitness *witness)
     p = bl_repair_merge(p,"{\"semantic_contract_version\":\"joint_sufficiency_v1\"}");
     if (!strcmp(status,"WRITE_BLOCKED") || !strcmp(status,"UNVERIFIABLE"))
         return p;
+    INSTR_TIME_SET_CURRENT(phase);
     evidence = !strcmp(bl_repair_one("SELECT EXISTS(SELECT FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
         "AND kind='SQL' AND body->'parameters' ?| ARRAY['set_guard','append_only'])",p),"t")
         ? bl_repair_one(set_sql,p) : "{\"covered_sql\":[],\"set_checks\":[]}";
+    set_ms = milliseconds_since(phase);
     p = bl_repair_merge(p,evidence);
     if (!strcmp(bl_repair_one("SELECT EXISTS(SELECT 1 FROM jsonb_array_elements($1->'per_sql') q "
         "WHERE NOT ($1->'covered_sql' @> jsonb_build_array(q->'sql_id')) AND "
@@ -401,8 +416,8 @@ bl_certify_semantic(Jsonb *identity, Jsonb *p, FinalAuthorityWitness *witness)
     evidence = evaluate_guards(p,&witness->frozen);
     ast_ms = milliseconds_since(phase);
     p = bl_repair_merge(p,psprintf("{\"guard_evaluations\":%s,\"semantic_timings_ms\":%s}",
-        evidence,bl_repair_one(psprintf("SELECT %s::jsonb || jsonb_build_object('routes_ms',%.6f,'bindings_and_ast_ms',%.6f)",
-            quote_literal_cstr(witness->timings),route_ms,ast_ms),p)));
+        evidence,bl_repair_one(psprintf("SELECT %s::jsonb || jsonb_build_object('routes_ms',%.6f,'bindings_and_ast_ms',%.6f,'set_ms',%.6f)",
+            quote_literal_cstr(witness->timings),route_ms,ast_ms,set_ms),p)));
     return bl_repair_parse(bl_repair_one(
         "WITH paths AS (SELECT r FROM jsonb_array_elements($1->'paths') r),"
         "guards AS (SELECT g FROM jsonb_array_elements($1->'guard_evaluations') g),"

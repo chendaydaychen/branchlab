@@ -72,7 +72,9 @@ def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadli
         order = dict(data["orders"][action["order_id"]], order_id=f"exchange-{i}")
         spec = StreamExchange(schema, i%2, order, action["payment_method_id"])
         spec.execution = "post_activation"
-        focused = mode in ("focused", "focused-history", "history-batch", "locked-retry")
+        locked_retry = mode in ("locked-retry", "point-retry")
+        spec.defer_point_insert = mode == "point-retry"
+        focused = locked_retry or mode in ("focused", "focused-history", "history-batch")
         spec.semantic_workflow = RetailWorkflow(focused_task=i%2) if focused else workflow
         spec.relations = (spec.relations[0], Relation(schema, "prices"), Relation(schema, "exchange", True, i))
         budget = 3
@@ -86,13 +88,13 @@ def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadli
         calls_factory = RetailSelectionCalls if mode == "focused-history" else Calls
         with psycopg.connect(db.info.dsn, autocommit=True) as client:
             configure_graph_plans(client, "compact")
-            if mode in ("history-batch", "locked-retry"):
+            if locked_retry or mode == "history-batch":
                 client.execute("SET branchlab_g0.batch_initial_reads = on")
                 calls_factory = history_calls
             job = run(client, None, spec, "BL-Semantic" if focused else mode, provider=spec.provider, model_delay=delay,
                       calls_class=calls_factory,
                       deadline_s=deadline, arrival_ns=arrival, verify=False, recoveries=budget,
-                      locked_last_retry=mode == "locked-retry")
+                      locked_last_retry=locked_retry)
         return dict(job, job=i, confirmations=spec.confirmations)
 
     def updates():

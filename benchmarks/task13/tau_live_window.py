@@ -23,14 +23,18 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--upstream", type=Path, required=True)
+    p.add_argument("--compare-retry", action="store_true")
     args = p.parse_args()
     tasks, data, exchange = load_source(args.upstream)
     args.out.mkdir(exist_ok=True)
     results = []
-    for k, (size, share) in enumerate(((4, 50), (4, 25), (4, 75), (8, 50), (16, 50))):
+    cases = [(16, 50)] if args.compare_retry else [(4, 50), (4, 25), (4, 75), (8, 50), (16, 50)]
+    for k, (size, share) in enumerate(cases):
         modes = ["locked-retry", "T-Cache"]
         if k == 0:
             modes += ["focused", "T-OCC", "T-SSI", "T-2PL"]
+        if args.compare_retry:
+            modes = ["locked-retry", "point-retry"]
         for mode in reversed(modes) if k % 2 else modes:
             path = args.out / f"live-{size}-{share}-{mode}.json"
             schedule = updates(share)

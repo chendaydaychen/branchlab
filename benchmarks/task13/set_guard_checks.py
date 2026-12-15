@@ -7,14 +7,14 @@ from .shared_capacity import Reservation, connections
 from .workloads import Calls, now
 
 
-def check(db, name, terms, mutation, expected, *, initial=True, extra=False, mode="semantic_commit"):
+def check(db, name, terms, mutation, expected, *, initial=True, extra=False, mode="semantic_commit", rows=1):
     schema = "guard_" + uuid4().hex
     db.execute(f"CREATE SCHEMA {schema}")
     db.execute(f"CREATE TABLE {schema}.claims(id int PRIMARY KEY, units int)")
     db.execute(f"CREATE TABLE {schema}.allocations(id int PRIMARY KEY, supply int)")
     db.execute(f"CREATE TABLE {schema}.payments(id int PRIMARY KEY, cents int)")
     if initial:
-        db.execute(f"INSERT INTO {schema}.claims VALUES(1,1)")
+        db.execute(f"INSERT INTO {schema}.claims SELECT i,1 FROM generate_series(1,%s) i", (rows,))
     task = Reservation(schema, 1, [4], 100, {1: 1})
     task.enable_set_validation()
     task.set_guards["ledger"]["choices"] = [terms]
@@ -38,6 +38,8 @@ def check(db, name, terms, mutation, expected, *, initial=True, extra=False, mod
         cert = result.get("certificate") or result["final_read_certificate"]
         if stored != [(1, 1)] or not any(c["reason"] == "first_feasible" for c in cert["set_checks"]):
             raise AssertionError(name)
+        if name == "cost":
+            return cert["semantic_timings_ms"]["set_ms"], result["client_total_ms"]
     elif name != "collision" and stored:
         raise AssertionError(name)
     print(name, expected)
@@ -111,6 +113,14 @@ def main():
               dict(total, agg="max", limit=2), dict(agg="exists", where={}),
               dict(agg="not_exists", where={"id": 3})], insert, "COMMITTED")
         check(db, "update", [total], update, "COMMITTED")
+        # A stable row and a changed row share the source. Distinct filters
+        # must retain independent counts when the update moves between groups.
+        move = "UPDATE {s}.claims SET units=2 WHERE id=1"
+        check(db, "filtered_move", [dict(count, where={"units": 1}, op="ge", limit=1),
+              dict(total, where={"units": 2}, limit=2)], move, "COMMITTED", rows=2)
+        check(db, "filtered_overflow", [dict(total, where={"units": 2}, limit=1)],
+              move, retry, rows=2)
+        check(db, "stable_plus_delta", [dict(total, limit=2)], move, retry, rows=2)
         check(db, "delete", [total], delete, "COMMITTED")
         check(db, "overflow", [total], "UPDATE {s}.claims SET units=4", retry)
         check(db, "null", [total], "UPDATE {s}.claims SET units=NULL", retry)

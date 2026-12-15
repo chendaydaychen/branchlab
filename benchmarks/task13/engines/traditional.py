@@ -121,6 +121,7 @@ def observe(db, rel, identity, params, prior=(), frame=None):
 
 
 class Traditional:
+    defer_point_insert = False
     locked_execution = False
 
     def __init__(self, db, task, calls, trace, *, logical_id, **_):
@@ -158,6 +159,10 @@ class Traditional:
         first = now()
         for rel, identity in sorted(self.identities.items(), key=lambda pair: pair[1].oid):
             mode = "SHARE ROW EXCLUSIVE" if rel.write else "SHARE"
+            if self.defer_point_insert and rel.point_key is not None:
+                # Insert-only destination. Keep the schema stable and let the
+                # unique index arbitrate concurrent inserts at publication.
+                mode = "ACCESS SHARE"
             self.trace["locks"].append((identity.oid, mode))
             try:
                 db.execute(sql.SQL("LOCK TABLE ONLY {} IN {} MODE").format(rel.ident, sql.SQL(mode)))
@@ -198,6 +203,8 @@ class Traditional:
         return keys, result
 
     def read(self, event, relation, *, filter=None, predicates=(), controls=(), bindings=()):
+        if self.defer_point_insert and relation.point_key is not None:
+            raise Stop("INVALID_ACCESS", "deferred destination must be insert-only")
         params = dict(filter=self.resolve(filter or {}, bindings), predicates=predicates)
         _, self.values[event] = self.capture(event, relation, params, controls, bindings)
         return event
