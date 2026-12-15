@@ -41,10 +41,10 @@ def collect(root, upstream):
             print(change, mode, result["outcome"], flush=True)
 
 
-def metrics(workload, trial, mode, rows, writer_ms=None):
+def metrics(workload, trial, mode, rows, writer_ms=None, *, delay=3000):
     elapsed = (max(j["end_ns"] for j in rows) - min(j["start_ns"] for j in rows))/1e9
     completed = sum(j["acknowledged_by_deadline"] for j in rows)
-    if any(j["config"]["model_delay"] != 3000 or j["config"]["recoveries"] != 3 for j in rows):
+    if any(j["config"]["model_delay"] != delay or j["config"]["recoveries"] != 3 for j in rows):
         raise ValueError(f"inconsistent budget for {workload} {trial} {mode}")
     return dict(workload=workload, trial=trial, strategy=STRATEGIES[mode], requests=len(rows),
                 on_time=completed, committed=sum(j["outcome"] == "COMMITTED" for j in rows),
