@@ -135,7 +135,9 @@ def race(db, mode, size, delay, capacities, amount, demand):
                 spec.set_guards = {}
         with psycopg.connect(db.info.dsn, autocommit=True) as client:
             configure_graph_plans(client, "compact")
-            job = run(client, None, spec, "BL-Semantic" if spec.append_only else mode,
+            strategy = "T-2PL" if mode == "T-2PL-Wait" else mode
+            job = run(client, None, spec, "BL-Semantic" if spec.append_only else strategy,
+                      wait_for_locks=mode == "T-2PL-Wait",
                       provider=spec.provider, model_delay=delay,
                       deadline_s=45, barrier=barrier, verify=False)
         return dict(job, job=i, confirmations=spec.confirmations)
@@ -155,7 +157,7 @@ def main():
     p.add_argument("--sizes", nargs="+", type=int, choices=(2, 4, 8, 16), default=[4])
     p.add_argument("--levels", nargs="+", choices=("full", "partial", "last"), default=["partial"])
     modes = (*MODES, "T-Predicate", "BL-Set")
-    p.add_argument("--modes", nargs="+", choices=(*modes, "BL-Append"), default=modes)
+    p.add_argument("--modes", nargs="+", choices=(*modes, "BL-Append", "T-2PL-Wait"), default=modes)
     args = p.parse_args()
     tasks, data, book = tau_airline.source(args.upstream)
     flight = tau_airline.Booking(tasks[0]["actions"][-1]["arguments"], data, book)

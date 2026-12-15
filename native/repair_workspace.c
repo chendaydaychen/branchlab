@@ -10,6 +10,7 @@
 #include "repair_read_frame.h"
 #include "private_write_set.h"
 #include "repair_internal.h"
+#include "semantic_commit.h"
 #include "exact_observation.h"
 
 #define REPAIR_MAX_BYTES (64 * 1024 * 1024)
@@ -479,6 +480,18 @@ next_step(Jsonb *p)
         "EXISTS(SELECT 1 FROM jsonb_array_elements($1->'initial'->'pending_reasons') r WHERE r->>'reason'='GATE_PENDING') "
         "THEN 'REEXECUTE' WHEN $1->'evidence'->'changed_input_edges'='[]' THEN 'REUSE_EXACT' "
         "ELSE 'CHECK_CONTRACT' END",p);
+    if (strcmp(decision,"REUSE_EXACT") && !strcmp(bl_repair_one(
+        "SELECT NOT coalesce(($1->>'eager')::boolean,false) AND $1->'model_request'='null' "
+        "AND $1->'evidence'->'unverifiable_input_edges'='[]' AND $1->'evidence'->'controls_changed'='false' "
+        "AND jsonb_array_length($1->'request'->'inputs')=1 AND $1->'request'->'controls'='[]' "
+        "AND EXISTS(SELECT FROM jsonb_array_elements($1->'evidence'->'edges') e WHERE e->>'type'='DATA_FLOW' "
+        "AND (e->>'changed')::boolean)",p),"t"))
+    {
+        Jsonb *validated = bl_repair_set_guard(p);
+
+        if (validated)
+            return record_step(validated,request,"llm","REUSE_SEMANTIC");
+    }
     if (!strcmp(decision,"CHECK_CONTRACT"))
     {
         Jsonb *semantic = bl_reuse_evidence(p);

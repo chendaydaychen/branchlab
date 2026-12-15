@@ -137,8 +137,8 @@ bl_check_frozen_authority(Jsonb *p)
         records_ms,positions_ms,masks_ms,ers_ms,compile_ms,coverage_ms,mask_count);
 }
 
-/* Only the post-lock frame is authoritative. Both sides must imply the entire
- * recorded output of the sole consumer. An unknown term disqualifies the SQL.
+/* Replay checks one consumer against its remapped SQL. Final certification
+ * requires every outgoing edge to pass against the same locked frame.
  * Staged insert scans are implementation details when the caller opts in:
  * raw certification already checked conflicts, own rows and intent identity. */
 static const char *set_sql =
@@ -147,16 +147,21 @@ static const char *set_sql =
     " FROM branchlab_g0.nodes n WHERE n.graph=$1->>'graph' AND n.kind='SQL' "
     " AND n.body->'parameters' ?| ARRAY['set_guard','append_only'] "
     "), sources AS ( "
-    " SELECT q.id,m.id target,m.body->'output_ref' answer,q.req->'set_guard' rule,r.signature "
+    " SELECT q.id,m.id target,m.body->'output_ref' answer,g.rule,r.signature "
     " FROM requests q JOIN branchlab_g0.core_graphs c ON c.graph=q.graph AND q.id=ANY(c.internal_sql_ids) "
     " JOIN branchlab_g0.relations r ON r.graph=q.graph AND r.relid=(q.body->'logical_dependencies'->0->>'table_id')::oid "
     " JOIN branchlab_g0.edges e ON e.graph=q.graph AND e.src=q.id AND e.type='DATA_FLOW' "
     " JOIN branchlab_g0.nodes m ON m.graph=q.graph AND m.id=e.dst AND m.kind='LLM' "
+    " CROSS JOIN LATERAL (SELECT jsonb_agg(item)->0 rule FROM jsonb_array_elements("
+    " CASE jsonb_typeof(q.req->'set_guard') WHEN 'array' THEN q.req->'set_guard' "
+    " ELSE jsonb_build_array(q.req->'set_guard') END) item "
+    " WHERE item->'consumer'=to_jsonb(m.event) HAVING count(*)=1) g "
     " WHERE q.req->'set_guard'=q.body->'original_request'->'set_guard' "
-    " AND q.req->'set_guard'->'consumer'=to_jsonb(m.event) "
+    " AND (NOT ($1 ? 'repair_target') OR to_jsonb(m.id)=$1->'repair_target') "
+    " AND m.body->'input_context_ref'->'inputs'=jsonb_build_array(q.id) "
+    " AND m.body->'input_context_ref'->'controls'='[]' "
     " AND q.body->'visible_intent_refs'='[]' AND NOT (q.body ? 'point_key') "
     " AND coalesce(q.req->'filter','{}')='{}' AND coalesce(q.req->'predicates','[]')='[]' "
-    " AND NOT EXISTS(SELECT FROM branchlab_g0.edges x WHERE x.graph=q.graph AND x.src=q.id AND x.id<>e.id) "
     "), terms AS MATERIALIZED ( "
     " SELECT s.*,pos,t,side,t->>'agg' fn,t->>'column' col "
     " FROM sources s CROSS JOIN LATERAL jsonb_array_elements(rule->'choices') WITH ORDINALITY a(grouping_terms,pos) "
@@ -195,10 +200,14 @@ static const char *set_sql =
     "), decisions AS ( "
     " SELECT id,target,side,coalesce(min(pos) FILTER(WHERE feasible),0) chosen,count(*) groups_seen "
     " FROM options GROUP BY id,target,side HAVING bool_and(valid) "
-    "), covered AS ( "
+    "), passed AS ( "
     " SELECT s.id,s.target,'first_feasible' reason FROM sources s JOIN decisions d USING(id,target) "
     " GROUP BY s.id,s.target,s.rule,s.answer HAVING count(*)=2 "
     " AND bool_and(groups_seen=jsonb_array_length(rule->'choices') AND answer=jsonb_build_object(rule->>'output',chosen)) "
+    "), covered AS ( "
+    " SELECT p.* FROM passed p WHERE $1 ? 'repair_target' OR NOT EXISTS("
+    " SELECT FROM branchlab_g0.edges e WHERE e.graph=$1->>'graph' AND e.src=p.id "
+    " AND (e.type<>'DATA_FLOW' OR NOT EXISTS(SELECT FROM passed x WHERE x.id=p.id AND x.target=e.dst))) "
     " UNION ALL "
     " SELECT id,NULL,'checked_insert' FROM requests q WHERE body ? 'intent_id' "
     " AND req->'append_only'='true' AND body->'original_request'->'append_only'='true' "
@@ -206,7 +215,39 @@ static const char *set_sql =
     ") "
     "SELECT jsonb_build_object('set_checks',coalesce(jsonb_agg(jsonb_build_object( "
     " 'sql_id',id,'target',target,'reason',reason) ORDER BY id),'[]'), "
-    " 'covered_sql',coalesce(jsonb_agg(id ORDER BY id),'[]')) FROM covered ";
+    " 'covered_sql',coalesce(jsonb_agg(DISTINCT id ORDER BY id),'[]')) FROM covered ";
+
+/* Use complete replay results even when incremental observation fetched
+ * only keys. Empty inputs contribute zero rows on their respective side. */
+Jsonb *
+bl_repair_set_guard(Jsonb *p)
+{
+    char *frame = bl_repair_one(
+        "SELECT coalesce((SELECT jsonb_build_object('graph',q.graph,'repair_target',$1->'original',"
+        "'external_row_evidence',(SELECT coalesce(jsonb_agg(jsonb_build_object('sql_id',q.id,side,v)),'[]') "
+        "FROM (VALUES ('old_value',q.body->'result_ref'),('new_value',n.body->'result_ref')) t(side,rows_) "
+        "CROSS JOIN LATERAL jsonb_array_elements(rows_) v)) "
+        "FROM branchlab_g0.nodes q JOIN branchlab_g0.repair_steps s ON s.original=q.id "
+        "AND s.attempt=($1->>'attempt_id')::uuid JOIN branchlab_g0.nodes n "
+        "ON n.graph=$1->>'scratch' AND n.id=s.candidate AND n.kind='SQL' "
+        "WHERE q.graph=$1->>'graph' AND q.kind='SQL' AND q.body->'parameters' ? 'set_guard' "
+        "AND q.id=($1->'body'->'input_context_ref'->'inputs'->>0)::bigint "
+        "AND $1->'request'->'inputs'=jsonb_build_array(n.id) "
+        "AND q.body->'parameters'->'set_guard'=n.body->'parameters'->'set_guard' "
+        "AND q.body->'logical_dependencies'=n.body->'logical_dependencies' "
+        "AND n.body->'visible_intent_refs'='[]' AND jsonb_typeof(n.body->'result_ref')='array' "
+        "AND jsonb_typeof(q.body->'result_ref')='array'),'{}')",p);
+    Jsonb *checks;
+
+    if (!strcmp(frame,"{}"))
+        return NULL;
+    checks = bl_repair_parse(bl_repair_one(set_sql,bl_repair_parse(frame)));
+    if (strcmp(bl_repair_one("SELECT jsonb_array_length($1->'set_checks')",checks),"1"))
+        return NULL;
+    return bl_repair_merge(p,bl_repair_one(
+        "SELECT jsonb_build_object('evidence',($1->'evidence') || jsonb_build_object("
+        "'reuse',true,'set_checks',$1->'set_checks'))",bl_repair_merge(p,JsonbToCString(NULL,&checks->root,0))));
+}
 
 static const char *path_sql =
     "WITH pairs AS (SELECT * FROM jsonb_to_recordset($1->'external_row_evidence') "

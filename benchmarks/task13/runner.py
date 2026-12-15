@@ -94,7 +94,7 @@ ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2")),
 def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_delay=0,
         recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None,
         arrival_ns=None, verify=True, diagnose=False, provider=choose, calls_class=Calls,
-        locked_last_retry=False):
+        locked_last_retry=False, wait_for_locks=False):
     if engine not in (*ENGINES, *ABLATIONS, "T-SSI", "T-Cache", "T-Predicate") or not 0 <= recoveries <= 9:
         raise ValueError("invalid strategy or budget")
     if engine == "T-Predicate" and not hasattr(task, "valid_reservation"):
@@ -107,6 +107,11 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         raise ValueError("locked last retry requires a separately audited semantic stream")
     setup_start = now()
     configure(db)
+    if wait_for_locks:
+        if engine != "T-2PL":
+            raise ValueError("extended lock wait is only supported for T-2PL")
+        for setting in ("lock_timeout", "statement_timeout"):
+            db.execute("SELECT set_config(%s,%s,false)", (setting, f"{deadline_s}s"))
     if writer is not None:
         configure(writer)
     if writer is None and (verify or scenario not in ("N", "Z")):
@@ -114,7 +119,8 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
     before = witness(writer, task) if verify else None
     sample = dict(schema_version=1, engine=engine, scenario=scenario, seed=seed, logical_id=logical_id or str(uuid4()),
                   config=dict(model_delay=model_delay, plan_delay=plan_delay, deadline_s=deadline_s,
-                              recoveries=recoveries, lock_timeout_ms=3000, statement_timeout_ms=15000),
+                              recoveries=recoveries, lock_timeout_ms=deadline_s*1000 if wait_for_locks else 3000,
+                              statement_timeout_ms=deadline_s*1000 if wait_for_locks else 15000),
                   schema=task.schema, writers=[], trace=[], schedule_wait_ms=0, setup_ms=ms(setup_start))
     schedule = Schedule(db, writer, task, scenario, engine, sample)
     if barrier:
