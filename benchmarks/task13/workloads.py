@@ -67,6 +67,12 @@ def choose(event, context):
 
 
 class Calls:
+    retry_cache = None
+
+    def enable_retry_cache(self, cache, pure_events):
+        self.retry_cache = cache
+        self.pure_events = pure_events
+
     def __init__(self, trace, deadline, model_delay=0, plan_delay=0, fault=None, provider=choose):
         self.provider = provider
         self.trace, self.deadline, self.fault = trace, deadline, fault
@@ -102,6 +108,15 @@ class Calls:
             entry["ms"] = ms(start)
 
     def model(self, event, context):
+        if self.retry_cache is not None and event in self.pure_events and self.fault != event:
+            self.check()
+            key = event, dumps(context)
+            if key in self.retry_cache:
+                self.trace.setdefault("cache_hits", []).append(event)
+                return dict(self.retry_cache[key])
+            output = self.call("model", event, lambda c: self.provider(event, c), context)
+            self.retry_cache[key] = dict(output)
+            return output
         return self.call("model", event, lambda c: self.provider(event, c), context)
 
     def plan(self, event, provider):

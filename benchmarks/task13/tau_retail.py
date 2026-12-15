@@ -65,6 +65,15 @@ def rank(event, row, task_index):
 
 class Exchange:
     execution = "contract"
+    pure_events = ("keyboard", "thermostat")
+
+    def protect_commit(self, db, values):
+        # This matrix changes only quantity or price. Protect the exact accepted
+        # prices; positive stock increments cannot invalidate either selection.
+        ids = values["proposal"]["replacements"].split(",")
+        rows = db.execute(f"SELECT id FROM {self.schema}.prices WHERE id=ANY(%s) FOR SHARE", (ids,))
+        if sorted(r[0] for r in rows) != sorted(ids):
+            raise ValueError("missing selected price")
 
     def __init__(self, schema, index, order, payment):
         self.schema, self.index, self.order, self.payment = schema, index, order, payment
@@ -160,6 +169,10 @@ def sample(db, writer, index, task, data, exchange, mode, change, delay, *, work
             raise ValueError("late retail changes require an initial native price repair")
         spec.notify_activation = after_activation(db, writer, schema)
     configure_graph_plans(db, "compact")
+    if mode == "T-SSI":
+        if not workflow or change not in ("none", "price", "stock") or after_activation:
+            raise ValueError("unsupported SSI retail schedule")
+        writer.execute("SET default_transaction_isolation='serializable'")
     future = None
     with ThreadPoolExecutor(max_workers=1) as pool:
         def mutate():

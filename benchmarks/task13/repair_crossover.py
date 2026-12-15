@@ -10,6 +10,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trials", type=int, default=6)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--carrier-ablation", action="store_true", help="Paired 3-second conditional propagation experiment")
     parser.add_argument("--depth-and-race", action="store_true",
                         help="Add an inventory decision, or inject a second update after activation")
     args = parser.parse_args()
@@ -20,10 +21,14 @@ def main():
             if args.depth_and_race:
                 cases = [(weight, "F", inventory, (750,)) for inventory in (False, True) for weight in (20, 35)]
                 cases.append((20, "M", False, (0,)))
+            if args.carrier_ablation:
+                cases = [(weight, "F", False, (3000,)) for weight in (20, 35)]
             for weight, scenario, inventory, delays in cases:
                 strategies = ("baseline", "direct", "T-OCC")
                 if args.depth_and_race and scenario == "F":
                     strategies += ("unconditional",)
+                if args.carrier_ablation:
+                    strategies = ("direct", "unconditional", "T-OCC", "T-2PL")
                 for delay in delays:
                     shift = trial % len(strategies)
                     for mode in strategies[shift:] + strategies[:shift]:
@@ -33,7 +38,7 @@ def main():
                                                inventory=inventory, execution=execution)
                             db.execute(f"UPDATE {task.schema}.servers SET weight=%s WHERE id='B'", (weight,))
                             configure_graph_plans(db, "cached")
-                            engine = "T-OCC" if mode == "T-OCC" else "BL-Semantic"
+                            engine = mode if mode.startswith("T-") else "BL-Semantic"
                             if mode == "unconditional":
                                 engine = "BL-Unconditional"
                             job = run(db, writer, task, engine, scenario, model_delay=delay, diagnose=True)

@@ -8,6 +8,7 @@ from psycopg import sql
 from branchlab.exact_json import loads
 from .engines.branchlab import BranchLab
 from .engines.occ import OCC
+from .engines.serializable import Serializable
 from .engines.two_pl import TwoPL
 from .oracle import Schedule, check, configure, witness
 from .workloads import Calls, ENGINES, Stop, choose, ms, now
@@ -92,9 +93,13 @@ ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2")),
 
 def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_delay=0,
         recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None,
-        arrival_ns=None, verify=True, diagnose=False, provider=choose):
-    if engine not in (*ENGINES, *ABLATIONS) or not 0 <= recoveries <= 9:
+        arrival_ns=None, verify=True, diagnose=False, provider=choose, calls_class=Calls):
+    if engine not in (*ENGINES, *ABLATIONS, "T-SSI", "T-Cache") or not 0 <= recoveries <= 9:
         raise ValueError("invalid strategy or budget")
+    if engine == "T-SSI" and not hasattr(task, "protect_commit"):
+        raise ValueError("missing serializable commit contract")
+    if engine == "T-Cache" and not getattr(task, "pure_events", None):
+        raise ValueError("missing pure decision allowlist")
     setup_start = now()
     configure(db)
     if writer is not None:
@@ -116,13 +121,16 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
     remaining = recoveries
     # Only a rejected strict attempt may supply choices to the next attempt.
     previous_choices = {}
+    cache = {}
     while True:
         attempt = len(sample["trace"])+1
         t = dict(attempt=attempt, calls=[], reads=[], publication=[], local_repairs=0, validation_attempts=0,
                  final_attempts=0, start_ns=now())
         sample["trace"].append(t)
-        calls = Calls(t, deadline_ns, model_delay, plan_delay, fault or ("L2" if scenario == "Z" else None), provider)
-        cls = {"T-OCC": OCC, "T-2PL": TwoPL}.get(engine, BranchLab)
+        calls = calls_class(t, deadline_ns, model_delay, plan_delay, fault or ("L2" if scenario == "Z" else None), provider)
+        if engine == "T-Cache":
+            calls.enable_retry_cache(cache, task.pure_events)
+        cls = {"T-OCC": OCC, "T-Cache": OCC, "T-2PL": TwoPL, "T-SSI": Serializable}.get(engine, BranchLab)
         e = cls(db, task, calls, t, logical_id=sample["logical_id"], semantic=engine == "BL-Semantic",
                 components=ABLATIONS.get(engine),
                 diagnose=diagnose, previous_choices=previous_choices,

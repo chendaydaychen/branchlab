@@ -4,6 +4,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
+from random import Random
 from time import sleep
 from uuid import uuid4
 
@@ -12,7 +13,27 @@ import psycopg
 from .tau_native import RetailWorkflow
 from .tau_retail import (Exchange, PRODUCTS, PREFERRED, Relation, configure_graph_plans,
                          connections, dumps, load_source, run, setup_catalog)
-from .workloads import now
+from .workloads import Calls, now
+
+
+class RetailSelectionCalls(Calls):
+    """Reuse a pure catalog selection within one deterministic exchange attempt."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.selections = {}
+
+    def model(self, event, context):
+        if event not in ("keyboard", "thermostat") or self.fault == event:
+            return super().model(event, context)
+        self.check()
+        key = event, json.dumps([i["value"] for i in context["inputs"]], sort_keys=True)
+        if key in self.selections:
+            self.trace.setdefault("reused_selections", []).append(event)
+            return dict(self.selections[key])
+        selected = super().model(event, context)
+        self.selections[key] = dict(selected)
+        return selected
 
 
 def wait(at):
@@ -20,7 +41,7 @@ def wait(at):
 
 
 def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadline, *,
-          writer_interval=None, warmup=0, measured_seconds=None):
+          writer_interval=None, warmup=0, measured_seconds=None, jitter_seed=None):
     schema = "tau_" + uuid4().hex
     workflow = RetailWorkflow()
     setup_catalog(db, schema, data, workflow, point_orders=True)
@@ -32,18 +53,24 @@ def batch(db, writer, tasks, data, exchange, mode, interval, jobs, delay, deadli
         order = dict(data["orders"][action["order_id"]], order_id=f"exchange-{i}")
         spec = Exchange(schema, i%2, order, action["payment_method_id"])
         spec.execution = "post_activation"
-        spec.semantic_workflow = RetailWorkflow(focused_task=i%2) if mode == "focused" else workflow
+        focused = mode in ("focused", "focused-history")
+        spec.semantic_workflow = RetailWorkflow(focused_task=i%2) if focused else workflow
         spec.relations = (spec.relations[0], Relation(schema, "prices"), Relation(schema, "exchange", True, i))
         with psycopg.connect(db.info.dsn, autocommit=True) as client:
             configure_graph_plans(client, "compact")
-            job = run(client, None, spec, "BL-Semantic" if mode == "focused" else mode, provider=spec.provider, model_delay=delay,
+            job = run(client, None, spec, "BL-Semantic" if focused else mode, provider=spec.provider, model_delay=delay,
+                      calls_class=RetailSelectionCalls if mode == "focused-history" else Calls,
                       deadline_s=deadline, arrival_ns=arrival, verify=False)
         return dict(job, job=i, confirmations=spec.confirmations)
 
     def updates():
         history = []
         period = writer_interval or interval
+        rng = Random(jitter_seed)
         for i, offset in enumerate(range(period//2, jobs*interval, period)):
+            if jitter_seed is not None:
+                # Keep one write in every period, with identical offsets for all protocols.
+                offset += rng.randint(-(period//2-1), period//2-1)
             arrival = epoch + offset*1_000_000
             wait(arrival)
             table, field, key = (("prices", "cents=cents+100", "7747408585") if i%2 == 0 else
@@ -108,6 +135,8 @@ def main():
     p.add_argument("--delay", type=int, default=3000)
     p.add_argument("--deadline", type=int, default=45)
     p.add_argument("--steady", action="store_true", help="60 s warmup, 300 s measurement, one write every 5 s")
+    p.add_argument("--writer-jitter", action="store_true", help="Randomize the write offset within each period using the paired trial seed")
+    p.add_argument("--writer-interval", type=int, help="Writer period in milliseconds for a short batch")
     p.add_argument("--trial", type=int, default=0, help="Rotate strategy order across paired batches")
     p.add_argument("--modes", nargs="+", default=["T-2PL", "T-OCC", "BL-Semantic"])
     args = p.parse_args()
@@ -119,9 +148,11 @@ def main():
                 with connections(True) as (db, writer, _):
                     jobs = 360_000//interval if args.steady else args.jobs
                     result = batch(db, writer, tasks, data, exchange, mode, interval, jobs, args.delay, args.deadline,
-                                   writer_interval=5000 if args.steady else None, warmup=60 if args.steady else 0,
-                                   measured_seconds=300 if args.steady else None)
+                                   writer_interval=5000 if args.steady else args.writer_interval, warmup=60 if args.steady else 0,
+                                   measured_seconds=300 if args.steady else None,
+                                   jitter_seed=args.trial if args.writer_jitter else None)
                 result["trial"] = args.trial
+                result["writer_jitter"] = args.writer_jitter
                 out.write(dumps(result)+"\n")
                 out.flush()
                 print(interval, mode, [j["outcome"] for j in result["rows"]], flush=True)
