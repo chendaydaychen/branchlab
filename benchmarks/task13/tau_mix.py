@@ -8,6 +8,7 @@ from .tau_retail import REVISION, connections, dumps, load_source
 
 
 MODES = ("focused", "T-SSI", "T-Cache", "T-OCC", "T-2PL")
+REPAIR_MODES = ("focused", "history-batch", "locked-retry", "T-Cache")
 PATTERNS = {
     0: ("irrelevant", "stock"),
     50: ("price", "irrelevant", "preferred", "stock"),
@@ -26,12 +27,15 @@ def main():
     parser.add_argument("--upstream", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--repair-study", action="store_true")
+    parser.add_argument("--shares", nargs="+", type=int, choices=PATTERNS)
     args = parser.parse_args()
     tasks, data, exchange = load_source(args.upstream)
     args.out.mkdir(exist_ok=True)
-    for rotation, share in enumerate(PATTERNS):
+    modes = REPAIR_MODES if args.repair_study else MODES
+    for rotation, share in enumerate(args.shares or ((100, 50) if args.repair_study else PATTERNS)):
         writes = schedule(share, args.seed)
-        for mode in MODES[rotation:] + MODES[:rotation]:
+        for mode in modes[rotation:] + modes[:rotation]:
             path = args.out / f"mix-{args.seed}-{share}-{mode}.jsonl"
             if path.exists():
                 continue

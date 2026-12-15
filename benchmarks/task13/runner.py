@@ -93,13 +93,16 @@ ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2")),
 
 def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_delay=0,
         recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None,
-        arrival_ns=None, verify=True, diagnose=False, provider=choose, calls_class=Calls):
+        arrival_ns=None, verify=True, diagnose=False, provider=choose, calls_class=Calls,
+        locked_last_retry=False):
     if engine not in (*ENGINES, *ABLATIONS, "T-SSI", "T-Cache") or not 0 <= recoveries <= 9:
         raise ValueError("invalid strategy or budget")
     if engine == "T-SSI" and not hasattr(task, "protect_commit"):
         raise ValueError("missing serializable commit contract")
     if engine == "T-Cache" and not getattr(task, "pure_events", None):
         raise ValueError("missing pure decision allowlist")
+    if locked_last_retry and (engine != "BL-Semantic" or recoveries < 2 or writer is not None or verify):
+        raise ValueError("locked last retry requires a separately audited semantic stream")
     setup_start = now()
     configure(db)
     if writer is not None:
@@ -122,6 +125,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
     # Only a rejected strict attempt may supply choices to the next attempt.
     previous_choices = {}
     cache = {}
+    locked = False
     while True:
         attempt = len(sample["trace"])+1
         t = dict(attempt=attempt, calls=[], reads=[], publication=[], local_repairs=0, validation_attempts=0,
@@ -131,10 +135,14 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         if engine == "T-Cache":
             calls.enable_retry_cache(cache, task.pure_events)
         cls = {"T-OCC": OCC, "T-Cache": OCC, "T-2PL": TwoPL, "T-SSI": Serializable}.get(engine, BranchLab)
+        if locked:
+            cls = TwoPL
+            t["locked_retry"] = True
         e = cls(db, task, calls, t, logical_id=sample["logical_id"], semantic=engine == "BL-Semantic",
                 components=ABLATIONS.get(engine),
                 diagnose=diagnose, previous_choices=previous_choices,
-                remaining=remaining, activated=getattr(task, "notify_activation", None)
+                remaining=remaining-1 if locked_last_retry and not locked else remaining,
+                activated=getattr(task, "notify_activation", None)
                 or (lambda state: schedule.notify("activated", attempt)))
         try:
             calls.check()
@@ -168,6 +176,10 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         e.cancel()
         t["rollback_ms"] = ms(cancel)
         remaining -= t["local_repairs"]
+        if locked_last_retry and not locked and status == "REPAIR_LIMIT" and remaining == 1:
+            locked = True
+            remaining = 0
+            continue
         if status not in ("READ_CONFLICT", "REFRESH_REQUIRED", "RETRYABLE_DB_ERROR") or remaining <= 0:
             break
         remaining -= 1

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from statistics import median
 
-from .tau_mix import MODES, PATTERNS, REVISION, schedule
+from .tau_mix import MODES, PATTERNS, REPAIR_MODES, REVISION, schedule
 
 
 def summarize(batch, share, mode, seed):
@@ -20,7 +20,7 @@ def summarize(batch, share, mode, seed):
     epoch = batch["epoch_ns"]
     for j in rows:
         if (not j["oracle_pass"] or j["arrival_ns"] != epoch + j["job"] * 10**10
-                or j["engine"] != ("BL-Semantic" if mode == "focused" else mode)
+                or j["engine"] != (mode if mode.startswith("T-") else "BL-Semantic")
                 or j["config"]["recoveries"] != 3):
             raise ValueError(f"invalid order {share} {mode} {j['job']}")
         if mode == "T-SSI" and any(t.get("isolation") != "serializable" for t in j["trace"] if t["reads"]):
@@ -31,6 +31,8 @@ def summarize(batch, share, mode, seed):
     last_ack = epoch + (writers[-1]["offset_ms"] + writers[-1]["latency_ms"]) * 10**6
     latencies = [w["latency_ms"] for w in writers]
     return dict(share=share, mode=mode, seed=seed, on_time=len(success), before_last_write=before,
+                locked_retries=sum(t.get("locked_retry", False) for j in rows for t in j["trace"]),
+                history_hits=sum(len(t.get("reused_selections", [])) for j in rows for t in j["trace"]),
                 before_last_writer_ack=sum(j["end_ns"] < last_ack for j in success),
                 serialization_errors=sum(t.get("sqlstate") == "40001" for j in rows for t in j["trace"]),
                 outcomes=Counter(j["outcome"] for j in rows), span_s=batch["span_s"],
@@ -48,10 +50,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--repair-study", action="store_true")
+    parser.add_argument("--shares", nargs="+", type=int, choices=PATTERNS)
     args = parser.parse_args()
     report = []
-    for share in PATTERNS:
-        for mode in MODES:
+    for share in args.shares or ((100, 50) if args.repair_study else PATTERNS):
+        for mode in REPAIR_MODES if args.repair_study else MODES:
             path = args.archive / f"mix-{args.seed}-{share}-{mode}.jsonl"
             item = summarize(json.loads(path.read_text()), share, mode, args.seed)
             report.append(item)
