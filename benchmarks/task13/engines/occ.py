@@ -78,3 +78,13 @@ class OCC(Traditional):
         for w in self.writes:
             self.publish(validated[w["relation"]], w["raw"])
         return self.commit()
+
+
+class PredicateOCC(OCC):
+    """Experimental fixed-basket ledger contract under the same OCC commit locks."""
+
+    def certify(self):
+        if not self.task.valid_reservation(self.db, self.values):
+            raise Stop("READ_CONFLICT")
+        # All inserts use disjoint per-agent primary keys; PostgreSQL enforces uniqueness.
+        return {r.name: r for r in self.identities}
