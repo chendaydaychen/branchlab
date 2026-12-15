@@ -137,13 +137,85 @@ bl_check_frozen_authority(Jsonb *p)
         records_ms,positions_ms,masks_ms,ers_ms,compile_ms,coverage_ms,mask_count);
 }
 
+/* Only the post-lock frame is authoritative. Both sides must imply the entire
+ * recorded output of the sole consumer. An unknown term disqualifies the SQL.
+ * Staged insert scans are implementation details when the caller opts in:
+ * raw certification already checked conflicts, own rows and intent identity. */
+static const char *set_sql =
+    "WITH requests AS MATERIALIZED ( "
+    " SELECT n.id,n.graph,n.body,n.body->'parameters' req "
+    " FROM branchlab_g0.nodes n WHERE n.graph=$1->>'graph' AND n.kind='SQL' "
+    " AND n.body->'parameters' ?| ARRAY['set_guard','append_only'] "
+    "), sources AS ( "
+    " SELECT q.id,m.id target,m.body->'output_ref' answer,q.req->'set_guard' rule,r.signature "
+    " FROM requests q JOIN branchlab_g0.core_graphs c ON c.graph=q.graph AND q.id=ANY(c.internal_sql_ids) "
+    " JOIN branchlab_g0.relations r ON r.graph=q.graph AND r.relid=(q.body->'logical_dependencies'->0->>'table_id')::oid "
+    " JOIN branchlab_g0.edges e ON e.graph=q.graph AND e.src=q.id AND e.type='DATA_FLOW' "
+    " JOIN branchlab_g0.nodes m ON m.graph=q.graph AND m.id=e.dst AND m.kind='LLM' "
+    " WHERE q.req->'set_guard'=q.body->'original_request'->'set_guard' "
+    " AND q.req->'set_guard'->'consumer'=to_jsonb(m.event) "
+    " AND q.body->'visible_intent_refs'='[]' AND NOT (q.body ? 'point_key') "
+    " AND coalesce(q.req->'filter','{}')='{}' AND coalesce(q.req->'predicates','[]')='[]' "
+    " AND NOT EXISTS(SELECT FROM branchlab_g0.edges x WHERE x.graph=q.graph AND x.src=q.id AND x.id<>e.id) "
+    "), terms AS MATERIALIZED ( "
+    " SELECT s.*,pos,t,side,t->>'agg' fn,t->>'column' col "
+    " FROM sources s CROSS JOIN LATERAL jsonb_array_elements(rule->'choices') WITH ORDINALITY a(grouping_terms,pos) "
+    " CROSS JOIN LATERAL jsonb_array_elements(grouping_terms) t "
+    " CROSS JOIN (VALUES ('old_value'),('new_value')) v(side) "
+    " WHERE jsonb_array_length(rule->'choices') BETWEEN 1 AND 64 "
+    " AND rule=jsonb_build_object('consumer',rule->'consumer','output',rule->'output','choices',rule->'choices') "
+    " AND jsonb_typeof(rule->'output')='string' "
+    "), measures AS ( "
+    " SELECT t.*,v.* FROM terms t CROSS JOIN LATERAL ( "
+    " SELECT count(*) n,count(x) known,sum(x) total,min(x) lo,max(x) hi FROM ( "
+    " SELECT CASE WHEN jsonb_typeof(rowdata->col)='number' THEN (rowdata->>col)::numeric END x "
+    " FROM jsonb_array_elements($1->'external_row_evidence') p "
+    " CROSS JOIN LATERAL (SELECT p->side rowdata) d "
+    " WHERE p->'sql_id'=to_jsonb(t.id) AND rowdata @> (t.t->'where') "
+    " ) matched "
+    " ) v "
+    "), predicates AS ( "
+    " SELECT *,CASE WHEN jsonb_typeof(t->'where')='object' AND NOT EXISTS( "
+    " SELECT FROM jsonb_each(t->'where') f WHERE jsonb_typeof(f.value)<>'number' OR NOT EXISTS( "
+    " SELECT FROM jsonb_array_elements(signature) a WHERE a->>1=f.key AND a->>2 IN ('20','21','23','1700'))) "
+    " THEN CASE WHEN fn IN ('exists','not_exists') AND t-ARRAY['agg','where']='{}' "
+    " THEN (n>0)=(fn='exists') "
+    " WHEN jsonb_typeof(t->'limit')='number' AND ( "
+    " (fn='count' AND t-ARRAY['agg','where','op','limit']='{}') OR "
+    " (fn IN ('sum','min','max') AND n=known AND t-ARRAY['agg','where','op','limit','column']='{}' "
+    " AND EXISTS(SELECT FROM jsonb_array_elements(signature) a WHERE a->1=t->'column' AND a->>2 IN ('20','21','23','1700')))) "
+    " THEN CASE t->>'op' WHEN 'le' THEN val<=bound WHEN 'ge' THEN val>=bound WHEN 'eq' THEN val=bound "
+    " WHEN 'lt' THEN val<bound WHEN 'gt' THEN val>bound END END END ok "
+    " FROM measures CROSS JOIN LATERAL (SELECT CASE fn WHEN 'count' THEN n WHEN 'sum' THEN coalesce(total,0) "
+    " WHEN 'min' THEN lo WHEN 'max' THEN hi END val, "
+    " CASE WHEN jsonb_typeof(t->'limit')='number' THEN (t->>'limit')::numeric END bound) v "
+    "), options AS ( "
+    " SELECT id,target,side,pos,bool_and(ok) feasible,bool_and(ok IS NOT NULL) valid "
+    " FROM predicates GROUP BY id,target,side,pos "
+    "), decisions AS ( "
+    " SELECT id,target,side,coalesce(min(pos) FILTER(WHERE feasible),0) chosen,count(*) groups_seen "
+    " FROM options GROUP BY id,target,side HAVING bool_and(valid) "
+    "), covered AS ( "
+    " SELECT s.id,s.target,'first_feasible' reason FROM sources s JOIN decisions d USING(id,target) "
+    " GROUP BY s.id,s.target,s.rule,s.answer HAVING count(*)=2 "
+    " AND bool_and(groups_seen=jsonb_array_length(rule->'choices') AND answer=jsonb_build_object(rule->>'output',chosen)) "
+    " UNION ALL "
+    " SELECT id,NULL,'checked_insert' FROM requests q WHERE body ? 'intent_id' "
+    " AND req->'append_only'='true' AND body->'original_request'->'append_only'='true' "
+    " AND EXISTS(SELECT FROM jsonb_array_elements($1->'write_checks') w WHERE w->'producer_sql_id'=to_jsonb(q.id)) "
+    ") "
+    "SELECT jsonb_build_object('set_checks',coalesce(jsonb_agg(jsonb_build_object( "
+    " 'sql_id',id,'target',target,'reason',reason) ORDER BY id),'[]'), "
+    " 'covered_sql',coalesce(jsonb_agg(id ORDER BY id),'[]')) FROM covered ";
+
 static const char *path_sql =
     "WITH pairs AS (SELECT * FROM jsonb_to_recordset($1->'external_row_evidence') "
     "AS r(sql_id bigint,row_id jsonb,old_token text,new_token text,data_ids jsonb,old_value jsonb,new_value jsonb)),"
     "diff AS MATERIALIZED (SELECT p.*,n.id data_node_id,(n.body->>'table_id')::bigint table_id,n.body->>'column_id' col,"
     "p.old_value->(n.body->>'column_id') old_cell,p.new_value->(n.body->>'column_id') new_cell "
     "FROM pairs p,jsonb_array_elements_text(p.data_ids) d JOIN branchlab_g0.nodes n ON n.graph=$1->>'graph' AND n.id=d::bigint "
-    "WHERE " BL_EXACT_JSON("p.old_value->(n.body->>'column_id')") " IS DISTINCT FROM "
+    "WHERE NOT ($1->'covered_sql' @> jsonb_build_array(p.sql_id)) AND "
+    BL_EXACT_JSON("p.old_value->(n.body->>'column_id')") " IS DISTINCT FROM "
     BL_EXACT_JSON("p.new_value->(n.body->>'column_id')") "),"
     "paths AS (SELECT d.sql_id,d.data_node_id,e.id edge_id,e.dst target_id,x.universe_id,m.position,"
     "CASE WHEN e.id IS NULL THEN 'REQUIRED_READ' WHEN get_bit(x.mask,m.position)=0 THEN 'PRUNED_BY_C1' "
@@ -271,8 +343,13 @@ bl_certify_semantic(Jsonb *identity, Jsonb *p, FinalAuthorityWitness *witness)
     p = bl_repair_merge(p,"{\"semantic_contract_version\":\"joint_sufficiency_v1\"}");
     if (!strcmp(status,"WRITE_BLOCKED") || !strcmp(status,"UNVERIFIABLE"))
         return p;
+    evidence = !strcmp(bl_repair_one("SELECT EXISTS(SELECT FROM branchlab_g0.nodes WHERE graph=$1->>'graph' "
+        "AND kind='SQL' AND body->'parameters' ?| ARRAY['set_guard','append_only'])",p),"t")
+        ? bl_repair_one(set_sql,p) : "{\"covered_sql\":[],\"set_checks\":[]}";
+    p = bl_repair_merge(p,evidence);
     if (!strcmp(bl_repair_one("SELECT EXISTS(SELECT 1 FROM jsonb_array_elements($1->'per_sql') q "
-        "WHERE NOT((q->>'full_key_set_equal')::boolean AND (q->>'matched_keys_equal')::boolean))",p),"t"))
+        "WHERE NOT ($1->'covered_sql' @> jsonb_build_array(q->'sql_id')) AND "
+        "NOT((q->>'full_key_set_equal')::boolean AND (q->>'matched_keys_equal')::boolean))",p),"t"))
         return bl_repair_merge(p,"{\"status\":\"REFRESH_REQUIRED\",\"certified_under_locks\":false,"
                                  "\"semantic_reason\":\"raw_or_matched_key_sequence_changed\"}");
     INSTR_TIME_SET_CURRENT(phase);
@@ -303,7 +380,8 @@ bl_certify_semantic(Jsonb *identity, Jsonb *p, FinalAuthorityWitness *witness)
         "FROM paths WHERE r->'sql_id'=e->'sql_id' AND e->'data_ids' @> jsonb_build_array(r->'data_node_id'))) "
         "ORDER BY e->'sql_id',e->'row_id'),'[]') FROM versions) ELSE '[]' END,"
         "'logical_llm_outputs',(SELECT coalesce(jsonb_agg(jsonb_build_object('node_id',n.id,'output',n.body->'output_ref',"
-        "'ordered_context',n.body->'input_context_ref','disposition',CASE WHEN EXISTS(SELECT 1 FROM paths WHERE r->'target_id'=to_jsonb(n.id)) "
+        "'ordered_context',n.body->'input_context_ref','disposition',CASE WHEN EXISTS(SELECT FROM jsonb_array_elements($1->'set_checks') s "
+        "WHERE s->'target'=to_jsonb(n.id)) THEN 'SET_PRESERVED' WHEN EXISTS(SELECT 1 FROM paths WHERE r->'target_id'=to_jsonb(n.id)) "
         "THEN 'SEMANTIC_PRESERVED' ELSE 'EXACT_INPUTS' END) ORDER BY n.id),'[]') FROM branchlab_g0.nodes n "
         "WHERE n.graph=$1->>'graph' AND n.kind='LLM'),"
         "'semantic_counts',jsonb_build_object('version_rows',(SELECT count(*) FROM versions),"

@@ -188,7 +188,9 @@ class BranchLab:
 
     def read(self, event, relation, *, filter=None, predicates=(), controls=(), bindings=()):
         self.calls.check()
+        guard = getattr(self.task, "set_guards", {}).get(event) if self.semantic else None
         self.events[event] = self.graph.call_exact("read", event=event, relation=self.relation_names[relation],
+            **({"set_guard": guard} if guard else {}),
             filter=filter or {}, predicates=predicates, controls=controls, bindings=bindings,
             **({"ordering_controls": True} if controls else {}))["node"]
         return self.events[event]
@@ -223,6 +225,7 @@ class BranchLab:
         if not relation.write:
             raise Stop("UNDECLARED_WRITE")
         self.events[event] = self.graph.call_exact("stage_insert", event=event, relation=self.relation_names[relation],
+            **({"append_only": True} if self.semantic and getattr(self.task, "append_only", False) else {}),
             values=values, bindings=bindings, controls=controls,
             **({"ordering_controls": True} if controls else {}))["node"]
         return self.events[event]

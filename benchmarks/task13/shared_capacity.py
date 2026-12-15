@@ -14,6 +14,7 @@ from .warehouse_order import MODES, QTY, PRICE, Relation, configure_graph_plans,
 
 
 class Reservation:
+    append_only = False
     execution = "post_activation"
     read_events = ("ledger",)
     pure_events = ("choose",)
@@ -28,6 +29,16 @@ class Reservation:
         self.relations = (Relation(schema, "allocations", True), Relation(schema, "payments", True, job),
                           Relation(schema, "claims", True))
         self.confirmations = []
+
+    def enable_set_validation(self):
+        self.execution = "certify_first"
+        self.append_only = True
+        choices = []
+        for supply, limit in enumerate(self.capacities, 1):
+            choices.append([dict(agg="sum", column="units", op="le", limit=(limit-1)*qty,
+                                 where=dict(supply=supply, resource=key))
+                            for key, qty in self.demand.items()])
+        self.set_guards = {"ledger": dict(consumer="choose", output="supply", choices=choices)}
 
     def protect_commit(self, db, values):
         # All competing writers read and append to the ledger inside SERIALIZABLE.
@@ -118,9 +129,14 @@ def race(db, mode, size, delay, capacities, amount, demand):
 
     def agent(i):
         spec = Reservation(schema, i, capacities, amount, demand)
+        if mode in ("BL-Set", "BL-Append"):
+            spec.enable_set_validation()
+            if mode == "BL-Append":
+                spec.set_guards = {}
         with psycopg.connect(db.info.dsn, autocommit=True) as client:
             configure_graph_plans(client, "compact")
-            job = run(client, None, spec, mode, provider=spec.provider, model_delay=delay,
+            job = run(client, None, spec, "BL-Semantic" if spec.append_only else mode,
+                      provider=spec.provider, model_delay=delay,
                       deadline_s=45, barrier=barrier, verify=False)
         return dict(job, job=i, confirmations=spec.confirmations)
 
@@ -138,8 +154,8 @@ def main():
     p.add_argument("--delay", type=int, default=3000)
     p.add_argument("--sizes", nargs="+", type=int, choices=(2, 4, 8, 16), default=[4])
     p.add_argument("--levels", nargs="+", choices=("full", "partial", "last"), default=["partial"])
-    modes = (*MODES, "T-Predicate")
-    p.add_argument("--modes", nargs="+", choices=modes, default=modes)
+    modes = (*MODES, "T-Predicate", "BL-Set")
+    p.add_argument("--modes", nargs="+", choices=(*modes, "BL-Append"), default=modes)
     args = p.parse_args()
     tasks, data, book = tau_airline.source(args.upstream)
     flight = tau_airline.Booking(tasks[0]["actions"][-1]["arguments"], data, book)

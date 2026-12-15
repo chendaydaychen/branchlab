@@ -648,7 +648,7 @@ execute_sql(Jsonb *p, bool insert,bool stage,Jsonb *attempt,bool history_checked
     uint64 n, i;
     StringInfoData outputs;
     if (insert && staged!=stage) elog(ERROR,"execution mode mismatch: staged graphs require stage_insert; legacy graphs require insert");
-    if (staged) bl_pws_keys(p,insert ? ",graph,event,relation,values,bindings,inputs,controls,ordering_controls," : ",graph,event,relation,filter,predicates,bindings,inputs,controls,ordering_controls,");
+    if (staged) bl_pws_keys(p,insert ? ",graph,event,relation,values,bindings,inputs,controls,ordering_controls,append_only," : ",graph,event,relation,filter,predicates,bindings,inputs,controls,ordering_controls,set_guard,");
     if (staged && strcmp(scalar("SELECT NOT($1 ? 'ordering_controls') OR jsonb_typeof($1->'ordering_controls')='boolean'",p),"t"))
         elog(ERROR,"ordering_controls must be boolean");
     p = DatumGetJsonbP(DirectFunctionCall1(jsonb_in,CStringGetDatum(resolve_bindings(p,insert))));
