@@ -1,5 +1,7 @@
 """Replay a training task through a PostgreSQL projection and the AppWorld evaluator."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from time import perf_counter
 import json
 from pathlib import Path
 import re
@@ -17,6 +19,10 @@ class Follow:
     execution = "post_activation"
     read_events = ("artists",)
     description = {"workflow": "select the complete set meeting a popularity threshold"}
+
+    def protect_commit(self, db, values):
+        # A concurrent blind update can serialize after a snapshot decision.
+        pass
 
     def __init__(self, schema, threshold, mutate):
         self.schema, self.threshold, self.mutate = schema, threshold, mutate
@@ -54,7 +60,7 @@ class Follow:
                       bindings=[dict(node=choice, key="selection", column="selection")])
 
 
-def sample(artists, limit, mode, change, delay):
+def sample(artists, limit, mode, change, delay, *, fast=False, phone=False):
     schema = "music_" + uuid4().hex
     with connections(True) as (db, writer, _):
         configure_graph_plans(db, "compact")
@@ -66,20 +72,45 @@ def sample(artists, limit, mode, change, delay):
             cur.executemany(f"INSERT INTO {schema}.artists VALUES(%s,%s)", artists)
         key = next(i for i, count in artists if count >= limit)
 
-        def mutate():
-            value = dict(artists)[key]+1 if change == "stable" else limit-1
-            writer.execute(f"UPDATE {schema}.artists SET followers=%s WHERE id=%s", (value, key))
+        if phone and change == "stable":
+            key = next(i for i, count in artists if count < limit)
+        value = dict(artists)[key] + (-1 if phone else 1) if change == "stable" else limit-1
+        writer.execute("SET lock_timeout='30s'")
 
-        task = Follow(schema, limit, mutate)
-        job = run(db, None, task, mode, provider=task.provider, model_delay=delay, verify=False)
+        def update():
+            start = perf_counter()
+            with writer.transaction():
+                writer.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+                writer.execute(f"UPDATE {schema}.artists SET followers=%s WHERE id=%s", (value, key))
+            return (perf_counter()-start)*1000
+
+        with ThreadPoolExecutor(1) as pool:
+            updates = []
+
+            def mutate():
+                updates.append(pool.submit(update))
+                if mode != "T-2PL":
+                    updates[0].result()
+
+            task = Follow(schema, limit, mutate)
+            task.single_decision = fast
+            job = run(db, None, task, mode, provider=task.provider, model_delay=delay, verify=False)
+            writer_ms = updates[0].result()
         if job["outcome"] != "COMMITTED":
             raise RuntimeError((mode, job["outcome"], job["reason"]))
         expected = [r[0] for r in db.execute(f"SELECT id FROM {schema}.artists WHERE followers >= %s ORDER BY id",
                                             (limit,))]
         selected = json.loads(db.execute(f"SELECT selection FROM {schema}.decisions").fetchone()[0])
-        if selected != expected:
+        before = sorted(i for i, count in artists if count >= limit)
+        if (expected == before) != (change == "stable"):
+            raise ValueError("unexpected perturbation")
+        # SSI reads a serializable snapshot. 2PL blocks the blind writer.
+        if selected != (before if mode in ("T-2PL", "T-SSI") else expected):
             raise ValueError("incorrect durable selection")
         return selected, dict(mode=mode, change=change, delay=delay, sql_pass=True,
+                              current=selected == expected, writer_ms=writer_ms,
+                              plan_ms=job["initial_plan_ms"], validation_ms=float(job["validation_ms"] or 0),
+                              other_ms=job["logical_total_ms"]-job["model_ms"], fast=fast,
                               calls=job["model_calls"], repairs=job["local_repairs"],
                               restarts=job["whole_restarts"], ms=job["logical_total_ms"])
 

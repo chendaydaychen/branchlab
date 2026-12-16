@@ -58,6 +58,13 @@ class BranchLab:
         if self.execution in ("cached", "cold", "warm", "lazy", "reuse", "batched", "compact"):
             self.execution = "fast"
         self.components = frozenset(("C1", "C2", "C3") if semantic else ()) if components is None else components
+        # With one decision there are no independent model calls to salvage.
+        # Try semantic certification first. On invalidation rebuild the whole
+        # decision and use strict physical certification on the fresh attempt.
+        if semantic and getattr(task, "single_decision", False):
+            self.components = frozenset(("C1", "C2"))
+            if trace["attempt"] > 1:
+                self.lazy = self.restart_only = True
 
     def begin(self):
         graph_id = uuid4().hex
@@ -337,7 +344,8 @@ class BranchLab:
                 if self.remaining == 0:
                     raise Stop("REPAIR_LIMIT")
 
-            fast = self.execution == "fast"
+            fast = self.execution == "fast" or getattr(getattr(self.task, "semantic_workflow", None),
+                                                       "batch_repair", False)
             outcome = repair_to_commit(self.tx, self.calls.model, mode="semantic_commit",
                 certify_first=self.execution not in ("baseline", "post_activation"),
                 certify_after_activation=self.execution == "post_activation", batch_steps=fast,

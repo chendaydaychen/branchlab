@@ -11,8 +11,9 @@ class RetailWorkflow:
     description = {"workflow": "retail exchange", "availability": "quantity > 0"}
     changes = dict(CHANGES, preferred=(PREFERRED, "available=1"), stock=("7747408585", "available=2"))
 
-    def __init__(self, *, focused_task=None):
+    def __init__(self, *, focused_task=None, batch_repair=False):
         self.focused_task = focused_task
+        self.batch_repair = batch_repair
 
     @property
     def providers(self):
@@ -66,6 +67,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--delay", type=int, default=3000)
     parser.add_argument("--trials", type=int, default=1)
+    parser.add_argument("--task-index", type=int, choices=(0, 1))
     parser.add_argument("--modes", nargs="+", default=["T-OCC", "T-2PL", "C1", "C1+C2", "BL-Semantic"])
     parser.add_argument("--cases", nargs="+", default=["none", "irrelevant", "stock", "price", "preferred"])
     args = parser.parse_args()
@@ -75,12 +77,15 @@ def main():
         for trial in range(args.trials):
             for case in args.cases:
                 for index, task in enumerate(tasks):
+                    if args.task_index is not None and index != args.task_index:
+                        continue
                     offset = (trial + index) % len(args.modes)
                     for mode in args.modes[offset:] + args.modes[:offset]:
-                        focused = mode == "focused"
+                        focused = mode in ("focused", "focused-batch")
+                        selected = RetailWorkflow(focused_task=index, batch_repair=mode == "focused-batch") if focused else workflow
                         with connections(True) as (db, writer, _):
                             job = sample(db, writer, index, task, data, exchange, "BL-Semantic" if focused else mode,
-                                         case, args.delay, workflow=RetailWorkflow(focused_task=index) if focused else workflow)
+                                         case, args.delay, workflow=selected)
                         out.write(dumps(dict(job, trial=trial, strategy=mode))+"\n")
                         out.flush()
                         print(index, case, mode, job["model_calls"], flush=True)
