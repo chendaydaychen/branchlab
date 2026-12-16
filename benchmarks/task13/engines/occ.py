@@ -7,6 +7,9 @@ from .traditional import Traditional, base_sql, normalize, observe
 
 
 class OCC(Traditional):
+    def read_changed(self, read, rows):
+        return rows != read["rows"]
+
     def frames(self):
         # Exactly one fresh statement after all locks. Empty frames are explicit.
         queries = [sql.SQL("SELECT {} AS rel,coalesce(jsonb_agg(to_jsonb(f)-'producer'),'[]')::text,"
@@ -50,7 +53,7 @@ class OCC(Traditional):
                                  prior[name], frames[name])
             # Exact PG JSONB text includes numeric scale. The tuple sequence also
             # contains every nonmember, real version, own identity and match bit.
-            if rows != read["rows"]:
+            if self.read_changed(read, rows):
                 self.trace["conflict_event"] = read["event"]
                 raise Stop("READ_CONFLICT")
             if "values" in read["parameters"]:

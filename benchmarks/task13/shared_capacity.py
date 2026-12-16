@@ -162,7 +162,7 @@ def main():
     p.add_argument("--sizes", nargs="+", type=int, choices=(2, 4, 8, 16), default=[4])
     p.add_argument("--levels", nargs="+", choices=("full", "partial", "last"), default=["partial"])
     modes = (*MODES, "T-Predicate", "BL-Set")
-    p.add_argument("--modes", nargs="+", choices=(*modes, "BL-Append", "T-2PL-Wait"), default=modes)
+    p.add_argument("--modes", nargs="+", choices=(*modes, "BL-Append", "T-2PL-Wait", "T-Repair"), default=modes)
     args = p.parse_args()
     tasks, data, book = tau_airline.source(args.upstream)
     flight = tau_airline.Booking(tasks[0]["actions"][-1]["arguments"], data, book)

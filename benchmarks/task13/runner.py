@@ -8,6 +8,7 @@ from psycopg import sql
 from branchlab.exact_json import loads
 from .engines.branchlab import BranchLab
 from .engines.occ import OCC, PredicateOCC
+from .engines.predicate_repair import PredicateRepair
 from .engines.serializable import Serializable
 from .engines.two_pl import TwoPL
 from .oracle import Schedule, check, configure, witness
@@ -95,7 +96,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None,
         arrival_ns=None, verify=True, diagnose=False, provider=choose, calls_class=Calls,
         locked_last_retry=False, wait_for_locks=False):
-    if engine not in (*ENGINES, *ABLATIONS, "T-SSI", "T-Cache", "T-Predicate") or not 0 <= recoveries <= 9:
+    if engine not in (*ENGINES, *ABLATIONS, "T-SSI", "T-Cache", "T-Predicate", "T-Repair") or not 0 <= recoveries <= 9:
         raise ValueError("invalid strategy or budget")
     if engine == "T-Predicate" and not hasattr(task, "valid_reservation"):
         raise ValueError("missing reservation contract")
@@ -143,7 +144,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         if engine == "T-Cache":
             calls.enable_retry_cache(cache, task.pure_events)
         cls = {"T-OCC": OCC, "T-Cache": OCC, "T-2PL": TwoPL, "T-SSI": Serializable,
-               "T-Predicate": PredicateOCC}.get(engine, BranchLab)
+               "T-Predicate": PredicateOCC, "T-Repair": PredicateRepair}.get(engine, BranchLab)
         if locked:
             cls = TwoPL
             t["locked_retry"] = True
