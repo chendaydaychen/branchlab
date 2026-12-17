@@ -73,7 +73,7 @@ def _commit(transaction, mode, expected_generation, lock_timeout_ms, statement_t
 
 
 def repair_to_commit(transaction, model, *, mode="strict_version", prepare=True, before_final=None,
-                     certify_first=False, certify_after_activation=False, **options):
+                     certify_first=False, certify_after_activation=False, restart_on_refresh=None, **options):
     """Optionally try locked semantic certification before spending a repair round.
 
     Only a rolled-back REFRESH_REQUIRED permits repair. After each activation
@@ -101,6 +101,11 @@ def repair_to_commit(transaction, model, *, mode="strict_version", prepare=True,
         final_attempts.append(result)
         if result["status"] != "REFRESH_REQUIRED" or not prepare:
             return dict(status=result["status"], result=result, preparations=observations, final_attempts=final_attempts)
+        # The external runner can discard the initial generation after rollback.
+        # Never apply its initial dependency map to a repaired generation.
+        if i == 0 and certify_first and restart_on_refresh and restart_on_refresh(result):
+            return dict(status="REFRESH_REQUIRED", result=result, preparations=observations,
+                        final_attempts=final_attempts)
         if i+1 == limit:
             break
         if direct_certification:

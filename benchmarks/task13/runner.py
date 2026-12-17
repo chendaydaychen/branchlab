@@ -95,7 +95,7 @@ ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2")),
 def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_delay=0,
         recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None,
         arrival_ns=None, verify=True, diagnose=False, provider=choose, calls_class=Calls,
-        locked_last_retry=False, wait_for_locks=False):
+        locked_last_retry=False, wait_for_locks=False, live_timeouts=False):
     if engine not in (*ENGINES, *ABLATIONS, "T-SSI", "T-Cache", "T-Predicate", "T-Repair") or not 0 <= recoveries <= 9:
         raise ValueError("invalid strategy or budget")
     if engine == "T-Predicate" and not hasattr(task, "valid_reservation"):
@@ -115,13 +115,19 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
             db.execute("SELECT set_config(%s,%s,false)", (setting, f"{deadline_s}s"))
     if writer is not None:
         configure(writer)
+    if live_timeouts:
+        # A real model call can exceed the simulator's 15-second idle limit.
+        for connection in (db, writer):
+            if connection is not None:
+                for setting in ("idle_in_transaction_session_timeout", "lock_timeout", "statement_timeout"):
+                    connection.execute("SELECT set_config(%s,%s,false)", (setting, f"{deadline_s}s"))
     if writer is None and (verify or scenario not in ("N", "Z")):
         raise ValueError("the standalone writer schedule and verifier require a connection")
     before = witness(writer, task) if verify else None
     sample = dict(schema_version=1, engine=engine, scenario=scenario, seed=seed, logical_id=logical_id or str(uuid4()),
                   config=dict(model_delay=model_delay, plan_delay=plan_delay, deadline_s=deadline_s,
-                              recoveries=recoveries, lock_timeout_ms=deadline_s*1000 if wait_for_locks else 3000,
-                              statement_timeout_ms=deadline_s*1000 if wait_for_locks else 15000),
+                              recoveries=recoveries, lock_timeout_ms=deadline_s*1000 if wait_for_locks or live_timeouts else 3000,
+                              statement_timeout_ms=deadline_s*1000 if wait_for_locks or live_timeouts else 15000),
                   schema=task.schema, writers=[], trace=[], schedule_wait_ms=0, setup_ms=ms(setup_start))
     schedule = Schedule(db, writer, task, scenario, engine, sample)
     if barrier:

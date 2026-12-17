@@ -128,11 +128,14 @@ def repair_until_observed_valid(transaction, model, *, pruning=None, svn=None, r
                 run_plans(call, entry, dict(pruning=pruning, svn=svn, reuse=reuse),
                           plan_protocol, entry["plan_update_stats"]["actual_mode"], plan_origin, **candidate)
             else:
-                inputs = call("get_candidate_context", **candidate, phase="core")
+                # Empty conservative plans need no exported graph context.
+                inputs = (call("get_candidate_context", **candidate, phase="core")
+                          if not batch_steps or pruning is not None else None)
                 pruning_plan = plan(pruning, inputs, "pruning", "rules")
                 call("build_candidate_core", **candidate, plan=pruning_plan,
                      origin=plan_origin if pruning else "conservative")
-                inputs = call("get_candidate_context", **candidate, phase="semantics")
+                inputs = (call("get_candidate_context", **candidate, phase="semantics")
+                          if not batch_steps or svn is not None or reuse is not None else None)
                 svn_plan = plan(svn, inputs, "svn", "rules")
                 reuse_plan = plan(reuse, inputs, "reuse", "contracts")
                 call("build_candidate_semantics", **candidate, svn_plan=svn_plan, reuse_plan=reuse_plan,

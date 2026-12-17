@@ -45,7 +45,7 @@ def check(db, name, terms, mutation, expected, *, initial=True, extra=False, mod
     print(name, expected)
 
 
-def shared_repair(db, limits, *, late=False, frame=False):
+def shared_repair(db, limits, *, late=False, frame=False, auto=False):
     schema = "shared_" + uuid4().hex
     db.execute(f"CREATE SCHEMA {schema}")
     db.execute(f"CREATE TABLE {schema}.claims(id int PRIMARY KEY, units int)")
@@ -58,13 +58,14 @@ def shared_repair(db, limits, *, late=False, frame=False):
              choices=[[dict(agg="sum", where={}, column="units", op="le", limit=limit)]])
         for event, limit in limits.items()]
     invoked = []
+    task.auto_repair = auto
 
     def decide(event, view):
         invoked.append(event)
         used = sum(row["units"] for row in view["inputs"][0]["value"])
         return {"supply": int(used <= limits[event])}
 
-    trace = dict(calls=[])
+    trace = dict(calls=[], attempt=1)
     engine = BranchLab(db, task, Calls(trace, now()+30_000_000_000, provider=decide), trace,
                        semantic=True, remaining=3, activated=None)
     engine.begin()
@@ -82,9 +83,12 @@ def shared_repair(db, limits, *, late=False, frame=False):
             db.execute(f"UPDATE {schema}.claims SET units=5")
 
     outcome = repair_to_commit(engine.tx, decide, mode="semantic_commit", certify_first=True,
+                               restart_on_refresh=engine.restart_on_refresh if auto else None,
                                observation_mode="incremental", before_final=before_final,
                                sql_replay="frame" if frame else "full", **opts)
     expected = [event for event, limit in limits.items() if limit < 2]
+    if auto and expected and trace["routing"]["action"] != "repair":
+        raise AssertionError(trace["routing"])
     if late:
         expected.extend(event for event, limit in limits.items() if 2 <= limit < 5)
     stored = db.execute(f"SELECT supply FROM {schema}.allocations ORDER BY id").fetchall()
@@ -138,6 +142,8 @@ def main():
         shared_repair(db, {"a": 1, "b": 3}, frame=True)
         shared_repair(db, {"a": 1, "b": 0})
         shared_repair(db, {"a": 3, "b": 1}, late=True)
+        shared_repair(db, {"a": 3, "b": 1}, auto=True)
+        shared_repair(db, {"a": 1, "b": 3}, auto=True, late=True)
 
 
 if __name__ == "__main__":

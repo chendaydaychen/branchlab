@@ -1,0 +1,9 @@
+case,mode,run1,run2,run3,median_s,calls,repairs
+split,Escrow,6.055,6.03,6.023,6.03,6,0
+split,BL-Set,6.266,6.241,6.382,6.266,6,0
+mixed,Escrow,12.247,12.048,12.046,12.048,8,0
+mixed,BL-Set,12.817,12.802,12.632,12.802,10,1
+partial,Escrow,12.398,12.066,12.052,12.066,8,0
+partial,BL-Set,13.35,13.221,13.007,13.221,12,2
+full,Escrow,6.297,6.07,6.057,6.07,8,0
+full,BL-Set,6.534,6.547,6.727,6.547,8,0

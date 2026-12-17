@@ -32,6 +32,9 @@ class BranchLab:
         self.semantic, self.remaining, self.activated = semantic, remaining, activated
         self.graph = self.tx = None
         self.events = {}
+        self.auto_repair = semantic and getattr(task, "auto_repair", False)
+        self.model_inputs = {}
+        self.guard_roots = {}
         self.diagnose = diagnose
         self.execution = getattr(task, "execution", "baseline")
         self.recorded_choices = {}
@@ -52,7 +55,8 @@ class BranchLab:
         self.restart_only = self.execution == "restart" and semantic
         if self.execution in ("prepared", "restart"):
             self.execution = "compact"
-        self.compact_initial = self.execution == "compact" and semantic
+        self.compact_initial = semantic and (self.execution == "compact" or
+                                             getattr(task, "compact_open", False))
         self.batch_branch = self.execution in ("batched", "compact") and semantic
         self.lazy = self.execution in ("lazy", "reuse", "batched", "compact") and semantic
         if self.execution in ("cached", "cold", "warm", "lazy", "reuse", "batched", "compact"):
@@ -200,6 +204,8 @@ class BranchLab:
             **({"set_guard": guard} if guard else {}),
             filter=filter or {}, predicates=predicates, controls=controls, bindings=bindings,
             **({"ordering_controls": True} if controls else {}))["node"]
+        if self.auto_repair and isinstance(guard, dict) and guard.get("consumer"):
+            self.guard_roots[self.events[event]] = guard["consumer"]
         return self.events[event]
 
     def invoke(self, event, context, *, inputs=(), controls=()):
@@ -226,7 +232,35 @@ class BranchLab:
             return output
 
         self.events[event] = self.graph.invoke_llm(event, decide, context, inputs=inputs, controls=controls)
+        if self.auto_repair:
+            self.model_inputs[self.events[event]] = tuple(inputs)
         return self.events[event]
+
+    def restart_on_refresh(self, result):
+        """Estimate lost work on a rolled-back first certification, never authorize writes."""
+        cert = result.get("final_read_certificate") or {}
+        changed = {r["sql_id"] for r in cert.get("per_sql", ())
+                   if r.get("query_result_equal") is False}
+        changed.difference_update(cert.get("covered_sql", ()))
+        # A shared read may have independently protected consumers. Only seed
+        # propagation for a single guarded consumer with no alternate input.
+        affected = set()
+        for read in changed.intersection(self.guard_roots):
+            target = self.events.get(self.guard_roots[read])
+            if self.model_inputs.get(target) == (read,):
+                affected.add(target)
+        # Insertion order is topological. Multiple inputs or reuse contracts
+        # may absorb an upstream change, so leave those to native repair.
+        for node, parents in self.model_inputs.items():
+            if len(parents) == 1 and parents[0] in affected:
+                affected.add(node)
+        restart = (bool(affected) and len(affected) == len(self.model_inputs)
+                   and not self.trace["initial_plan"]["reuse"]["contracts"]
+                   and not self.trace["initial_plan"]["svn"]["rules"]
+                   and self.remaining > 1)
+        self.trace["routing"] = dict(models=len(self.model_inputs), affected=len(affected),
+                                     action="restart" if restart else "repair")
+        return restart
 
     def insert(self, event, relation, values, *, bindings=(), controls=()):
         if not relation.write:
@@ -347,6 +381,7 @@ class BranchLab:
             fast = self.execution == "fast" or getattr(getattr(self.task, "semantic_workflow", None),
                                                        "batch_repair", False)
             outcome = repair_to_commit(self.tx, self.calls.model, mode="semantic_commit",
+                restart_on_refresh=self.restart_on_refresh if self.auto_repair else None,
                 certify_first=self.execution not in ("baseline", "post_activation"),
                 certify_after_activation=self.execution == "post_activation", batch_steps=fast,
                 observation_mode="incremental", sql_replay="frame" if fast else "full", graph_materialization="batch",

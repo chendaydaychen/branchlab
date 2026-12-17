@@ -71,24 +71,45 @@ def audit(db, schema, jobs, orders, actions, data, book):
     return [r[0] for r in rows], accepted
 
 
-def race(db, mode, delay, actions, orders, data, book):
+def race(db, mode, delay, actions, orders, data, book, *, live=None, start_gate=None):
     schema = create_ledger(db)
-    barrier = Barrier(len(actions), timeout=30)
+    barrier = start_gate or Barrier(len(actions), timeout=30)
 
     def agent(i):
         spec = Reservation(schema, i, [1], *orders[i])
-        if mode == "BL-Set":
+        if mode in ("BL-Set", "BL-Batch", "BL-Chain", "BL-Auto"):
             spec.enable_set_validation()
+            if mode == "BL-Auto":
+                spec.compact_open = spec.auto_repair = True
+            if mode == "BL-Batch":
+                spec.compact_open = spec.batch_repair = True
+            elif mode == "BL-Chain":
+                # The only decision chain is choose -> approve. A changed
+                # supply invalidates both outputs, so no inference can survive.
+                spec.compact_open = spec.single_decision = True
         with psycopg.connect(db.info.dsn, autocommit=True) as client:
             configure_graph_plans(client, "compact")
             j = run(client, None, spec, "BL-Semantic" if spec.append_only else mode,
-                    provider=spec.provider, model_delay=delay, wait_for_locks=mode == "T-2PL",
-                    deadline_s=60, barrier=barrier, verify=False)
+                    provider=live(spec) if live else spec.provider, model_delay=delay, wait_for_locks=mode == "T-2PL",
+                    deadline_s=800 if live else 60, live_timeouts=bool(live), barrier=barrier, verify=False)
         if j["outcome"] != "COMMITTED":
             raise ValueError((mode, i, j["outcome"], j["reason"]))
+        metrics = {k: j.get(k) for k in ("initial_execution_ms", "initial_plan_ms",
+                   "model_wait_ms", "validation_ms", "commit_ms", "lock_wait_ms", "lock_hold_ms")}
+        metrics["phases"] = [dict(finish_ms=t.get("finish_ms"),
+                                 initial_callback_ms=t.get("initial_callback_ms"),
+                                 repair_api=[r["api"] for r in t.get("rounds", [])])
+                             for t in j["trace"]]
+        metrics = json.loads(json.dumps(metrics, default=float))
+        if mode == "BL-Auto":
+            metrics["routing"] = [t["routing"] for t in j["trace"] if "routing" in t]
+        if live:
+            metrics.update(lock_wait_ms=float(j["lock_wait_ms"] or 0),
+                           calls=[(c["event"], round(c["ms"], 2), c["ok"])
+                                  for t in j["trace"] for c in t["calls"] if c["kind"] == "model"])
         return dict({k: j[k] for k in ("outcome", "model_calls", "whole_restarts", "local_repairs",
                                        "start_ns", "end_ns", "logical_total_ms")},
-                    confirmation=spec.confirmations[-1])
+                    confirmation=spec.confirmations[-1], **metrics)
 
     with ThreadPoolExecutor(len(actions)) as pool:
         jobs = list(pool.map(agent, range(len(actions))))
