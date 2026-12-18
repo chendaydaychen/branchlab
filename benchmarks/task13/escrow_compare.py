@@ -32,12 +32,16 @@ def reserve(db, spec):
         return 0
 
 
-def execute(db, spec, delay, barrier):
+def execute(db, spec, delay, barrier, *, reserved=None):
     s, i = spec.schema, spec.job
     barrier.wait(timeout=20)
     start = perf_counter_ns()
     try:
-        while (allocation := reserve(db, spec)) is None:
+        allocation = reserved
+        while allocation is None:
+            allocation = reserve(db, spec)
+            if allocation is not None:
+                break
             if perf_counter_ns()-start > 45e9:
                 raise TimeoutError("unresolved reservation")
             sleep(.02)

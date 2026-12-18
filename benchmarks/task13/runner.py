@@ -95,7 +95,7 @@ ABLATIONS = {"C1": frozenset(("C1",)), "C1+C2": frozenset(("C1", "C2")),
 def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_delay=0,
         recoveries=3, deadline_s=90, fault=None, barrier=None, audit=False, logical_id=None,
         arrival_ns=None, verify=True, diagnose=False, provider=choose, calls_class=Calls,
-        locked_last_retry=False, wait_for_locks=False, live_timeouts=False):
+        locked_last_retry=False, wait_for_locks=False, live_timeouts=False, occ_class=OCC):
     if engine not in (*ENGINES, *ABLATIONS, "T-SSI", "T-Cache", "T-Predicate", "T-Repair") or not 0 <= recoveries <= 9:
         raise ValueError("invalid strategy or budget")
     if engine == "T-Predicate" and not hasattr(task, "valid_reservation"):
@@ -149,7 +149,7 @@ def run(db, writer, task, engine, scenario="N", *, seed=0, model_delay=0, plan_d
         calls = calls_class(t, deadline_ns, model_delay, plan_delay, fault or ("L2" if scenario == "Z" else None), provider)
         if engine == "T-Cache":
             calls.enable_retry_cache(cache, task.pure_events)
-        cls = {"T-OCC": OCC, "T-Cache": OCC, "T-2PL": TwoPL, "T-SSI": Serializable,
+        cls = {"T-OCC": occ_class, "T-Cache": OCC, "T-2PL": TwoPL, "T-SSI": Serializable,
                "T-Predicate": PredicateOCC, "T-Repair": PredicateRepair}.get(engine, BranchLab)
         if locked:
             cls = TwoPL

@@ -1,0 +1,25 @@
+case,engine,order,seconds,calls,events,restarts,repairs,writer_ms,writer_lock_ms,accepted
+unchanged,T-OCC,AX,29.02,2,L1 L2,0,0,,,
+unchanged,T-2PL,AX,28.935,2,L1 L2,0,0,,,
+unchanged,T-Repair,AX,28.91,2,L1 L2,0,0,,,
+unchanged,BL-Semantic,AX,29.431,2,L1 L2,0,0,,,2
+irrelevant,T-OCC,AX,55.229,4,L1 L2 L1 L2,1,0,7.898,1.604,
+irrelevant,T-2PL,AX,26.914,2,L1 L2,0,0,26885.602,26883.255,
+irrelevant,T-Repair,AX,55.028,4,L1 L2 L1 L2,0,1,2.025,0.245,
+irrelevant,BL-Semantic,AX,29.03,2,L1 L2,0,0,2.278,0.365,2
+budget,T-OCC,AX,70.141,4,L1 L2 L1 L2,1,0,10.279,2.994,
+budget,T-2PL,AX,36.034,2,L1 L2,0,0,35996.864,35994.422,
+budget,T-Repair,AX,71.165,4,L1 L2 L1 L2,0,1,9.521,2.901,
+budget,BL-Semantic,AX,36.683,2,L1 L2,0,0,1.831,0.224,2
+overweight,T-OCC,AY,58.493,4,L1 L2 L1 L2,1,0,5.084,1.286,
+overweight,T-2PL,AX,30.998,2,L1 L2,0,0,30971.771,30968.713,
+overweight,T-Repair,AY,58.319,4,L1 L2 L1 L2,0,1,2.967,0.339,
+overweight,BL-Semantic,AY,46.393,3,L1 L2 L2,0,1,3.083,0.219,3
+carrier-valid,T-OCC,BX,58.106,4,L1 L2 L1 L2,1,0,6.05,1.623,
+carrier-valid,T-2PL,AX,28.543,2,L1 L2,0,0,28493.01,28490.409,
+carrier-valid,T-Repair,BX,57.766,4,L1 L2 L1 L2,0,1,5.636,1.123,
+carrier-valid,BL-Semantic,BX,43.108,3,L1 L2 L1,0,1,2.581,0.356,3
+carrier-invalid,T-OCC,BY,54.194,4,L1 L2 L1 L2,1,0,4.135,0.923,
+carrier-invalid,T-2PL,AX,27.609,2,L1 L2,0,0,27577.034,27574.919,
+carrier-invalid,T-Repair,BY,54.88,4,L1 L2 L1 L2,0,1,1.308,0.19,
+carrier-invalid,BL-Semantic,BY,56.102,4,L1 L2 L1 L2,0,1,2.536,0.325,4

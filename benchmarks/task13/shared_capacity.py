@@ -134,8 +134,10 @@ def race(db, mode, size, delay, capacities, amount, demand):
 
     def agent(i):
         spec = Reservation(schema, i, capacities, amount, demand)
-        if mode in ("BL-Set", "BL-Append"):
+        if mode in ("BL-Set", "BL-Append", "BL-Auto"):
             spec.enable_set_validation()
+            if mode == "BL-Auto":
+                spec.compact_open = spec.auto_repair = True
             if mode == "BL-Append":
                 spec.set_guards = {}
         with psycopg.connect(db.info.dsn, autocommit=True) as client:

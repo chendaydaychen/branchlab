@@ -55,9 +55,10 @@ def certify(batch, reads, writes):
             if all(first.get(key, rank) >= rank for key in reads[i] | writes[i])]
 
 
-def scheduled(db, orders, delay, mode, trial):
+def scheduled(db, orders, delay, mode, trial, *, capacities=None):
     schema = wallet.create_ledger(db)
-    specs = [wallet.Reservation(schema, i, [1], *order) for i, order in enumerate(orders)]
+    limits = [1] if capacities is None else capacities
+    specs = [wallet.Reservation(schema, i, limits, *order) for i, order in enumerate(orders)]
     n = len(specs)
     priority = [(trial+j) % n for j in range(n)]
     jobs = [None]*n
@@ -103,8 +104,10 @@ def scheduled(db, orders, delay, mode, trial):
 
                 list(pool.map(commit, winners))
                 pending = [i for i in pending if i not in winners]
-    for job in jobs:
+    for job, spec in zip(jobs, specs):
         job["start_ns"] = start
+        if capacities is not None:
+            job["confirmations"] = spec.confirmations
     return schema, jobs, priority
 
 
@@ -131,8 +134,11 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--delay", type=int, default=3000)
     parser.add_argument("--batch", action="store_true")
+    parser.add_argument("--auto", action="store_true")
     args = parser.parse_args()
     modes = EXTENDED if args.batch else MODES
+    if args.auto:
+        modes = modes + ("BL-Auto",)
     tasks, data, book = wallet.source(args.upstream)
     lock = Lock()
 

@@ -59,6 +59,7 @@ def main():
     parser.add_argument("--trials", type=int, default=10)
     parser.add_argument("--model-delay", type=int, default=250)
     parser.add_argument("--unified", action="store_true", help="matched 32-candidate procurement matrix")
+    parser.add_argument("--case", choices=[c[0] for c in UNIFIED_CASES])
     args = parser.parse_args()
     cases = (
         ("pruning", "P", 20, 32, ("BL-Raw", "C1", "C1-batch")),
@@ -74,6 +75,8 @@ def main():
     with args.out.open("x") as out:
         for i in range(args.trials):
             for case, scenario, weight, rows, modes in cases:
+                if args.case and case != args.case:
+                    continue
                 shift = i % len(modes)
                 for mode in modes[shift:] + modes[:shift]:
                     with connections(True) as (db, writer, _):
